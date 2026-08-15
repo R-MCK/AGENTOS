@@ -8,11 +8,11 @@ struct WorkMapNodeID: RawRepresentable, Hashable, Codable, Sendable, Expressible
     init(stringLiteral value: String) { self.rawValue = value }
 }
 
-enum WorkMapNodeKind: String, Codable, Sendable {
+enum WorkMapNodeKind: String, CaseIterable, Codable, Sendable {
     case project, taskRun, agentAttempt, gate, artifact, runner, humanInput, historyGroup
 }
 
-enum WorkMapNodeStatus: String, Codable, Sendable {
+enum WorkMapNodeStatus: String, CaseIterable, Codable, Sendable {
     case queued, running, waiting, blocked, passed, failed, cancelled, completed, unknown, restricted
 }
 
