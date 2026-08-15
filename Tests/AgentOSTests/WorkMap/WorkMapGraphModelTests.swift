@@ -24,7 +24,7 @@ struct WorkMapGraphModelTests {
 
         #expect(Set(snapshot.nodes.map(\.kind)) == [
             .project, .taskRun, .agentAttempt, .gate,
-            .artifact, .runner, .humanInput, .historyGroup
+            .artifact, .runner, .humanInput, .historyGroup, .overflowGroup
         ])
         #expect(Set(snapshot.nodes.map(\.id)).count == snapshot.nodes.count)
         #expect(Set(snapshot.edges.map(\.id)).count == snapshot.edges.count)

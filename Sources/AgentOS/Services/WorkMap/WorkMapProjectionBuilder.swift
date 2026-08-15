@@ -92,6 +92,10 @@ enum WorkMapProjectionBuilder {
         edges: [WorkMapEdge],
         budget: WorkMapRenderBudget
     ) -> WorkMapProjection {
+        let maxNodes = max(0, budget.maxNodes)
+        let maxEdges = max(0, budget.maxEdges)
+        guard maxNodes > 0 else { return WorkMapProjection(nodes: [], edges: []) }
+
         let completedRoots = completedTaskRoots(in: visibleIDs, nodesByID: nodesByID)
         var hiddenIDs: Set<WorkMapNodeID> = []
         var hiddenRoots: [WorkMapNode] = []
@@ -113,14 +117,128 @@ enum WorkMapProjectionBuilder {
         }
 
         let historyGroups = historyGroups(for: hiddenRoots, hiddenIDs: hiddenIDs, nodesByID: nodesByID)
-        let retainedNodes = visibleIDs.subtracting(hiddenIDs).compactMap { nodesByID[$0] }
-        let allNodes = retainedNodes + historyGroups
-        let visibleNodeIDs = Set(allNodes.map(\.id))
-        let retainedEdges = edges.filter { visibleNodeIDs.contains($0.sourceID) && visibleNodeIDs.contains($0.targetID) }
+        let allNodes = visibleIDs.subtracting(hiddenIDs).compactMap { nodesByID[$0] } + historyGroups
+        let allNodeIDs = Set(allNodes.map(\.id))
+        let allEdges = edges
+            .filter { allNodeIDs.contains($0.sourceID) && allNodeIDs.contains($0.targetID) }
+            .sorted { $0.id.rawValue < $1.id.rawValue }
+
+        guard allNodes.count > maxNodes || allEdges.count > maxEdges else {
+            return WorkMapProjection(
+                nodes: allNodes.sorted { $0.id.rawValue < $1.id.rawValue },
+                edges: allEdges
+            )
+        }
+
+        return overflowingProjection(
+            from: allNodes,
+            edges: allEdges,
+            maxNodes: maxNodes,
+            maxEdges: maxEdges
+        )
+    }
+
+    private static func overflowingProjection(
+        from nodes: [WorkMapNode],
+        edges: [WorkMapEdge],
+        maxNodes: Int,
+        maxEdges: Int
+    ) -> WorkMapProjection {
+        let nodesByID = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0) })
+        let contentCapacity = maxNodes - 1
+        var retainedIDs: Set<WorkMapNodeID> = []
+
+        for candidate in nodes.sorted(by: overflowPriority) {
+            let requiredIDs = ancestorChain(for: candidate.id, nodesByID: nodesByID)
+            let newIDs = requiredIDs.subtracting(retainedIDs)
+            guard retainedIDs.count + newIDs.count <= contentCapacity else { continue }
+            retainedIDs.formUnion(newIDs)
+        }
+
+        let retainedNodes = retainedIDs.compactMap { nodesByID[$0] }
+        let retainedEdges = edges
+            .filter { retainedIDs.contains($0.sourceID) && retainedIDs.contains($0.targetID) }
+            .prefix(maxEdges)
+        let hiddenNodeIDs = Set(nodes.map(\.id)).subtracting(retainedIDs)
+        let hiddenEdgeIDs = Set(edges.map(\.id)).subtracting(retainedEdges.map(\.id))
+        let overflow = overflowGroup(
+            scopeNodes: nodes,
+            hiddenNodeIDs: hiddenNodeIDs,
+            hiddenEdgeIDs: hiddenEdgeIDs,
+            nodesByID: nodesByID,
+            edgesByID: Dictionary(uniqueKeysWithValues: edges.map { ($0.id, $0) })
+        )
 
         return WorkMapProjection(
-            nodes: allNodes.sorted { $0.id.rawValue < $1.id.rawValue },
-            edges: retainedEdges.sorted { $0.id.rawValue < $1.id.rawValue }
+            nodes: (retainedNodes + [overflow]).sorted { $0.id.rawValue < $1.id.rawValue },
+            edges: Array(retainedEdges)
+        )
+    }
+
+    private static func overflowPriority(_ lhs: WorkMapNode, _ rhs: WorkMapNode) -> Bool {
+        let lhsRank = overflowPriorityRank(for: lhs)
+        let rhsRank = overflowPriorityRank(for: rhs)
+        guard lhsRank == rhsRank else { return lhsRank < rhsRank }
+
+        if lhsRank == 0 { return lhs.id.rawValue < rhs.id.rawValue }
+        if lhs.updatedAt != rhs.updatedAt { return lhs.updatedAt > rhs.updatedAt }
+        return lhs.id.rawValue < rhs.id.rawValue
+    }
+
+    private static func overflowPriorityRank(for node: WorkMapNode) -> Int {
+        if node.kind == .project { return 0 }
+
+        switch node.status {
+        case .blocked: return 1
+        case .waiting: return 2
+        case .failed: return 3
+        case .restricted: return 4
+        default: return 5
+        }
+    }
+
+    private static func ancestorChain(
+        for nodeID: WorkMapNodeID,
+        nodesByID: [WorkMapNodeID: WorkMapNode]
+    ) -> Set<WorkMapNodeID> {
+        var requiredIDs: Set<WorkMapNodeID> = []
+        var currentID: WorkMapNodeID? = nodeID
+
+        while let current = currentID, let node = nodesByID[current], requiredIDs.insert(current).inserted {
+            currentID = node.parentID
+        }
+
+        return requiredIDs
+    }
+
+    private static func overflowGroup(
+        scopeNodes: [WorkMapNode],
+        hiddenNodeIDs: Set<WorkMapNodeID>,
+        hiddenEdgeIDs: Set<WorkMapEdgeID>,
+        nodesByID: [WorkMapNodeID: WorkMapNode],
+        edgesByID: [WorkMapEdgeID: WorkMapEdge]
+    ) -> WorkMapNode {
+        let hiddenStableIDs = hiddenNodeIDs.map(\.rawValue) + hiddenEdgeIDs.map(\.rawValue)
+        let firstHiddenID = hiddenStableIDs.sorted().first!
+        let projectIDs = Set(scopeNodes.map(\.projectID)).sorted { $0.uuidString < $1.uuidString }
+        let scope = projectIDs.count == 1 ? projectIDs[0].uuidString : "all"
+        let projectID = projectIDs[0]
+        let hiddenDates = hiddenNodeIDs.compactMap { nodesByID[$0]?.updatedAt } + hiddenEdgeIDs.compactMap { edgesByID[$0]?.updatedAt }
+
+        return WorkMapNode(
+            id: WorkMapNodeID("overflow:\(scope):\(firstHiddenID):\(hiddenNodeIDs.count):\(hiddenEdgeIDs.count)"),
+            kind: .overflowGroup,
+            projectID: projectID,
+            parentID: nil,
+            title: "Additional active work",
+            subtitle: "Focus or filter to inspect active overflow",
+            status: .unknown,
+            updatedAt: hiddenDates.max() ?? .distantPast,
+            metadata: [
+                "hiddenNodeCount": String(hiddenNodeIDs.count),
+                "hiddenEdgeCount": String(hiddenEdgeIDs.count),
+                "guidance": "Focus or filter to inspect active overflow"
+            ]
         )
     }
 

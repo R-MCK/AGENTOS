@@ -9,7 +9,7 @@ struct WorkMapNodeID: RawRepresentable, Hashable, Codable, Sendable, Expressible
 }
 
 enum WorkMapNodeKind: String, CaseIterable, Codable, Sendable {
-    case project, taskRun, agentAttempt, gate, artifact, runner, humanInput, historyGroup
+    case project, taskRun, agentAttempt, gate, artifact, runner, humanInput, historyGroup, overflowGroup
 }
 
 enum WorkMapNodeStatus: String, CaseIterable, Codable, Sendable {

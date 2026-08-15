@@ -37,7 +37,8 @@ enum PreviewWorkMapFixture {
 
                 WorkMapNode(id: "runner:mac-mini", kind: .runner, projectID: fileCopiaProjectID, parentID: nil, title: "Mac mini runner", subtitle: "FileCopia execution lease", status: .running, updatedAt: timestamp(15), metadata: ["runner": "mac-mini"]),
                 WorkMapNode(id: "input:filecopia:release-owner", kind: .humanInput, projectID: fileCopiaProjectID, parentID: "task:filecopia:upload-admission", title: "Release owner decision", subtitle: "Awaiting named policy authority", status: .waiting, updatedAt: timestamp(120), metadata: ["authority": "release owner"]),
-                WorkMapNode(id: "history:portfolio:case-study:1", kind: .historyGroup, projectID: portfolioProjectID, parentID: "project:portfolio", title: "Earlier portfolio history", subtitle: "One completed task hidden by default", status: .completed, updatedAt: timestamp(604_800), metadata: ["hiddenNodeCount": "1"])
+                WorkMapNode(id: "history:portfolio:case-study:1", kind: .historyGroup, projectID: portfolioProjectID, parentID: "project:portfolio", title: "Earlier portfolio history", subtitle: "One completed task hidden by default", status: .completed, updatedAt: timestamp(604_800), metadata: ["hiddenNodeCount": "1"]),
+                WorkMapNode(id: "overflow:filecopia-dms:attempt:filecopia:review:2:3", kind: .overflowGroup, projectID: fileCopiaProjectID, parentID: nil, title: "Additional active work", subtitle: "Focus or filter to inspect active overflow", status: .unknown, updatedAt: timestamp(15), metadata: ["hiddenNodeCount": "2", "hiddenEdgeCount": "3", "guidance": "Focus or filter to inspect active overflow"])
             ],
             edges: [
                 WorkMapEdge(id: WorkMapEdgeID(rawValue: "edge:agentos:contains-work-map"), sourceID: "project:agentos", targetID: "task:agentos:work-map", relationship: .contains, updatedAt: timestamp(60)),

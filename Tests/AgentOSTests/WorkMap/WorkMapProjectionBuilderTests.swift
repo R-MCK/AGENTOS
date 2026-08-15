@@ -101,6 +101,84 @@ struct WorkMapProjectionBuilderTests {
         #expect(!projection.nodes.contains { $0.id == "task:old" || $0.id == "attempt:old" || $0.id == "artifact:old" })
     }
 
+    @Test("Active node overflow remains bounded and can be inspected by narrowing the filter")
+    func activeNodeOverflowIsBoundedAndQueryable() {
+        let snapshot = WorkMapSnapshot(
+            sequence: 1,
+            generatedAt: now,
+            nodes: [
+                node("project:one", .project, nil, "Project", .running),
+                node("task:active", .taskRun, "project:one", "Active task", .running, updatedAt: -1),
+                node("attempt:active", .agentAttempt, "task:active", "Active attempt", .running, updatedAt: -2),
+                node("gate:blocked", .gate, "task:active", "Blocked gate", .blocked, updatedAt: -3),
+                node("input:waiting", .humanInput, "task:active", "Waiting input", .waiting, updatedAt: -4)
+            ],
+            edges: [
+                edge("edge:project-task", "project:one", "task:active", .contains),
+                edge("edge:task-attempt", "task:active", "attempt:active", .contains),
+                edge("edge:task-gate", "task:active", "gate:blocked", .contains),
+                edge("edge:task-input", "task:active", "input:waiting", .contains)
+            ]
+        )
+        let budget = WorkMapRenderBudget(maxNodes: 4, maxEdges: 6)
+        let allWork = WorkMapFilter(timeRange: .all, query: "", statuses: [], kinds: Set(WorkMapNodeKind.allCases), projectID: nil, runnerID: nil)
+
+        let projection = WorkMapProjectionBuilder.build(snapshot: snapshot, filter: allWork, budget: budget, now: now)
+        let overflow = try! #require(projection.nodes.first { $0.kind == .overflowGroup })
+
+        #expect(projection.nodes.count <= budget.maxNodes)
+        #expect(projection.edges.count <= budget.maxEdges)
+        #expect(Set(projection.nodes.map(\.id.rawValue)) == ["project:one", "task:active", "gate:blocked", "overflow:AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA:attempt:active:2:2"])
+        #expect(overflow.metadata == [
+            "hiddenNodeCount": "2",
+            "hiddenEdgeCount": "2",
+            "guidance": "Focus or filter to inspect active overflow"
+        ])
+
+        let focused = WorkMapProjectionBuilder.build(
+            snapshot: snapshot,
+            filter: WorkMapFilter(timeRange: .all, query: "Active attempt", statuses: [], kinds: Set(WorkMapNodeKind.allCases), projectID: nil, runnerID: nil),
+            budget: budget,
+            now: now
+        )
+        #expect(focused.nodes.contains { $0.id == "attempt:active" })
+        #expect(!focused.nodes.contains { $0.kind == .overflowGroup })
+    }
+
+    @Test("Edge-only overflow remains bounded with deterministic overflow metadata")
+    func edgeOnlyOverflowIsBounded() {
+        let snapshot = WorkMapSnapshot(
+            sequence: 1,
+            generatedAt: now,
+            nodes: [
+                node("project:one", .project, nil, "Project", .running),
+                node("task:active", .taskRun, "project:one", "Active task", .running),
+                node("attempt:active", .agentAttempt, "task:active", "Active attempt", .running)
+            ],
+            edges: [
+                edge("edge:one", "project:one", "task:active", .contains),
+                edge("edge:two", "task:active", "attempt:active", .contains),
+                edge("edge:three", "project:one", "attempt:active", .delegatesTo)
+            ]
+        )
+        let budget = WorkMapRenderBudget(maxNodes: 4, maxEdges: 1)
+
+        let projection = WorkMapProjectionBuilder.build(
+            snapshot: snapshot,
+            filter: WorkMapFilter(timeRange: .all, query: "", statuses: [], kinds: Set(WorkMapNodeKind.allCases), projectID: nil, runnerID: nil),
+            budget: budget,
+            now: now
+        )
+        let overflow = try! #require(projection.nodes.first { $0.kind == .overflowGroup })
+
+        #expect(projection.nodes.count <= budget.maxNodes)
+        #expect(projection.edges.count <= budget.maxEdges)
+        #expect(projection.edges.map(\.id.rawValue) == ["edge:one"])
+        #expect(overflow.id.rawValue == "overflow:AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA:edge:three:0:2")
+        #expect(overflow.metadata["hiddenNodeCount"] == "0")
+        #expect(overflow.metadata["hiddenEdgeCount"] == "2")
+    }
+
     private func node(
         _ id: WorkMapNodeID,
         _ kind: WorkMapNodeKind,
