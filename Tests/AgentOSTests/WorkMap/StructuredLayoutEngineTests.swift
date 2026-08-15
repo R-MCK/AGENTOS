@@ -77,6 +77,62 @@ struct StructuredLayoutEngineTests {
         #expect(layout.pinnedNodeIDs.isEmpty)
     }
 
+    @Test("Stale project focus is empty and ignores pins")
+    func staleProjectFocusIsEmpty() {
+        let projection = sampleProjection
+        let first = StructuredLayoutEngine.canonicalLayout(
+            for: projection,
+            mode: .project("project:missing"),
+            pins: [projectNodeID: .init(x: 420, y: 180)]
+        )
+        let second = StructuredLayoutEngine.canonicalLayout(
+            for: projection,
+            mode: .project("project:missing"),
+            pins: [projectNodeID: .init(x: 420, y: 180)]
+        )
+
+        #expect(first == second)
+        #expect(first.positions.isEmpty)
+        #expect(first.pinnedNodeIDs.isEmpty)
+    }
+
+    @Test("Task lanes reserve their attempt subtree height")
+    func taskLanesDoNotOverlapAttemptClusters() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let firstAttempts: [WorkMapNode] = [
+            node("attempt:first:one", .agentAttempt, "task:first", "First one", now),
+            node("attempt:first:two", .agentAttempt, "attempt:first:one", "First two", now),
+            node("attempt:first:three", .agentAttempt, "attempt:first:two", "First three", now),
+            node("attempt:first:four", .agentAttempt, "attempt:first:three", "First four", now),
+            node("attempt:first:five", .agentAttempt, "attempt:first:four", "First five", now),
+            node("attempt:first:six", .agentAttempt, "attempt:first:five", "First six", now),
+            node("attempt:first:seven", .agentAttempt, "attempt:first:six", "First seven", now)
+        ]
+        let projection = WorkMapProjection(
+            nodes: [
+                node("project:one", .project, nil, "Project", now),
+                node("task:first", .taskRun, "project:one", "First task", now),
+                node("gate:first", .gate, "task:first", "First gate", now),
+                node("task:second", .taskRun, "project:one", "Second task", now),
+                node("attempt:second", .agentAttempt, "task:second", "Second attempt", now),
+                node("gate:second", .gate, "task:second", "Second gate", now)
+            ] + firstAttempts,
+            edges: []
+        )
+
+        let first = StructuredLayoutEngine.canonicalLayout(for: projection, mode: .project(projectNodeID), pins: [:])
+        let second = StructuredLayoutEngine.canonicalLayout(for: projection, mode: .project(projectNodeID), pins: [:])
+        let firstRegion: [WorkMapNodeID] = ["task:first", "gate:first"] + firstAttempts.map(\.id)
+        let secondRegion: [WorkMapNodeID] = ["task:second", "attempt:second", "gate:second"]
+        let firstBottom = firstRegion.map { first.positions[$0]!.y }.max()!
+        let secondTop = secondRegion.map { first.positions[$0]!.y }.min()!
+        let gateX = try! #require(first.positions["gate:first"]?.x)
+
+        #expect(first == second)
+        #expect(firstBottom < secondTop)
+        #expect((firstAttempts.map(\.id) + [WorkMapNodeID("attempt:second")]).allSatisfy { first.positions[$0]!.x < gateX })
+    }
+
     private var sampleProjection: WorkMapProjection {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         return WorkMapProjection(
