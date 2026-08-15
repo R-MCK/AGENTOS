@@ -28,13 +28,15 @@ struct ProjectConstellationView: View {
                               let target = store.layout.positions[edge.targetID]
                         else { continue }
 
-                        let endpoints = ConstellationEdgeEndpoints(
-                            source: transform.point(source),
-                            target: transform.point(target)
-                        )
+                        guard let connector = ConstellationConnectorGeometry.segment(
+                            sourceCentre: transform.point(source),
+                            targetCentre: transform.point(target),
+                            sourceSize: ProjectCardGeometry.size,
+                            targetSize: ProjectCardGeometry.size
+                        ) else { continue }
                         var path = Path()
-                        path.move(to: endpoints.source)
-                        path.addLine(to: endpoints.target)
+                        path.move(to: connector.source)
+                        path.addLine(to: connector.target)
                         context.stroke(
                             path,
                             with: .color(.secondary.opacity(0.55)),
@@ -44,10 +46,11 @@ struct ProjectConstellationView: View {
                             )
                         )
 
+                        let arrow = ConstellationArrowhead(segment: connector)
                         var arrowhead = Path()
-                        arrowhead.move(to: endpoints.target)
-                        arrowhead.addLine(to: endpoints.arrowLeft)
-                        arrowhead.addLine(to: endpoints.arrowRight)
+                        arrowhead.move(to: connector.target)
+                        arrowhead.addLine(to: arrow.left)
+                        arrowhead.addLine(to: arrow.right)
                         arrowhead.closeSubpath()
                         context.fill(arrowhead, with: .color(.secondary.opacity(0.72)))
                     }
@@ -59,6 +62,11 @@ struct ProjectConstellationView: View {
                         ProjectClusterButton(
                             project: project,
                             nodes: store.projection.nodes.filter { $0.projectID == project.projectID },
+                            relationshipSummaries: ProjectRelationshipAccessibility.summaries(
+                                for: project.id,
+                                edges: crossProjectEdges,
+                                projects: projectNodes
+                            ),
                             isSelected: store.selectedNodeID == project.id,
                             select: { store.select(project.id) },
                             focus: { store.focusProject(project.id) }
@@ -80,10 +88,12 @@ struct ProjectConstellationView: View {
 private struct ProjectClusterButton: View {
     let project: WorkMapNode
     let nodes: [WorkMapNode]
+    let relationshipSummaries: [String]
     let isSelected: Bool
     let select: () -> Void
     let focus: () -> Void
     @GestureState private var isPressed = false
+    @FocusState private var isKeyboardFocused: Bool
 
     private var summary: ProjectSummary {
         ProjectSummary(project: project, nodes: nodes)
@@ -140,14 +150,25 @@ private struct ProjectClusterButton: View {
                 .foregroundStyle(.secondary)
         }
         .padding(14)
-        .frame(width: 252, height: 184, alignment: .topLeading)
+        .frame(
+            width: ProjectCardGeometry.size.width,
+            height: ProjectCardGeometry.size.height,
+            alignment: .topLeading
+        )
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(
-                    isSelected ? Color.accentColor : Color.secondary.opacity(0.22),
-                    lineWidth: isSelected ? 2 : 1
+                    isSelected || isKeyboardFocused ? Color.accentColor : Color.secondary.opacity(0.22),
+                    lineWidth: isSelected || isKeyboardFocused ? 2 : 1
                 )
+        }
+        .overlay {
+            if isKeyboardFocused {
+                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    .stroke(Color.accentColor.opacity(0.75), lineWidth: 1)
+                    .padding(-4)
+            }
         }
         .shadow(color: .black.opacity(isPressed ? 0.04 : 0.1), radius: 8, y: 3)
         .scaleEffect(isPressed ? 0.98 : 1)
@@ -170,11 +191,21 @@ private struct ProjectClusterButton: View {
                     pressed = true
                 }
         )
+        .focusable()
+        .focused($isKeyboardFocused)
+        .onKeyPress { press in
+            guard ProjectCardKeyboardIntent.action(for: press.key) == .select else {
+                return .ignored
+            }
+            select()
+            return .handled
+        }
         .help("Click to inspect; double-click to focus")
         .accessibilityLabel(
             "Project, \(project.title), \(project.status.displayName), " +
             "\(summary.activeTasks) active tasks, \(summary.activeAgents) active agents, " +
-            "\(summary.waitingAgents) waiting agents, \(summary.pendingHumans) pending human decisions"
+            "\(summary.waitingAgents) waiting agents, \(summary.pendingHumans) pending human decisions" +
+            (relationshipSummaries.isEmpty ? "" : ", \(relationshipSummaries.joined(separator: ", "))")
         )
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {
@@ -283,37 +314,126 @@ enum CrossProjectEdgeExtractor {
     }
 }
 
-private struct ConstellationEdgeEndpoints {
+enum ProjectCardKeyboardAction: Equatable, Sendable {
+    case select
+}
+
+enum ProjectCardKeyboardIntent {
+    static func action(for key: KeyEquivalent) -> ProjectCardKeyboardAction? {
+        key == .return || key == .space ? .select : nil
+    }
+}
+
+enum ProjectRelationshipAccessibility {
+    static func summaries(
+        for projectID: WorkMapNodeID,
+        edges: [ConstellationEdge],
+        projects: [WorkMapNode]
+    ) -> [String] {
+        let titles = Dictionary(
+            uniqueKeysWithValues: projects
+                .filter { $0.kind == .project }
+                .map { ($0.id, $0.title) }
+        )
+
+        return edges.compactMap { edge in
+            if edge.sourceID == projectID, let targetTitle = titles[edge.targetID] {
+                return "Outgoing \(edge.relationship.accessibilityName) to \(targetTitle)"
+            }
+            if edge.targetID == projectID, let sourceTitle = titles[edge.sourceID] {
+                return "Incoming \(edge.relationship.accessibilityName) from \(sourceTitle)"
+            }
+            return nil
+        }
+    }
+}
+
+enum ProjectCardGeometry {
+    static let size = CGSize(width: 252, height: 184)
+}
+
+struct ConstellationConnectorSegment: Equatable {
     let source: CGPoint
     let target: CGPoint
-    let arrowLeft: CGPoint
-    let arrowRight: CGPoint
+}
 
-    init(source sourceCentre: CGPoint, target targetCentre: CGPoint) {
+enum ConstellationConnectorGeometry {
+    private static let minimumVisibleLength: CGFloat = 12
+
+    static func segment(
+        sourceCentre: CGPoint,
+        targetCentre: CGPoint,
+        sourceSize: CGSize,
+        targetSize: CGSize
+    ) -> ConstellationConnectorSegment? {
+        guard sourceCentre.x.isFinite,
+              sourceCentre.y.isFinite,
+              targetCentre.x.isFinite,
+              targetCentre.y.isFinite,
+              sourceSize.width > 0,
+              sourceSize.height > 0,
+              targetSize.width > 0,
+              targetSize.height > 0
+        else { return nil }
+
         let deltaX = targetCentre.x - sourceCentre.x
         let deltaY = targetCentre.y - sourceCentre.y
+        let length = hypot(deltaX, deltaY)
+        guard length.isFinite, length > 0 else { return nil }
+
+        let unitX = deltaX / length
+        let unitY = deltaY / length
+        let sourceInset = rayRectangleIntersectionDistance(unitX: unitX, unitY: unitY, size: sourceSize)
+        let targetInset = rayRectangleIntersectionDistance(unitX: -unitX, unitY: -unitY, size: targetSize)
+        let visibleLength = length - sourceInset - targetInset
+        guard sourceInset.isFinite,
+              targetInset.isFinite,
+              visibleLength >= minimumVisibleLength
+        else { return nil }
+
+        return ConstellationConnectorSegment(
+            source: CGPoint(
+                x: sourceCentre.x + unitX * sourceInset,
+                y: sourceCentre.y + unitY * sourceInset
+            ),
+            target: CGPoint(
+                x: targetCentre.x - unitX * targetInset,
+                y: targetCentre.y - unitY * targetInset
+            )
+        )
+    }
+
+    private static func rayRectangleIntersectionDistance(
+        unitX: CGFloat,
+        unitY: CGFloat,
+        size: CGSize
+    ) -> CGFloat {
+        let xDistance = abs(unitX) > .ulpOfOne ? size.width / 2 / abs(unitX) : .infinity
+        let yDistance = abs(unitY) > .ulpOfOne ? size.height / 2 / abs(unitY) : .infinity
+        return min(xDistance, yDistance)
+    }
+}
+
+private struct ConstellationArrowhead {
+    let left: CGPoint
+    let right: CGPoint
+
+    init(segment: ConstellationConnectorSegment) {
+        let deltaX = segment.target.x - segment.source.x
+        let deltaY = segment.target.y - segment.source.y
         let length = max(hypot(deltaX, deltaY), 1)
         let unitX = deltaX / length
         let unitY = deltaY / length
-        let cardClearance: CGFloat = 134
         let arrowLength: CGFloat = 10
         let arrowWidth: CGFloat = 5
 
-        source = CGPoint(
-            x: sourceCentre.x + unitX * cardClearance,
-            y: sourceCentre.y + unitY * cardClearance
+        left = CGPoint(
+            x: segment.target.x - unitX * arrowLength - unitY * arrowWidth,
+            y: segment.target.y - unitY * arrowLength + unitX * arrowWidth
         )
-        target = CGPoint(
-            x: targetCentre.x - unitX * cardClearance,
-            y: targetCentre.y - unitY * cardClearance
-        )
-        arrowLeft = CGPoint(
-            x: target.x - unitX * arrowLength - unitY * arrowWidth,
-            y: target.y - unitY * arrowLength + unitX * arrowWidth
-        )
-        arrowRight = CGPoint(
-            x: target.x - unitX * arrowLength + unitY * arrowWidth,
-            y: target.y - unitY * arrowLength - unitX * arrowWidth
+        right = CGPoint(
+            x: segment.target.x - unitX * arrowLength + unitY * arrowWidth,
+            y: segment.target.y - unitY * arrowLength - unitX * arrowWidth
         )
     }
 }
@@ -343,6 +463,19 @@ private struct ConstellationTransform {
 }
 
 private extension WorkMapRelationship {
+    var accessibilityName: String {
+        switch self {
+        case .contains: "containment"
+        case .executes: "execution"
+        case .delegatesTo: "delegation"
+        case .evaluates: "evaluation"
+        case .produces: "output"
+        case .blocks: "blocker"
+        case .waitsOn: "dependency"
+        case .handsOffTo: "handoff"
+        }
+    }
+
     var isWaitingRelationship: Bool {
         self == .waitsOn || self == .handsOffTo || self == .blocks
     }
