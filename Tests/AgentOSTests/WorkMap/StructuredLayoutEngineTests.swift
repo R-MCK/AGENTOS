@@ -40,6 +40,43 @@ struct StructuredLayoutEngineTests {
         #expect(layout.positions["input:one"]?.x == 520)
     }
 
+    @Test("Project mode clusters attempt subtrees and excludes unrelated projects")
+    func projectModeClustersAttemptsWithinFocusedScope() {
+        let otherProjectID = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB")!
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let projection = WorkMapProjection(
+            nodes: [
+                node("project:one", .project, nil, "Project one", now),
+                node("task:one", .taskRun, "project:one", "Task one", now),
+                node("attempt:alpha", .agentAttempt, "task:one", "Alpha", now),
+                node("attempt:zeta", .agentAttempt, "attempt:alpha", "Alpha child", now),
+                node("attempt:zeta:one", .agentAttempt, "attempt:zeta", "Nested one", now),
+                node("attempt:zeta:two", .agentAttempt, "attempt:zeta:one", "Nested two", now),
+                node("attempt:zeta:three", .agentAttempt, "attempt:zeta:two", "Nested three", now),
+                node("attempt:beta", .agentAttempt, "task:one", "Beta", now),
+                node("gate:one", .gate, "task:one", "Gate", now),
+                node("project:two", .project, nil, "Project two", now, projectID: otherProjectID),
+                node("task:two", .taskRun, "project:two", "Task two", now, projectID: otherProjectID)
+            ],
+            edges: []
+        )
+
+        let layout = StructuredLayoutEngine.canonicalLayout(
+            for: projection,
+            mode: .project(projectNodeID),
+            pins: ["project:two": .init(x: 900, y: 900)]
+        )
+        let attemptIDs: [WorkMapNodeID] = ["attempt:alpha", "attempt:zeta", "attempt:zeta:one", "attempt:zeta:two", "attempt:zeta:three", "attempt:beta"]
+        let attemptsByY = attemptIDs.sorted { layout.positions[$0]!.y < layout.positions[$1]!.y }
+        let gateX = try! #require(layout.positions["gate:one"]?.x)
+
+        #expect(attemptsByY == attemptIDs)
+        #expect(attemptIDs.allSatisfy { layout.positions[$0]!.x < gateX })
+        #expect(layout.positions["project:two"] == nil)
+        #expect(layout.positions["task:two"] == nil)
+        #expect(layout.pinnedNodeIDs.isEmpty)
+    }
+
     private var sampleProjection: WorkMapProjection {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         return WorkMapProjection(
@@ -60,12 +97,13 @@ struct StructuredLayoutEngineTests {
         _ kind: WorkMapNodeKind,
         _ parentID: WorkMapNodeID?,
         _ title: String,
-        _ updatedAt: Date
+        _ updatedAt: Date,
+        projectID: UUID? = nil
     ) -> WorkMapNode {
         WorkMapNode(
             id: id,
             kind: kind,
-            projectID: projectID,
+            projectID: projectID ?? self.projectID,
             parentID: parentID,
             title: title,
             subtitle: "",

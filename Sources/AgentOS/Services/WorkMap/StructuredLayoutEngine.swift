@@ -15,8 +15,7 @@ enum StructuredLayoutEngine {
             positions = projectPositions(for: projection.nodes, projectNodeID: projectNodeID)
         }
 
-        let visibleIDs = Set(projection.nodes.map(\.id))
-        let pinnedNodeIDs = Set(pins.keys).intersection(visibleIDs)
+        let pinnedNodeIDs = Set(pins.keys).intersection(Set(positions.keys))
         for nodeID in pinnedNodeIDs {
             positions[nodeID] = pins[nodeID]
         }
@@ -87,17 +86,29 @@ enum StructuredLayoutEngine {
             positions[task.id] = WorkMapPoint(x: -420, y: taskY[task.id] ?? 0)
         }
 
-        let attemptsByRoot = Dictionary(grouping: focusedNodes.filter { $0.kind == .agentAttempt }) {
-            taskRootID(for: $0.id, nodesByID: nodesByID)
+        let attempts = focusedNodes.filter { $0.kind == .agentAttempt }
+        let attemptChildren = Dictionary(grouping: attempts, by: \.parentID)
+        var positionedAttemptIDs: Set<WorkMapNodeID> = []
+
+        for task in taskRoots {
+            let orderedAttempts = attemptSubtree(
+                below: task.id,
+                children: attemptChildren,
+                visited: &positionedAttemptIDs
+            )
+            placeAttempts(
+                orderedAttempts,
+                around: taskY[task.id] ?? 0,
+                nodesByID: nodesByID,
+                into: &positions
+            )
         }
-        for (rootID, attempts) in attemptsByRoot {
-            let sortedAttempts = attempts.sorted(by: stableOrder)
-            for (index, attempt) in sortedAttempts.enumerated() {
-                let depth = agentDepth(for: attempt.id, nodesByID: nodesByID)
-                let y = (rootID.flatMap { taskY[$0] } ?? 0) + centredY(index: index, count: sortedAttempts.count, spacing: 84)
-                positions[attempt.id] = WorkMapPoint(x: Double(depth * 90), y: y)
-            }
-        }
+        placeAttempts(
+            attempts.filter { !positionedAttemptIDs.contains($0.id) }.sorted(by: stableOrder),
+            around: 0,
+            nodesByID: nodesByID,
+            into: &positions
+        )
 
         place(
             nodes: focusedNodes.filter { $0.kind == .gate },
@@ -121,12 +132,36 @@ enum StructuredLayoutEngine {
             into: &positions
         )
 
-        let outsideNodes = nodes.filter { $0.projectID != focusedProject.projectID }.sorted(by: stableOrder)
-        for (index, node) in outsideNodes.enumerated() {
-            positions[node.id] = WorkMapPoint(x: -700, y: centredY(index: index, count: outsideNodes.count, spacing: 120))
+        return positions
+    }
+
+    private static func attemptSubtree(
+        below parentID: WorkMapNodeID,
+        children: [WorkMapNodeID?: [WorkMapNode]],
+        visited: inout Set<WorkMapNodeID>
+    ) -> [WorkMapNode] {
+        var ordered: [WorkMapNode] = []
+
+        for child in (children[parentID] ?? []).sorted(by: stableOrder) where visited.insert(child.id).inserted {
+            ordered.append(child)
+            ordered += attemptSubtree(below: child.id, children: children, visited: &visited)
         }
 
-        return positions
+        return ordered
+    }
+
+    private static func placeAttempts(
+        _ attempts: [WorkMapNode],
+        around taskY: Double,
+        nodesByID: [WorkMapNodeID: WorkMapNode],
+        into positions: inout [WorkMapNodeID: WorkMapPoint]
+    ) {
+        for (index, attempt) in attempts.enumerated() {
+            let depth = agentDepth(for: attempt.id, nodesByID: nodesByID)
+            let x = min(Double(depth) * 56, 224)
+            let y = taskY + centredY(index: index, count: attempts.count, spacing: 84)
+            positions[attempt.id] = WorkMapPoint(x: x, y: y)
+        }
     }
 
     private static func place(
