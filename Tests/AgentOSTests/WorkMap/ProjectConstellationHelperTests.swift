@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import SwiftUI
 import Testing
@@ -18,6 +19,39 @@ struct ProjectConstellationHelperTests {
         #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [.option]) == nil)
         #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [.control]) == nil)
         #expect(ProjectCardKeyboardIntent.action(for: KeyEquivalent("x"), modifiers: []) == nil)
+    }
+
+    @Test("Function-modified activation keys propagate")
+    func functionModifiedKeyboardIntents() {
+        let functionModifier = EventModifiers(
+            rawValue: Int(NSEvent.ModifierFlags.function.rawValue)
+        )
+
+        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: functionModifier) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: functionModifier) == nil)
+    }
+
+    @Test("Caps Lock and numeric-pad flags preserve activation intents")
+    func benignKeyboardModifiers() {
+        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [.capsLock]) == .select)
+        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [.capsLock]) == .focus)
+        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [.numericPad]) == .select)
+        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [.numericPad]) == .focus)
+    }
+
+    @Test("Meaningful modifiers still propagate when combined with benign flags")
+    func combinedKeyboardModifiers() {
+        let functionModifier = EventModifiers(
+            rawValue: Int(NSEvent.ModifierFlags.function.rawValue)
+        )
+
+        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [.command, .capsLock]) == nil)
+        #expect(
+            ProjectCardKeyboardIntent.action(
+                for: .space,
+                modifiers: [functionModifier, .numericPad]
+            ) == nil
+        )
     }
 
     @Test("Cross-project handoff is announced directionally once")

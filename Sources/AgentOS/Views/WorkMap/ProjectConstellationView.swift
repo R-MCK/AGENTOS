@@ -328,12 +328,14 @@ enum ProjectCardKeyboardAction: Equatable, Sendable {
 }
 
 enum ProjectCardKeyboardIntent {
+    private static let benignModifiers: EventModifiers = [.capsLock, .numericPad]
+
     static func action(
         for key: KeyEquivalent,
         modifiers: EventModifiers
     ) -> ProjectCardKeyboardAction? {
-        let activationModifiers: EventModifiers = [.command, .option, .control, .shift]
-        guard modifiers.intersection(activationModifiers).isEmpty else { return nil }
+        let meaningfulModifiers = modifiers.subtracting(benignModifiers)
+        guard meaningfulModifiers.isEmpty else { return nil }
 
         if key == .return { return .select }
         if key == .space { return .focus }
