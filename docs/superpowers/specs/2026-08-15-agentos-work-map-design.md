@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-15
 
-**Status:** Draft for written review
+**Status:** Approved design
 
 **Parent specification:** `2026-08-15-personal-agentos-design.md`
 
