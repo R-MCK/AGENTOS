@@ -5,11 +5,19 @@ import Testing
 
 @Suite("Project constellation helpers")
 struct ProjectConstellationHelperTests {
-    @Test("Return and Space are immediate card selection intents")
+    @Test("Unmodified Return selects and unmodified Space focuses")
     func keyboardSelectionIntents() {
-        #expect(ProjectCardKeyboardIntent.action(for: .return) == .select)
-        #expect(ProjectCardKeyboardIntent.action(for: .space) == .select)
-        #expect(ProjectCardKeyboardIntent.action(for: KeyEquivalent("x")) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: []) == .select)
+        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: []) == .focus)
+    }
+
+    @Test("Modified activation keys and unrelated keys propagate")
+    func modifiedKeyboardIntents() {
+        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [.command]) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [.shift]) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [.option]) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [.control]) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: KeyEquivalent("x"), modifiers: []) == nil)
     }
 
     @Test("Cross-project handoff is announced directionally once")

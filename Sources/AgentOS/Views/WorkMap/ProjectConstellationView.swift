@@ -194,10 +194,18 @@ private struct ProjectClusterButton: View {
         .focusable()
         .focused($isKeyboardFocused)
         .onKeyPress { press in
-            guard ProjectCardKeyboardIntent.action(for: press.key) == .select else {
+            guard let action = ProjectCardKeyboardIntent.action(
+                for: press.key,
+                modifiers: press.modifiers
+            ) else {
                 return .ignored
             }
-            select()
+            switch action {
+            case .select:
+                select()
+            case .focus:
+                focus()
+            }
             return .handled
         }
         .help("Click to inspect; double-click to focus")
@@ -316,11 +324,20 @@ enum CrossProjectEdgeExtractor {
 
 enum ProjectCardKeyboardAction: Equatable, Sendable {
     case select
+    case focus
 }
 
 enum ProjectCardKeyboardIntent {
-    static func action(for key: KeyEquivalent) -> ProjectCardKeyboardAction? {
-        key == .return || key == .space ? .select : nil
+    static func action(
+        for key: KeyEquivalent,
+        modifiers: EventModifiers
+    ) -> ProjectCardKeyboardAction? {
+        let activationModifiers: EventModifiers = [.command, .option, .control, .shift]
+        guard modifiers.intersection(activationModifiers).isEmpty else { return nil }
+
+        if key == .return { return .select }
+        if key == .space { return .focus }
+        return nil
     }
 }
 
