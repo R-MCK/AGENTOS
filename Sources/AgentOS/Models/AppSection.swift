@@ -2,6 +2,7 @@ import Foundation
 
 enum AppSection: String, CaseIterable, Identifiable {
     case overview
+    case workMap
     case inbox
     case tasks
     case runners
@@ -12,6 +13,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .overview: "Overview"
+        case .workMap: "Work Map"
         case .inbox: "Inbox"
         case .tasks: "Tasks"
         case .runners: "Runners"
@@ -22,6 +24,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .overview: "square.grid.2x2"
+        case .workMap: "point.3.connected.trianglepath.dotted"
         case .inbox: "tray"
         case .tasks: "checklist"
         case .runners: "server.rack"

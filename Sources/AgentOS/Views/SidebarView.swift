@@ -4,7 +4,7 @@ struct SidebarView: View {
     @Binding var selection: AppSection?
     let store: AgentOSStore
 
-    private let workSections: [AppSection] = [.overview, .inbox, .tasks]
+    private let workSections: [AppSection] = [.overview, .workMap, .inbox, .tasks]
     private let systemSections: [AppSection] = [.runners, .projects]
 
     var body: some View {

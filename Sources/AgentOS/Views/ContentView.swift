@@ -47,6 +47,8 @@ struct ContentView: View {
         switch selectedSection {
         case .overview:
             DashboardView(store: store, navigate: navigate)
+        case .workMap:
+            WorkMapView()
         case .inbox:
             InboxView(store: store)
         case .tasks:
