@@ -111,16 +111,24 @@ struct ProjectWorkGraphView: View {
     }
 
     private var edgeLegend: some View {
-        HStack(spacing: 14) {
-            Label("Confirmed flow", systemImage: "arrow.right")
-            Label("Wait or block", systemImage: "line.diagonal")
-            Label("Completed history", systemImage: "clock.arrow.circlepath")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { edgeLegendItems }
+            VStack(alignment: .leading, spacing: 5) { edgeLegendItems }
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(.regularMaterial, in: Capsule())
-        .accessibilityLabel("Edge legend: solid lines are confirmed flow, dashed lines are waits or blocks, faded lines are completed history")
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Edge legend: solid lines are confirmed flow, dot-dash lines are policy or evidence, dashed lines are waits or blocks, faded lines are completed history")
+    }
+
+    @ViewBuilder
+    private var edgeLegendItems: some View {
+        Label("Confirmed flow", systemImage: "arrow.right")
+        Label("Policy or evidence · —", systemImage: "checkmark.shield")
+        Label("Wait or block – –", systemImage: "hourglass")
+        Label("Completed history", systemImage: "clock.arrow.circlepath")
     }
 }

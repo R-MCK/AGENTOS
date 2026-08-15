@@ -16,37 +16,41 @@ struct WorkMapVisualStyleTests {
         }
     }
 
-    @Test("Every relationship has a label, icon, and line pattern")
+    @Test("Semantic edge roles have a non-colour pattern or textual cue")
     func relationshipSemantics() {
-        #expect(WorkMapVisualStyle.edgePattern(for: .contains) == .solid)
-        #expect(WorkMapVisualStyle.edgePattern(for: .blocks) == .dashed)
-        #expect(WorkMapVisualStyle.edgeRole(for: .blocks) == .blocked)
-
-        let relationships: [WorkMapRelationship] = [
-            .contains, .executes, .delegatesTo, .evaluates,
-            .produces, .blocks, .waitsOn, .handsOffTo
+        let expected: [(WorkMapRelationship, WorkMapEdgeRole, WorkMapEdgePattern)] = [
+            (.contains, .active, .solid), (.executes, .active, .solid), (.delegatesTo, .active, .solid),
+            (.evaluates, .policy, .dotDash), (.produces, .policy, .dotDash),
+            (.blocks, .blocked, .dashed), (.waitsOn, .waiting, .dashed), (.handsOffTo, .waiting, .dashed)
         ]
-        for relationship in relationships {
-            #expect(!WorkMapVisualStyle.relationshipLabel(for: relationship).isEmpty)
-            #expect(!WorkMapVisualStyle.relationshipIcon(for: relationship).isEmpty)
+
+        for (relationship, role, pattern) in expected {
+            let cue = WorkMapVisualStyle.edgeCue(for: relationship)
+            #expect(cue.role == role)
+            #expect(cue.pattern == pattern)
+            #expect(!cue.label.isEmpty)
+            #expect(!cue.icon.isEmpty)
+            switch role {
+            case .active: #expect(cue.pattern == .solid)
+            case .policy: #expect(cue.pattern == .dotDash)
+            case .waiting, .blocked: #expect(cue.pattern == .dashed)
+            }
         }
     }
 
-    @Test("Completed relationships fade without changing their type")
+    @Test("Policy and evidence edges use a distinct dot-dash cue")
+    func policyEvidenceCue() {
+        #expect(WorkMapVisualStyle.edgePattern(for: .evaluates) == .dotDash)
+        #expect(WorkMapVisualStyle.edgePattern(for: .produces) == .dotDash)
+        #expect(WorkMapVisualStyle.edgePattern(for: .contains) == .solid)
+        #expect(WorkMapVisualStyle.edgePattern(for: .blocks) == .dashed)
+    }
+
+    @Test("Completed edges fade without changing relationship pattern")
     func completedEdgeSemantics() {
-        #expect(
-            WorkMapVisualStyle.edgePattern(
-                for: .produces,
-                sourceStatus: .completed,
-                targetStatus: .completed
-            ) == .faded
-        )
-        #expect(
-            WorkMapVisualStyle.edgePattern(
-                for: .blocks,
-                sourceStatus: .completed,
-                targetStatus: .completed
-            ) == .dashed
-        )
+        #expect(WorkMapVisualStyle.edgeEmphasis(sourceStatus: .completed, targetStatus: .completed) == .faded)
+        #expect(WorkMapVisualStyle.edgeEmphasis(sourceStatus: .completed, targetStatus: .running) == .standard)
+        #expect(WorkMapVisualStyle.edgePattern(for: .produces) == .dotDash)
+        #expect(WorkMapVisualStyle.edgePattern(for: .blocks) == .dashed)
     }
 }

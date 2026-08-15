@@ -26,15 +26,19 @@ struct WorkGraphCanvas: View {
                       )
                 else { continue }
 
-                let pattern = WorkMapVisualStyle.edgePattern(
-                    for: edge.relationship,
+                let pattern = WorkMapVisualStyle.edgePattern(for: edge.relationship)
+                let emphasis = WorkMapVisualStyle.edgeEmphasis(
                     sourceStatus: source.status,
                     targetStatus: target.status
                 )
                 let role = WorkMapVisualStyle.edgeRole(for: edge.relationship)
-                let opacity = pattern == .faded ? 0.28 : 0.76
+                let opacity = emphasis == .faded ? 0.28 : 0.76
                 let lineWidth: CGFloat = pattern == .solid ? 2.2 : 1.7
-                let dash: [CGFloat] = pattern == .dashed ? [8, 6] : []
+                let dash: [CGFloat] = switch pattern {
+                case .solid: []
+                case .dashed: [8, 6]
+                case .dotDash: [2, 4, 9, 4]
+                }
 
                 context.stroke(
                     geometry.path,
@@ -43,7 +47,7 @@ struct WorkGraphCanvas: View {
                 )
                 context.fill(
                     geometry.arrowhead,
-                    with: .color(role.color.opacity(pattern == .faded ? 0.35 : 0.9))
+                    with: .color(role.color.opacity(emphasis == .faded ? 0.35 : 0.9))
                 )
             }
         }

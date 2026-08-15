@@ -16,13 +16,24 @@ enum WorkMapEdgeRole: Equatable, Sendable {
     case policy
     case waiting
     case blocked
-    case neutral
 }
 
 enum WorkMapEdgePattern: Equatable, Sendable {
     case solid
     case dashed
+    case dotDash
+}
+
+enum WorkMapEdgeEmphasis: Equatable, Sendable {
+    case standard
     case faded
+}
+
+struct WorkMapEdgeCue: Equatable, Sendable {
+    let role: WorkMapEdgeRole
+    let pattern: WorkMapEdgePattern
+    let label: String
+    let icon: String
 }
 
 enum WorkMapVisualStyle {
@@ -51,19 +62,25 @@ enum WorkMapVisualStyle {
     static func edgePattern(for relationship: WorkMapRelationship) -> WorkMapEdgePattern {
         switch relationship {
         case .blocks, .waitsOn, .handsOffTo: .dashed
-        default: .solid
+        case .evaluates, .produces: .dotDash
+        case .contains, .executes, .delegatesTo: .solid
         }
     }
 
-    static func edgePattern(
-        for relationship: WorkMapRelationship,
+    static func edgeEmphasis(
         sourceStatus: WorkMapNodeStatus,
         targetStatus: WorkMapNodeStatus
-    ) -> WorkMapEdgePattern {
-        let relationshipPattern = edgePattern(for: relationship)
-        if relationshipPattern == .dashed { return .dashed }
-        if sourceStatus == .completed && targetStatus == .completed { return .faded }
-        return relationshipPattern
+    ) -> WorkMapEdgeEmphasis {
+        sourceStatus == .completed && targetStatus == .completed ? .faded : .standard
+    }
+
+    static func edgeCue(for relationship: WorkMapRelationship) -> WorkMapEdgeCue {
+        WorkMapEdgeCue(
+            role: edgeRole(for: relationship),
+            pattern: edgePattern(for: relationship),
+            label: relationshipLabel(for: relationship),
+            icon: relationshipIcon(for: relationship)
+        )
     }
 
     static func statusLabel(for status: WorkMapNodeStatus) -> String {
@@ -174,7 +191,6 @@ extension WorkMapEdgeRole {
         case .active: .blue
         case .policy: .purple
         case .waiting, .blocked: .orange
-        case .neutral: .secondary
         }
     }
 }
