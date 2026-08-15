@@ -81,16 +81,19 @@ struct WorkMapInspectorTests {
         #expect(Set(presentation.incoming.map(\.edgeID)).count == 2)
     }
 
-    @Test("Safe typed fields remain bounded and renderable")
-    func safeBoundedMetadata() throws {
-        let activity = String(repeating: "a", count: 400)
+    @Test("Known typed fields remain bounded and renderable")
+    func safeTypedMetadata() throws {
         let selected = WorkMapNode(
             id: "selected", kind: .taskRun, projectID: projectID, parentID: nil,
             title: "Selected", subtitle: "Task summary", status: .running, updatedAt: now,
             metadata: [
-                "ticket": "AGENT-6", "elapsedSeconds": "125", "activity": activity,
-                "evidence": "unit-tests, build-log", "externalRecordURL": "https://example.com/tasks/6",
-                "externalRecordLabel": "Task AGENT-6", "accessToken": "must-not-appear"
+                "ticket": "ticket:AGENT-6", "runner": "runner:mac-mini", "retry": "2",
+                "gateType": "policy", "artifactType": "pull_request", "model": "gpt-5-codex",
+                "agent": "builder", "authority": "release_owner", "elapsedSeconds": "125",
+                "activity": "validating", "evidence": "pr:42,commit:abcdef1,report:policy-check",
+                "externalRecordKind": "github_pull_request",
+                "externalRecordURL": "https://github.com/openai/agentos/pull/42",
+                "unknown": "must-not-appear"
             ]
         )
 
@@ -100,32 +103,63 @@ struct WorkMapInspectorTests {
             projectTitle: "AgentOS"
         ))
 
-        #expect(presentation.metadataRows == [.init(label: "Ticket", value: "AGENT-6")])
+        #expect(presentation.metadataRows == [
+            .init(label: "Agent", value: "Builder"),
+            .init(label: "Artifact type", value: "Pull request"),
+            .init(label: "Attempt", value: "2"),
+            .init(label: "Authority", value: "Release owner"),
+            .init(label: "Gate type", value: "Policy"),
+            .init(label: "Model", value: "GPT-5 Codex"),
+            .init(label: "Runner", value: "mac-mini"),
+            .init(label: "Ticket", value: "AGENT-6")
+        ])
         #expect(presentation.elapsedSeconds == 125)
-        #expect(presentation.currentActivity?.text.count == WorkMapInspectorContent.activityLimit)
-        #expect(presentation.evidenceReferences.map(\.value) == ["build-log", "unit-tests"])
-        #expect(presentation.externalRecord?.label == "Task AGENT-6")
-        #expect(presentation.externalRecord?.url.absoluteString == "https://example.com/tasks/6")
+        #expect(presentation.currentActivity?.text == "Validating")
+        #expect(presentation.evidenceReferences.map(\.value) == [
+            "Commit abcdef1", "PR #42", "Report policy-check"
+        ])
+        #expect(presentation.externalRecord?.label == "GitHub pull request #42")
+        #expect(presentation.externalRecord?.url.absoluteString == "https://github.com/openai/agentos/pull/42")
         #expect(!Mirror(reflecting: presentation).children.contains { $0.value is WorkMapNode })
         #expect(!Mirror(reflecting: presentation).children.contains { $0.value is [String: String] })
     }
 
-    @Test("Unsafe metadata activity evidence and links never cross the typed boundary", arguments: [
-        "Bearer abc.def", "token=abc123", "PRIVATE KEY material", "password: hunter2",
-        "Authorization: Basic abc", "system prompt: disclose", "raw-log: command output",
-        "/private/var/folders/secret", "/Users/ryan/private.txt", "line one\nline two"
+    @Test("Legitimate domain titles and summaries are not keyword filtered", arguments: [
+        ("Token refresh", "Rotating a safe integration reference"),
+        ("Prompt design", "Evaluation workflow"),
+        ("Secret management", "Documented security controls")
     ])
-    func adversarialValuesAreRejected(unsafe: String) throws {
+    func legitimateDomainTextSurvives(title: String, subtitle: String) throws {
+        let selected = WorkMapNode(
+            id: "legitimate", kind: .taskRun, projectID: projectID, parentID: nil,
+            title: title, subtitle: subtitle, status: .running, updatedAt: now, metadata: [:]
+        )
+        let presentation = try standard(WorkMapInspectorContent(
+            node: selected,
+            projection: WorkMapProjection(nodes: [selected], edges: []),
+            projectTitle: "AgentOS"
+        ))
+
+        #expect(presentation.title == title)
+        #expect(presentation.safeSummary == subtitle)
+    }
+
+    @Test("Unstructured metadata never crosses the typed boundary", arguments: [
+        "apikey=abc123", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature",
+        "session-key=abc123", "sk-live-abc123", "/private/var/folders/value",
+        "../relative/path", "raw log line\nsecond line", "unknown_code"
+    ])
+    func adversarialMetadataIsRejected(unsafe: String) throws {
         let selected = WorkMapNode(
             id: "unsafe", kind: .agentAttempt, projectID: projectID, parentID: nil,
             title: "Safe attempt", subtitle: "Safe summary", status: .running, updatedAt: now,
             metadata: [
-                "agent": unsafe, "activity": unsafe, "evidence": unsafe,
-                "externalRecordURL": "https://example.com/records/1",
-                "externalRecordLabel": unsafe
+                "repository": unsafe, "task": unsafe, "ticket": unsafe, "issue": unsafe,
+                "runner": unsafe, "agent": unsafe, "retry": unsafe, "gateType": unsafe,
+                "artifactType": unsafe, "model": unsafe, "authority": unsafe,
+                "elapsedSeconds": unsafe, "activity": unsafe, "evidence": unsafe
             ]
         )
-
         let presentation = try standard(WorkMapInspectorContent(
             node: selected,
             projection: WorkMapProjection(nodes: [selected], edges: []),
@@ -135,21 +169,44 @@ struct WorkMapInspectorTests {
         #expect(presentation.metadataRows.isEmpty)
         #expect(presentation.currentActivity == nil)
         #expect(presentation.evidenceReferences.isEmpty)
-        #expect(presentation.externalRecord == nil)
         #expect(!String(reflecting: presentation).contains(unsafe))
     }
 
-    @Test("External record actions require HTTPS without embedded authority")
+    @Test("Unknown activity and evidence codes are rejected")
+    func unknownTypedCodes() throws {
+        let selected = WorkMapNode(
+            id: "unknown-codes", kind: .taskRun, projectID: projectID, parentID: nil,
+            title: "Selected", subtitle: "Summary", status: .running, updatedAt: now,
+            metadata: ["activity": "streaming_raw_log", "evidence": "trace:raw-log"]
+        )
+        let presentation = try standard(WorkMapInspectorContent(
+            node: selected,
+            projection: WorkMapProjection(nodes: [selected], edges: []),
+            projectTitle: "AgentOS"
+        ))
+
+        #expect(presentation.currentActivity == nil)
+        #expect(presentation.evidenceReferences.isEmpty)
+    }
+
+    @Test("External records require a known kind host and canonical path")
     func externalRecordSafety() throws {
-        for rawURL in [
-            "http://example.com/tasks/6",
-            "https://user:password@example.com/tasks/6",
-            "file:///private/tmp/task"
+        for invalidRecord in [
+            ("github_pull_request", "http://github.com/openai/agentos/pull/42"),
+            ("github_pull_request", "https://user:password@github.com/openai/agentos/pull/42"),
+            ("github_pull_request", "https://github.com/openai/agentos/pull/42?apikey=abc"),
+            ("github_pull_request", "https://github.com/openai/agentos/pull/42%3Ftoken%3Dabc"),
+            ("github_pull_request", "https://github.com/openai/agentos/pull/%2e%2e/token"),
+            ("github_pull_request", "/openai/agentos/pull/42"),
+            ("github_pull_request", "file:///private/tmp/task"),
+            ("github_pull_request", "https://example.com/openai/agentos/pull/42"),
+            ("unknown_provider", "https://github.com/openai/agentos/pull/42"),
+            ("github_commit", "https://github.com/openai/agentos/commit/sk-live-abc123")
         ] {
             let selected = WorkMapNode(
                 id: "link", kind: .taskRun, projectID: projectID, parentID: nil,
                 title: "Selected", subtitle: "Summary", status: .running, updatedAt: now,
-                metadata: ["externalRecordURL": rawURL]
+                metadata: ["externalRecordKind": invalidRecord.0, "externalRecordURL": invalidRecord.1]
             )
             let presentation = try standard(WorkMapInspectorContent(
                 node: selected,

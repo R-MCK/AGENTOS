@@ -12,8 +12,47 @@ struct WorkMapMetadataRow: Equatable, Sendable {
     let value: String
 }
 
-struct WorkMapSafeActivity: Equatable, Sendable { let text: String }
-struct WorkMapEvidenceReference: Equatable, Hashable, Sendable { let value: String }
+enum WorkMapActivityCode: String, Equatable, Sendable {
+    case awaitingAuthority = "awaiting_authority"
+    case implementing
+    case queued
+    case reviewing
+    case validating
+
+    var label: String {
+        switch self {
+        case .awaitingAuthority: "Awaiting authority"
+        case .implementing: "Implementing"
+        case .queued: "Queued"
+        case .reviewing: "Reviewing"
+        case .validating: "Validating"
+        }
+    }
+}
+
+struct WorkMapSafeActivity: Equatable, Sendable {
+    let code: WorkMapActivityCode
+    var text: String { code.label }
+}
+
+enum WorkMapEvidenceKind: String, Equatable, Hashable, Sendable {
+    case commit
+    case pullRequest = "pr"
+    case report
+}
+
+struct WorkMapEvidenceReference: Equatable, Hashable, Sendable {
+    let kind: WorkMapEvidenceKind
+    let identifier: String
+
+    var value: String {
+        switch kind {
+        case .commit: "Commit \(identifier)"
+        case .pullRequest: "PR #\(identifier)"
+        case .report: "Report \(identifier)"
+        }
+    }
+}
 
 struct WorkMapExternalRecord: Equatable, Sendable {
     let label: String
@@ -42,17 +81,17 @@ struct WorkMapRestrictedPresentation: Equatable, Sendable {
 }
 
 enum WorkMapInspectorContent: Equatable, Sendable {
-    static let activityLimit = 180
     private static let summaryLimit = 240
     private static let metadataValueLimit = 160
     private static let evidenceLimit = 12
+    private static let stableIDLimit = 64
 
     case standard(WorkMapInspectorPresentation)
     case restricted(WorkMapRestrictedPresentation)
 
     init(node: WorkMapNode, projection: WorkMapProjection, projectTitle: String) {
-        let title = Self.safeText(node.title, limit: Self.metadataValueLimit) ?? "Untitled node"
-        let summary = Self.safeText(node.subtitle, limit: Self.summaryLimit) ?? ""
+        let title = Self.displayText(node.title, limit: Self.metadataValueLimit) ?? "Untitled node"
+        let summary = Self.displayText(node.subtitle, limit: Self.summaryLimit) ?? ""
 
         guard node.status != .restricted else {
             self = .restricted(.init(title: title, safeSummary: summary))
@@ -78,7 +117,7 @@ enum WorkMapInspectorContent: Equatable, Sendable {
             title: title,
             safeSummary: summary,
             status: node.status,
-            projectTitle: Self.safeText(projectTitle, limit: Self.metadataValueLimit) ?? "Unknown project",
+            projectTitle: Self.displayText(projectTitle, limit: Self.metadataValueLimit) ?? "Unknown project",
             updatedAt: node.updatedAt,
             metadataRows: Self.safeMetadataRows(from: node.metadata),
             elapsedSeconds: Self.elapsedSeconds(from: node.metadata),
@@ -94,60 +133,95 @@ enum WorkMapInspectorContent: Equatable, Sendable {
         WorkMapRelationshipSummary(
             edgeID: edge.id,
             relationship: edge.relationship,
-            neighbourTitle: safeText(neighbour.title, limit: metadataValueLimit) ?? "Untitled node"
+            neighbourTitle: displayText(neighbour.title, limit: metadataValueLimit) ?? "Untitled node"
         )
     }
 
     private static func safeMetadataRows(from metadata: [String: String]) -> [WorkMapMetadataRow] {
-        let labels = [
-            "repository": "Repository", "task": "Task", "ticket": "Ticket", "issue": "Issue",
-            "agent": "Agent", "retry": "Retry", "gateType": "Gate type",
-            "artifactType": "Artifact type", "runner": "Runner", "authority": "Authority"
-        ]
-        return metadata.compactMap { key, value in
-            guard let label = labels[key], let safeValue = safeText(value, limit: metadataValueLimit) else {
-                return nil
-            }
-            return WorkMapMetadataRow(label: label, value: safeValue)
+        var rows: [WorkMapMetadataRow] = []
+        appendStableReference(metadata["repository"], prefix: "repo", label: "Repository", repository: true, to: &rows)
+        appendStableReference(metadata["task"], prefix: "task", label: "Task", to: &rows)
+        appendStableReference(metadata["ticket"], prefix: "ticket", label: "Ticket", to: &rows)
+        appendStableReference(metadata["issue"], prefix: "issue", label: "Issue", to: &rows)
+        appendStableReference(metadata["runner"], prefix: "runner", label: "Runner", to: &rows)
+        appendMappedCode(metadata["agent"], label: "Agent", values: [
+            "builder": "Builder", "coordinator": "Coordinator", "reviewer": "Reviewer"
+        ], to: &rows)
+        appendMappedCode(metadata["gateType"], label: "Gate type", values: [
+            "human_approval": "Human approval", "policy": "Policy", "security": "Security", "test": "Test"
+        ], to: &rows)
+        appendMappedCode(metadata["artifactType"], label: "Artifact type", values: [
+            "build_report": "Build report", "change_set": "Change set", "pull_request": "Pull request",
+            "restricted_report": "Restricted report", "test_report": "Test report"
+        ], to: &rows)
+        appendMappedCode(metadata["model"], label: "Model", values: [
+            "gpt-5": "GPT-5", "gpt-5-codex": "GPT-5 Codex"
+        ], to: &rows)
+        appendMappedCode(metadata["authority"], label: "Authority", values: [
+            "operator": "Operator", "release_owner": "Release owner", "security_owner": "Security owner"
+        ], to: &rows)
+        if let attempt = boundedInteger(metadata["retry"], range: 0...99) {
+            rows.append(.init(label: "Attempt", value: String(attempt)))
         }
+        return rows
         .sorted { lhs, rhs in
             lhs.label == rhs.label ? lhs.value < rhs.value : lhs.label < rhs.label
         }
     }
 
     private static func elapsedSeconds(from metadata: [String: String]) -> Int? {
-        guard let rawValue = metadata["elapsedSeconds"], isSafeSingleLine(rawValue),
-              rawValue.allSatisfy(\.isNumber), let value = Int(rawValue), value >= 0
-        else { return nil }
-        return value
+        boundedInteger(metadata["elapsedSeconds"], range: 0...31_536_000)
     }
 
     private static func activity(from metadata: [String: String]) -> WorkMapSafeActivity? {
-        guard let rawValue = metadata["activity"], let text = safeText(rawValue, limit: activityLimit) else {
-            return nil
-        }
-        return WorkMapSafeActivity(text: text)
+        guard let rawValue = metadata["activity"], let code = WorkMapActivityCode(rawValue: rawValue) else { return nil }
+        return WorkMapSafeActivity(code: code)
     }
 
     private static func evidence(from metadata: [String: String]) -> [WorkMapEvidenceReference] {
         let rawValues = [metadata["evidence"], metadata["evidenceReferences"]].compactMap { $0 }
         let references = Set(rawValues.flatMap { rawValue -> [WorkMapEvidenceReference] in
-            guard isSafeSingleLine(rawValue) else { return [] }
+            guard isSingleLine(rawValue) else { return [] }
             return rawValue.split(separator: ",").compactMap { component in
                 let value = String(component).trimmingCharacters(in: .whitespaces)
-                guard let reference = safeReference(value, limit: metadataValueLimit) else { return nil }
-                return WorkMapEvidenceReference(value: reference)
+                return evidenceReference(value)
             }
         })
-        return Array(references.sorted { $0.value < $1.value }.prefix(evidenceLimit))
+        return Array(references.sorted {
+            if $0.kind.rawValue != $1.kind.rawValue { return $0.kind.rawValue < $1.kind.rawValue }
+            return $0.identifier < $1.identifier
+        }.prefix(evidenceLimit))
     }
 
     private static func externalRecord(from metadata: [String: String]) -> WorkMapExternalRecord? {
-        guard let rawURL = metadata["externalRecordURL"], isSafeSingleLine(rawURL),
-              let url = URL(string: rawURL), url.scheme?.lowercased() == "https", url.host != nil,
-              url.user == nil, url.password == nil,
-              let label = safeText(metadata["externalRecordLabel"] ?? "Open external record", limit: metadataValueLimit)
+        guard let kind = metadata["externalRecordKind"], let rawURL = metadata["externalRecordURL"],
+              isSingleLine(rawURL), let normalized = rawURL.removingPercentEncoding,
+              let components = URLComponents(string: normalized), components.scheme?.lowercased() == "https",
+              components.host?.lowercased() == "github.com", components.port == nil,
+              components.user == nil, components.password == nil,
+              components.query == nil, components.fragment == nil
         else { return nil }
+
+        let path = components.path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard path.count == 5, path[0].isEmpty, stableSegment(path[1]), stableSegment(path[2]) else { return nil }
+
+        let label: String
+        switch kind {
+        case "github_pull_request":
+            guard path[3] == "pull", let number = boundedInteger(path[4], range: 1...999_999_999) else { return nil }
+            label = "GitHub pull request #\(number)"
+        case "github_commit":
+            guard path[3] == "commit", isCommitID(path[4], fullLength: true) else { return nil }
+            label = "GitHub commit \(path[4].prefix(12))"
+        default:
+            return nil
+        }
+
+        var canonical = URLComponents()
+        canonical.scheme = "https"
+        canonical.host = "github.com"
+        canonical.path = "/" + path.dropFirst().joined(separator: "/")
+        guard let url = canonical.url else { return nil }
         return WorkMapExternalRecord(label: label, url: url)
     }
 
@@ -161,57 +235,78 @@ enum WorkMapInspectorContent: Equatable, Sendable {
         }
     }
 
-    private static func safeText(_ value: String, limit: Int) -> String? {
-        guard isSafeSingleLine(value), value.unicodeScalars.allSatisfy({ allowedTextCharacters.contains($0) }) else {
-            return nil
-        }
-        let bounded = String(value.prefix(limit)).trimmingCharacters(in: .whitespaces)
+    private static func appendStableReference(
+        _ rawValue: String?, prefix: String, label: String, repository: Bool = false,
+        to rows: inout [WorkMapMetadataRow]
+    ) {
+        guard let rawValue, let value = stableReference(rawValue, prefix: prefix, repository: repository) else { return }
+        rows.append(.init(label: label, value: value))
+    }
+
+    private static func appendMappedCode(
+        _ rawValue: String?, label: String, values: [String: String], to rows: inout [WorkMapMetadataRow]
+    ) {
+        guard let rawValue, let value = values[rawValue] else { return }
+        rows.append(.init(label: label, value: value))
+    }
+
+    private static func displayText(_ value: String, limit: Int) -> String? {
+        guard isSingleLine(value) else { return nil }
+        let normalized = value.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let bounded = String(normalized.prefix(limit)).trimmingCharacters(in: .whitespaces)
         return bounded.isEmpty ? nil : bounded
     }
 
-    private static func safeReference(_ value: String, limit: Int) -> String? {
-        guard isSafeSingleLine(value), value.unicodeScalars.allSatisfy({ allowedReferenceCharacters.contains($0) }) else {
-            return nil
+    private static func isSingleLine(_ value: String) -> Bool {
+        !value.isEmpty && !value.contains("\n") && !value.contains("\r") &&
+            !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+    }
+
+    private static func stableReference(_ value: String, prefix: String, repository: Bool) -> String? {
+        guard isSingleLine(value), value.hasPrefix(prefix + ":") else { return nil }
+        let suffix = String(value.dropFirst(prefix.count + 1))
+        if repository {
+            let parts = suffix.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+            guard parts.count == 2, parts.allSatisfy(stableSegment) else { return nil }
+        } else {
+            guard stableSegment(suffix) else { return nil }
         }
-        let bounded = String(value.prefix(limit))
-        return bounded.isEmpty ? nil : bounded
+        return suffix
     }
 
-    private static func isSafeSingleLine(_ value: String) -> Bool {
-        guard !value.isEmpty, !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
-              !value.contains("\n"), !value.contains("\r"), !looksLikePrivatePath(value)
-        else { return false }
-
-        let canonical = value.lowercased().replacingOccurrences(of: "_", with: "-")
-        let blockedMarkers = [
-            "authorization", "bearer", "credential", "token", "password", "private-key", "private key",
-            "raw-log", "raw log", "prompt", "secret"
-        ]
-        return !blockedMarkers.contains(where: canonical.contains)
+    private static func stableSegment(_ value: String) -> Bool {
+        guard value != ".", value != "..", value.count <= stableIDLimit else { return false }
+        return value.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil
     }
 
-    private static func looksLikePrivatePath(_ value: String) -> Bool {
-        let lowered = value.lowercased()
-        if lowered.hasPrefix("/") || lowered.hasPrefix("~/") || lowered.hasPrefix("file://") { return true }
-        if lowered.contains("/users/") || lowered.contains("/private/") ||
-            lowered.contains("/var/") || lowered.contains("/tmp/") { return true }
-        let scalars = Array(lowered.unicodeScalars)
-        return scalars.count >= 3 && CharacterSet.letters.contains(scalars[0]) &&
-            scalars[1] == ":" && (scalars[2] == "\\" || scalars[2] == "/")
+    private static func boundedInteger(_ rawValue: String?, range: ClosedRange<Int>) -> Int? {
+        guard let rawValue, !rawValue.isEmpty,
+              rawValue.unicodeScalars.allSatisfy(CharacterSet.decimalDigits.contains),
+              let value = Int(rawValue), range.contains(value)
+        else { return nil }
+        return value
     }
 
-    private static let allowedTextCharacters: CharacterSet = {
-        var set = CharacterSet.alphanumerics
-        set.formUnion(.whitespaces)
-        set.formUnion(CharacterSet(charactersIn: ".,_:#@+/-()[]'&"))
-        return set
-    }()
+    private static func evidenceReference(_ value: String) -> WorkMapEvidenceReference? {
+        let components = value.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        guard components.count == 2, let kind = WorkMapEvidenceKind(rawValue: components[0]) else { return nil }
+        let identifier = components[1]
+        switch kind {
+        case .pullRequest:
+            guard boundedInteger(identifier, range: 1...999_999_999) != nil else { return nil }
+        case .commit:
+            guard isCommitID(identifier, fullLength: false) else { return nil }
+        case .report:
+            guard stableSegment(identifier) else { return nil }
+        }
+        return WorkMapEvidenceReference(kind: kind, identifier: identifier)
+    }
 
-    private static let allowedReferenceCharacters: CharacterSet = {
-        var set = CharacterSet.alphanumerics
-        set.formUnion(CharacterSet(charactersIn: "._:/#@+-"))
-        return set
-    }()
+    private static func isCommitID(_ value: String, fullLength: Bool) -> Bool {
+        let length = value.count
+        guard fullLength ? length == 40 : (7...40).contains(length) else { return false }
+        return value.range(of: #"^[0-9a-f]+$"#, options: .regularExpression) != nil
+    }
 }
 
 struct WorkMapInspector: View {
