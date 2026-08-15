@@ -1,0 +1,187 @@
+import Foundation
+
+enum StructuredLayoutEngine {
+    static func canonicalLayout(
+        for projection: WorkMapProjection,
+        mode: WorkMapSceneMode,
+        pins: [WorkMapNodeID: WorkMapPoint]
+    ) -> WorkMapLayout {
+        var positions: [WorkMapNodeID: WorkMapPoint]
+
+        switch mode {
+        case .constellation:
+            positions = constellationPositions(for: projection.nodes)
+        case .project(let projectNodeID):
+            positions = projectPositions(for: projection.nodes, projectNodeID: projectNodeID)
+        }
+
+        let visibleIDs = Set(projection.nodes.map(\.id))
+        let pinnedNodeIDs = Set(pins.keys).intersection(visibleIDs)
+        for nodeID in pinnedNodeIDs {
+            positions[nodeID] = pins[nodeID]
+        }
+
+        return WorkMapLayout(positions: positions, pinnedNodeIDs: pinnedNodeIDs)
+    }
+
+    private static func constellationPositions(for nodes: [WorkMapNode]) -> [WorkMapNodeID: WorkMapPoint] {
+        let projects = nodes.filter { $0.kind == .project }.sorted(by: stableOrder)
+        var positions = Dictionary(uniqueKeysWithValues: projects.enumerated().map { index, project in
+            (project.id, pointOnRing(index: index))
+        })
+        let projectCenters = Dictionary(uniqueKeysWithValues: projects.compactMap { project in
+            positions[project.id].map { (project.projectID, $0) }
+        })
+        let unanchoredCenter = WorkMapPoint(x: 0, y: 0)
+
+        for (_, projectNodes) in Dictionary(grouping: nodes.filter { $0.kind != .project }, by: \.projectID) {
+            let center = projectCenters[projectNodes[0].projectID] ?? unanchoredCenter
+            for (index, node) in projectNodes.sorted(by: stableOrder).enumerated() {
+                positions[node.id] = childPoint(index: index, around: center)
+            }
+        }
+
+        return positions
+    }
+
+    private static func pointOnRing(index: Int) -> WorkMapPoint {
+        let slotsPerRing = 8
+        let ring = index / slotsPerRing
+        let slot = index % slotsPerRing
+        let angle = (2 * Double.pi * Double(slot)) / Double(slotsPerRing)
+        let radius = 360 + Double(ring * 260)
+        return WorkMapPoint(x: cos(angle) * radius, y: sin(angle) * radius)
+    }
+
+    private static func childPoint(index: Int, around center: WorkMapPoint) -> WorkMapPoint {
+        let slotsPerRing = 6
+        let ring = index / slotsPerRing
+        let slot = index % slotsPerRing
+        let angle = (2 * Double.pi * Double(slot)) / Double(slotsPerRing)
+        let radius = 120 + Double(ring * 72)
+        return WorkMapPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
+    }
+
+    private static func projectPositions(
+        for nodes: [WorkMapNode],
+        projectNodeID: WorkMapNodeID
+    ) -> [WorkMapNodeID: WorkMapPoint] {
+        guard let focusedProject = nodes.first(where: { $0.id == projectNodeID }) else {
+            return constellationPositions(for: nodes)
+        }
+
+        let focusedNodes = nodes.filter { $0.projectID == focusedProject.projectID }
+        let nodesByID = Dictionary(uniqueKeysWithValues: focusedNodes.map { ($0.id, $0) })
+        let taskRoots = focusedNodes
+            .filter { $0.kind == .taskRun && taskRootID(for: $0.id, nodesByID: nodesByID) == $0.id }
+            .sorted(by: stableOrder)
+        let taskY = Dictionary(uniqueKeysWithValues: taskRoots.enumerated().map { index, task in
+            (task.id, centredY(index: index, count: taskRoots.count, spacing: 220))
+        })
+        var positions: [WorkMapNodeID: WorkMapPoint] = [:]
+
+        for node in focusedNodes.sorted(by: stableOrder) where node.kind == .project {
+            positions[node.id] = WorkMapPoint(x: -700, y: 0)
+        }
+        for task in taskRoots {
+            positions[task.id] = WorkMapPoint(x: -420, y: taskY[task.id] ?? 0)
+        }
+
+        let attemptsByRoot = Dictionary(grouping: focusedNodes.filter { $0.kind == .agentAttempt }) {
+            taskRootID(for: $0.id, nodesByID: nodesByID)
+        }
+        for (rootID, attempts) in attemptsByRoot {
+            let sortedAttempts = attempts.sorted(by: stableOrder)
+            for (index, attempt) in sortedAttempts.enumerated() {
+                let depth = agentDepth(for: attempt.id, nodesByID: nodesByID)
+                let y = (rootID.flatMap { taskY[$0] } ?? 0) + centredY(index: index, count: sortedAttempts.count, spacing: 84)
+                positions[attempt.id] = WorkMapPoint(x: Double(depth * 90), y: y)
+            }
+        }
+
+        place(
+            nodes: focusedNodes.filter { $0.kind == .gate },
+            x: 280,
+            nodesByID: nodesByID,
+            taskY: taskY,
+            into: &positions
+        )
+        place(
+            nodes: focusedNodes.filter { $0.kind == .artifact || $0.kind == .humanInput },
+            x: 520,
+            nodesByID: nodesByID,
+            taskY: taskY,
+            into: &positions
+        )
+        place(
+            nodes: focusedNodes.filter { !positions.keys.contains($0.id) },
+            x: 720,
+            nodesByID: nodesByID,
+            taskY: taskY,
+            into: &positions
+        )
+
+        let outsideNodes = nodes.filter { $0.projectID != focusedProject.projectID }.sorted(by: stableOrder)
+        for (index, node) in outsideNodes.enumerated() {
+            positions[node.id] = WorkMapPoint(x: -700, y: centredY(index: index, count: outsideNodes.count, spacing: 120))
+        }
+
+        return positions
+    }
+
+    private static func place(
+        nodes: [WorkMapNode],
+        x: Double,
+        nodesByID: [WorkMapNodeID: WorkMapNode],
+        taskY: [WorkMapNodeID: Double],
+        into positions: inout [WorkMapNodeID: WorkMapPoint]
+    ) {
+        for (rootID, group) in Dictionary(grouping: nodes, by: { taskRootID(for: $0.id, nodesByID: nodesByID) }) {
+            let sortedGroup = group.sorted(by: stableOrder)
+            for (index, node) in sortedGroup.enumerated() {
+                let y = (rootID.flatMap { taskY[$0] } ?? 0) + centredY(index: index, count: sortedGroup.count, spacing: 76)
+                positions[node.id] = WorkMapPoint(x: x, y: y)
+            }
+        }
+    }
+
+    private static func taskRootID(
+        for nodeID: WorkMapNodeID,
+        nodesByID: [WorkMapNodeID: WorkMapNode]
+    ) -> WorkMapNodeID? {
+        var currentID: WorkMapNodeID? = nodeID
+        var nearestTaskID: WorkMapNodeID?
+        var visited: Set<WorkMapNodeID> = []
+
+        while let current = currentID, let node = nodesByID[current], visited.insert(current).inserted {
+            if node.kind == .taskRun { nearestTaskID = node.id }
+            currentID = node.parentID
+        }
+
+        return nearestTaskID
+    }
+
+    private static func agentDepth(
+        for nodeID: WorkMapNodeID,
+        nodesByID: [WorkMapNodeID: WorkMapNode]
+    ) -> Int {
+        var currentID = nodesByID[nodeID]?.parentID
+        var depth = 0
+        var visited: Set<WorkMapNodeID> = []
+
+        while let current = currentID, let node = nodesByID[current], visited.insert(current).inserted {
+            if node.kind == .agentAttempt { depth += 1 }
+            currentID = node.parentID
+        }
+
+        return depth
+    }
+
+    private static func centredY(index: Int, count: Int, spacing: Double) -> Double {
+        (Double(index) - Double(count - 1) / 2) * spacing
+    }
+
+    private static func stableOrder(_ lhs: WorkMapNode, _ rhs: WorkMapNode) -> Bool {
+        lhs.id.rawValue < rhs.id.rawValue
+    }
+}
