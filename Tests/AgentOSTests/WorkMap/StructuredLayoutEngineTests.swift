@@ -133,6 +133,43 @@ struct StructuredLayoutEngineTests {
         #expect((firstAttempts.map(\.id) + [WorkMapNodeID("attempt:second")]).allSatisfy { first.positions[$0]!.x < gateX })
     }
 
+    @Test("Task lanes reserve every populated column")
+    func taskLanesDoNotOverlapGateAndOutputGroups() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let firstRegion: [WorkMapNodeID] = [
+            "task:first", "gate:first:one", "gate:first:two", "gate:first:three",
+            "artifact:first:one", "input:first:one", "artifact:first:two", "input:first:two", "artifact:first:three",
+            "runner:first"
+        ]
+        let projection = WorkMapProjection(
+            nodes: [
+                node("project:one", .project, nil, "Project", now),
+                node("task:first", .taskRun, "project:one", "First task", now),
+                node("gate:first:one", .gate, "task:first", "Gate one", now),
+                node("gate:first:two", .gate, "task:first", "Gate two", now),
+                node("gate:first:three", .gate, "task:first", "Gate three", now),
+                node("artifact:first:one", .artifact, "task:first", "Artifact one", now),
+                node("input:first:one", .humanInput, "task:first", "Input one", now),
+                node("artifact:first:two", .artifact, "task:first", "Artifact two", now),
+                node("input:first:two", .humanInput, "task:first", "Input two", now),
+                node("artifact:first:three", .artifact, "task:first", "Artifact three", now),
+                node("runner:first", .runner, "task:first", "Runner", now),
+                node("task:second", .taskRun, "project:one", "Second task", now),
+                node("gate:second", .gate, "task:second", "Second gate", now)
+            ],
+            edges: []
+        )
+
+        let first = StructuredLayoutEngine.canonicalLayout(for: projection, mode: .project(projectNodeID), pins: [:])
+        let second = StructuredLayoutEngine.canonicalLayout(for: projection, mode: .project(projectNodeID), pins: [:])
+        let secondRegion: [WorkMapNodeID] = ["task:second", "gate:second"]
+        let firstBottom = firstRegion.map { first.positions[$0]!.y }.max()!
+        let secondTop = secondRegion.map { first.positions[$0]!.y }.min()!
+
+        #expect(first == second)
+        #expect(firstBottom < secondTop)
+    }
+
     private var sampleProjection: WorkMapProjection {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         return WorkMapProjection(

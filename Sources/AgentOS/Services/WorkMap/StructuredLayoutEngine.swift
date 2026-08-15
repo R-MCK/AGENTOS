@@ -1,6 +1,10 @@
 import Foundation
 
 enum StructuredLayoutEngine {
+    private static let attemptSpacing = 84.0
+    private static let columnSpacing = 76.0
+    private static let taskLaneGap = 120.0
+
     static func canonicalLayout(
         for projection: WorkMapProjection,
         mode: WorkMapSceneMode,
@@ -75,6 +79,11 @@ enum StructuredLayoutEngine {
             .filter { $0.kind == .taskRun && taskRootID(for: $0.id, nodesByID: nodesByID) == $0.id }
             .sorted(by: stableOrder)
         let attempts = focusedNodes.filter { $0.kind == .agentAttempt }
+        let gates = focusedNodes.filter { $0.kind == .gate }
+        let outputs = focusedNodes.filter { $0.kind == .artifact || $0.kind == .humanInput }
+        let fallbackNodes = focusedNodes.filter {
+            ![.project, .taskRun, .agentAttempt, .gate, .artifact, .humanInput].contains($0.kind)
+        }
         let attemptChildren = Dictionary(grouping: attempts, by: \.parentID)
         var positionedAttemptIDs: Set<WorkMapNodeID> = []
         var attemptsByTask: [WorkMapNodeID: [WorkMapNode]] = [:]
@@ -86,7 +95,14 @@ enum StructuredLayoutEngine {
                 visited: &positionedAttemptIDs
             )
         }
-        let taskY = taskLanes(for: taskRoots, attemptsByTask: attemptsByTask)
+        let taskY = taskLanes(
+            for: taskRoots,
+            attemptsByTask: attemptsByTask,
+            gates: gates,
+            outputs: outputs,
+            fallbackNodes: fallbackNodes,
+            nodesByID: nodesByID
+        )
         var positions: [WorkMapNodeID: WorkMapPoint] = [:]
 
         for node in focusedNodes.sorted(by: stableOrder) where node.kind == .project {
@@ -111,21 +127,21 @@ enum StructuredLayoutEngine {
         )
 
         place(
-            nodes: focusedNodes.filter { $0.kind == .gate },
+            nodes: gates,
             x: 280,
             nodesByID: nodesByID,
             taskY: taskY,
             into: &positions
         )
         place(
-            nodes: focusedNodes.filter { $0.kind == .artifact || $0.kind == .humanInput },
+            nodes: outputs,
             x: 520,
             nodesByID: nodesByID,
             taskY: taskY,
             into: &positions
         )
         place(
-            nodes: focusedNodes.filter { !positions.keys.contains($0.id) },
+            nodes: fallbackNodes,
             x: 720,
             nodesByID: nodesByID,
             taskY: taskY,
@@ -137,19 +153,26 @@ enum StructuredLayoutEngine {
 
     private static func taskLanes(
         for taskRoots: [WorkMapNode],
-        attemptsByTask: [WorkMapNodeID: [WorkMapNode]]
+        attemptsByTask: [WorkMapNodeID: [WorkMapNode]],
+        gates: [WorkMapNode],
+        outputs: [WorkMapNode],
+        fallbackNodes: [WorkMapNode],
+        nodesByID: [WorkMapNodeID: WorkMapNode]
     ) -> [WorkMapNodeID: Double] {
-        let attemptSpacing = 84.0
-        let laneGap = 120.0
         var nextTop = 0.0
         var positions: [WorkMapNodeID: Double] = [:]
 
         for task in taskRoots {
-            let attemptCount = attemptsByTask[task.id]?.count ?? 0
-            let halfHeight = Double(max(0, attemptCount - 1)) * attemptSpacing / 2
+            let groups = [
+                (attemptsByTask[task.id]?.count ?? 0, attemptSpacing),
+                (count(in: gates, for: task.id, nodesByID: nodesByID), columnSpacing),
+                (count(in: outputs, for: task.id, nodesByID: nodesByID), columnSpacing),
+                (count(in: fallbackNodes, for: task.id, nodesByID: nodesByID), columnSpacing)
+            ]
+            let halfHeight = groups.map { Double(max(0, $0.0 - 1)) * $0.1 / 2 }.max() ?? 0
             let center = nextTop + halfHeight
             positions[task.id] = center
-            nextTop = center + halfHeight + laneGap
+            nextTop = center + halfHeight + taskLaneGap
         }
 
         return positions
@@ -179,7 +202,7 @@ enum StructuredLayoutEngine {
         for (index, attempt) in attempts.enumerated() {
             let depth = agentDepth(for: attempt.id, nodesByID: nodesByID)
             let x = min(Double(depth) * 56, 224)
-            let y = taskY + centredY(index: index, count: attempts.count, spacing: 84)
+            let y = taskY + centredY(index: index, count: attempts.count, spacing: attemptSpacing)
             positions[attempt.id] = WorkMapPoint(x: x, y: y)
         }
     }
@@ -194,10 +217,18 @@ enum StructuredLayoutEngine {
         for (rootID, group) in Dictionary(grouping: nodes, by: { taskRootID(for: $0.id, nodesByID: nodesByID) }) {
             let sortedGroup = group.sorted(by: stableOrder)
             for (index, node) in sortedGroup.enumerated() {
-                let y = (rootID.flatMap { taskY[$0] } ?? 0) + centredY(index: index, count: sortedGroup.count, spacing: 76)
+                let y = (rootID.flatMap { taskY[$0] } ?? 0) + centredY(index: index, count: sortedGroup.count, spacing: columnSpacing)
                 positions[node.id] = WorkMapPoint(x: x, y: y)
             }
         }
+    }
+
+    private static func count(
+        in nodes: [WorkMapNode],
+        for taskID: WorkMapNodeID,
+        nodesByID: [WorkMapNodeID: WorkMapNode]
+    ) -> Int {
+        nodes.count { taskRootID(for: $0.id, nodesByID: nodesByID) == taskID }
     }
 
     private static func taskRootID(
