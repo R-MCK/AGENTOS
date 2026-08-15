@@ -78,11 +78,13 @@ enum StructuredLayoutEngine {
         let taskRoots = focusedNodes
             .filter { $0.kind == .taskRun && taskRootID(for: $0.id, nodesByID: nodesByID) == $0.id }
             .sorted(by: stableOrder)
+        let taskRootIDs = Set(taskRoots.map(\.id))
         let attempts = focusedNodes.filter { $0.kind == .agentAttempt }
         let gates = focusedNodes.filter { $0.kind == .gate }
         let outputs = focusedNodes.filter { $0.kind == .artifact || $0.kind == .humanInput }
         let fallbackNodes = focusedNodes.filter {
-            ![.project, .taskRun, .agentAttempt, .gate, .artifact, .humanInput].contains($0.kind)
+            ![.project, .agentAttempt, .gate, .artifact, .humanInput].contains($0.kind)
+                && !taskRootIDs.contains($0.id)
         }
         let attemptChildren = Dictionary(grouping: attempts, by: \.parentID)
         var positionedAttemptIDs: Set<WorkMapNodeID> = []

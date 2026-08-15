@@ -170,6 +170,56 @@ struct StructuredLayoutEngineTests {
         #expect(firstBottom < secondTop)
     }
 
+    @Test("Nested task runs are positioned once and accept pins")
+    func nestedTaskRunsRemainVisibleAndPinned() {
+        let otherProjectID = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB")!
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let nestedTaskID: WorkMapNodeID = "task:nested"
+        let pin = WorkMapPoint(x: 840, y: 240)
+        let focusedNodes: [WorkMapNode] = [
+            node("project:one", .project, nil, "Project", now),
+            node("task:root", .taskRun, "project:one", "Root task", now),
+            node("attempt:root", .agentAttempt, "task:root", "Root attempt", now),
+            node(nestedTaskID, .taskRun, "attempt:root", "Nested task", now),
+            node("gate:nested", .gate, nestedTaskID, "Nested gate", now),
+            node("artifact:nested", .artifact, nestedTaskID, "Nested artifact", now),
+            node("runner:nested", .runner, nestedTaskID, "Nested runner", now)
+        ]
+        let projection = WorkMapProjection(
+            nodes: focusedNodes + [
+                node("project:two", .project, nil, "Other project", now, projectID: otherProjectID),
+                node("task:other", .taskRun, "project:two", "Other task", now, projectID: otherProjectID)
+            ],
+            edges: []
+        )
+
+        let first = StructuredLayoutEngine.canonicalLayout(
+            for: projection,
+            mode: .project(projectNodeID),
+            pins: [:]
+        )
+        let second = StructuredLayoutEngine.canonicalLayout(
+            for: projection,
+            mode: .project(projectNodeID),
+            pins: [:]
+        )
+        let pinned = StructuredLayoutEngine.canonicalLayout(
+            for: projection,
+            mode: .project(projectNodeID),
+            pins: [nestedTaskID: pin, "task:other": .init(x: 900, y: 900)]
+        )
+        let focusedIDs = Set(focusedNodes.map(\.id))
+
+        #expect(first == second)
+        #expect(first.positions[nestedTaskID] != nil)
+        #expect(first.positions.count == focusedNodes.count)
+        #expect(Set(first.positions.keys) == focusedIDs)
+        #expect(pinned.positions[nestedTaskID] == pin)
+        #expect(pinned.pinnedNodeIDs == [nestedTaskID])
+        #expect(pinned.positions["project:two"] == nil)
+        #expect(pinned.positions["task:other"] == nil)
+    }
+
     private var sampleProjection: WorkMapProjection {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         return WorkMapProjection(
