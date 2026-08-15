@@ -14,11 +14,22 @@ struct WorkMapView: View {
                     .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
 
                 if let selectedNode = store.selectedNode {
-                    WorkMapInspectorPlaceholder(
-                        node: selectedNode,
-                        focusProject: { store.focusProject(selectedNode.id) }
+                    WorkMapInspector(
+                        content: WorkMapInspectorContent(
+                            node: selectedNode,
+                            projection: store.projection,
+                            projectTitle: projectTitle(for: selectedNode)
+                        ),
+                        isPinned: store.layout.pinnedNodeIDs.contains(selectedNode.id),
+                        canFollow: false,
+                        canFocus: selectedNode.kind == .project && store.mode == .constellation,
+                        canPin: false,
+                        follow: {},
+                        focus: { store.focusProject(selectedNode.id) },
+                        togglePin: {},
+                        resetLayout: store.resetLayout
                     )
-                        .frame(minWidth: 240, idealWidth: 280, maxWidth: 340, maxHeight: .infinity)
+                    .frame(minWidth: 280, idealWidth: 320, maxWidth: 380, maxHeight: .infinity)
                 }
             }
         }
@@ -54,123 +65,15 @@ struct WorkMapView: View {
             switch store.mode {
             case .constellation:
                 ProjectConstellationView(store: store)
-            case .project(let projectID):
-                FocusedProjectPlaceholder(
-                    project: store.projection.nodes.first { $0.id == projectID },
-                    clearFocus: store.clearFocus
-                )
+            case .project:
+                ProjectWorkGraphView(store: store)
             }
         }
     }
-}
 
-private struct FocusedProjectPlaceholder: View {
-    let project: WorkMapNode?
-    let clearFocus: () -> Void
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "scope")
-                .font(.system(size: 36, weight: .medium))
-                .foregroundStyle(.secondary)
-
-            Text(project?.title ?? "Focused project")
-                .font(.title2.weight(.semibold))
-
-            Text("Project focus is active. The detailed task and agent graph arrives in the next Work Map slice.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: 420)
-
-            Button {
-                clearFocus()
-            } label: {
-                Label("Back to constellation", systemImage: "arrow.backward")
-            }
-            .buttonStyle(.borderedProminent)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(32)
-    }
-}
-
-private struct WorkMapInspectorPlaceholder: View {
-    let node: WorkMapNode
-    let focusProject: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Selection")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Text(node.title)
-                    .font(.title3.weight(.semibold))
-                Text(node.subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-
-            Divider()
-
-            LabeledContent("Type", value: node.kind.displayName)
-            LabeledContent("Status") {
-                Label(node.status.displayName, systemImage: node.status.systemImage)
-                    .foregroundStyle(node.status.displayColor)
-            }
-            LabeledContent("Last confirmed") {
-                Text(node.updatedAt, style: .relative)
-            }
-
-            if node.kind == .project {
-                Button {
-                    focusProject()
-                } label: {
-                    Label("Focus Project", systemImage: "scope")
-                }
-                .keyboardShortcut(.return, modifiers: [.command])
-                .help("Focus project (⌘↩)")
-            }
-
-            Spacer()
-
-            Label("Read-only local preview", systemImage: "lock")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(18)
-        .background(.bar)
-        .accessibilityElement(children: .contain)
-    }
-}
-
-private extension WorkMapNodeKind {
-    var displayName: String {
-        switch self {
-        case .project: "Project"
-        case .taskRun: "Task run"
-        case .agentAttempt: "Agent attempt"
-        case .gate: "Gate"
-        case .artifact: "Artifact"
-        case .runner: "Runner"
-        case .humanInput: "Human input"
-        case .historyGroup: "History group"
-        case .overflowGroup: "Overflow group"
-        }
-    }
-}
-
-private extension WorkMapNodeStatus {
-    var systemImage: String {
-        switch self {
-        case .running: "play.circle.fill"
-        case .queued: "clock"
-        case .waiting: "pause.circle.fill"
-        case .blocked: "exclamationmark.triangle.fill"
-        case .passed, .completed: "checkmark.circle.fill"
-        case .failed, .cancelled: "xmark.circle.fill"
-        case .unknown: "questionmark.circle"
-        case .restricted: "lock.fill"
-        }
+    private func projectTitle(for node: WorkMapNode) -> String {
+        store.projection.nodes.first {
+            $0.kind == .project && $0.projectID == node.projectID
+        }?.title ?? "Unknown project"
     }
 }
