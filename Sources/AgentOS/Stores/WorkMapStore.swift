@@ -69,7 +69,7 @@ final class WorkMapStore {
         } catch is CancellationError {
             return
         } catch {
-            loadingState = .failed(message: error.localizedDescription)
+            loadingState = .failed(message: Self.loadFailureMessage)
         }
     }
 
@@ -138,7 +138,7 @@ final class WorkMapStore {
             } catch is CancellationError {
                 return
             } catch {
-                self?.loadingState = .failed(message: error.localizedDescription)
+                self?.loadingState = .failed(message: Self.streamFailureMessage)
             }
         }
     }
@@ -172,6 +172,11 @@ final class WorkMapStore {
             self.selectedNodeID = nil
         }
 
+        if case .project(let projectNodeID) = mode,
+           !projection.nodes.contains(where: { $0.id == projectNodeID && $0.kind == .project }) {
+            mode = .constellation
+        }
+
         rebuildLayout()
     }
 
@@ -193,6 +198,9 @@ final class WorkMapStore {
 }
 
 private extension WorkMapStore {
+    static let loadFailureMessage = "Local preview could not be loaded. Try again."
+    static let streamFailureMessage = "Local preview updates stopped. Retry to refresh confirmed data."
+
     enum EventResult {
         case applied
         case duplicate

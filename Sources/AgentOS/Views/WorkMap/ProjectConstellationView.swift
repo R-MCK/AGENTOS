@@ -9,34 +9,8 @@ struct ProjectConstellationView: View {
             .sorted { $0.id.rawValue < $1.id.rawValue }
     }
 
-    private var projectNodesByProjectID: [UUID: WorkMapNode] {
-        Dictionary(uniqueKeysWithValues: projectNodes.map { ($0.projectID, $0) })
-    }
-
-    private var nodeByID: [WorkMapNodeID: WorkMapNode] {
-        Dictionary(uniqueKeysWithValues: store.projection.nodes.map { ($0.id, $0) })
-    }
-
     private var crossProjectEdges: [ConstellationEdge] {
-        var seen: Set<String> = []
-
-        return store.projection.edges.compactMap { edge in
-            guard let source = nodeByID[edge.sourceID],
-                  let target = nodeByID[edge.targetID],
-                  source.projectID != target.projectID,
-                  let sourceProject = projectNodesByProjectID[source.projectID],
-                  let targetProject = projectNodesByProjectID[target.projectID]
-            else { return nil }
-
-            let key = "\(sourceProject.id.rawValue)|\(targetProject.id.rawValue)|\(edge.relationship.rawValue)"
-            guard seen.insert(key).inserted else { return nil }
-
-            return ConstellationEdge(
-                sourceID: sourceProject.id,
-                targetID: targetProject.id,
-                relationship: edge.relationship
-            )
-        }
+        CrossProjectEdgeExtractor.edges(in: store.projection)
     }
 
     var body: some View {
@@ -54,9 +28,13 @@ struct ProjectConstellationView: View {
                               let target = store.layout.positions[edge.targetID]
                         else { continue }
 
+                        let endpoints = ConstellationEdgeEndpoints(
+                            source: transform.point(source),
+                            target: transform.point(target)
+                        )
                         var path = Path()
-                        path.move(to: transform.point(source))
-                        path.addLine(to: transform.point(target))
+                        path.move(to: endpoints.source)
+                        path.addLine(to: endpoints.target)
                         context.stroke(
                             path,
                             with: .color(.secondary.opacity(0.55)),
@@ -65,6 +43,13 @@ struct ProjectConstellationView: View {
                                 dash: edge.relationship.isWaitingRelationship ? [6, 5] : []
                             )
                         )
+
+                        var arrowhead = Path()
+                        arrowhead.move(to: endpoints.target)
+                        arrowhead.addLine(to: endpoints.arrowLeft)
+                        arrowhead.addLine(to: endpoints.arrowRight)
+                        arrowhead.closeSubpath()
+                        context.fill(arrowhead, with: .color(.secondary.opacity(0.72)))
                     }
                 }
                 .accessibilityHidden(true)
@@ -98,14 +83,14 @@ private struct ProjectClusterButton: View {
     let isSelected: Bool
     let select: () -> Void
     let focus: () -> Void
+    @GestureState private var isPressed = false
 
     private var summary: ProjectSummary {
         ProjectSummary(project: project, nodes: nodes)
     }
 
     var body: some View {
-        Button(action: select) {
-            VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "folder.fill")
                         .font(.title3)
@@ -153,37 +138,51 @@ private struct ProjectClusterButton: View {
                 }
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-            }
-            .padding(14)
-            .frame(width: 252, height: 184, alignment: .topLeading)
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .buttonStyle(ProjectClusterButtonStyle(isSelected: isSelected))
-        .simultaneousGesture(TapGesture(count: 2).onEnded(focus))
+        .padding(14)
+        .frame(width: 252, height: 184, alignment: .topLeading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(
+                    isSelected ? Color.accentColor : Color.secondary.opacity(0.22),
+                    lineWidth: isSelected ? 2 : 1
+                )
+        }
+        .shadow(color: .black.opacity(isPressed ? 0.04 : 0.1), radius: 8, y: 3)
+        .scaleEffect(isPressed ? 0.98 : 1)
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .gesture(
+            TapGesture(count: 2)
+                .exclusively(before: TapGesture(count: 1))
+                .onEnded { gesture in
+                    switch gesture {
+                    case .first:
+                        focus()
+                    case .second:
+                        select()
+                    }
+                }
+        )
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .updating($isPressed) { _, pressed, _ in
+                    pressed = true
+                }
+        )
         .help("Click to inspect; double-click to focus")
         .accessibilityLabel(
             "Project, \(project.title), \(project.status.displayName), " +
             "\(summary.activeTasks) active tasks, \(summary.activeAgents) active agents, " +
             "\(summary.waitingAgents) waiting agents, \(summary.pendingHumans) pending human decisions"
         )
-    }
-}
-
-private struct ProjectClusterButtonStyle: ButtonStyle {
-    let isSelected: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(
-                        isSelected ? Color.accentColor : Color.secondary.opacity(0.22),
-                        lineWidth: isSelected ? 2 : 1
-                    )
-            }
-            .shadow(color: .black.opacity(configuration.isPressed ? 0.04 : 0.1), radius: 8, y: 3)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction {
+            select()
+        }
+        .accessibilityAction(named: "Focus Project") {
+            focus()
+        }
     }
 }
 
@@ -246,10 +245,77 @@ private struct ProjectSummary {
     }
 }
 
-private struct ConstellationEdge {
+struct ConstellationEdge: Equatable, Sendable {
     let sourceID: WorkMapNodeID
     let targetID: WorkMapNodeID
     let relationship: WorkMapRelationship
+}
+
+enum CrossProjectEdgeExtractor {
+    static func edges(in projection: WorkMapProjection) -> [ConstellationEdge] {
+        let nodesByID = Dictionary(uniqueKeysWithValues: projection.nodes.map { ($0.id, $0) })
+        let projectsByID = Dictionary(
+            uniqueKeysWithValues: projection.nodes
+                .filter { $0.kind == .project }
+                .map { ($0.projectID, $0) }
+        )
+        var seen: Set<String> = []
+
+        return projection.edges
+            .sorted { $0.id.rawValue < $1.id.rawValue }
+            .compactMap { edge in
+                guard let source = nodesByID[edge.sourceID],
+                      let target = nodesByID[edge.targetID],
+                      source.projectID != target.projectID,
+                      let sourceProject = projectsByID[source.projectID],
+                      let targetProject = projectsByID[target.projectID]
+                else { return nil }
+
+                let key = "\(sourceProject.id.rawValue)|\(targetProject.id.rawValue)|\(edge.relationship.rawValue)"
+                guard seen.insert(key).inserted else { return nil }
+
+                return ConstellationEdge(
+                    sourceID: sourceProject.id,
+                    targetID: targetProject.id,
+                    relationship: edge.relationship
+                )
+            }
+    }
+}
+
+private struct ConstellationEdgeEndpoints {
+    let source: CGPoint
+    let target: CGPoint
+    let arrowLeft: CGPoint
+    let arrowRight: CGPoint
+
+    init(source sourceCentre: CGPoint, target targetCentre: CGPoint) {
+        let deltaX = targetCentre.x - sourceCentre.x
+        let deltaY = targetCentre.y - sourceCentre.y
+        let length = max(hypot(deltaX, deltaY), 1)
+        let unitX = deltaX / length
+        let unitY = deltaY / length
+        let cardClearance: CGFloat = 134
+        let arrowLength: CGFloat = 10
+        let arrowWidth: CGFloat = 5
+
+        source = CGPoint(
+            x: sourceCentre.x + unitX * cardClearance,
+            y: sourceCentre.y + unitY * cardClearance
+        )
+        target = CGPoint(
+            x: targetCentre.x - unitX * cardClearance,
+            y: targetCentre.y - unitY * cardClearance
+        )
+        arrowLeft = CGPoint(
+            x: target.x - unitX * arrowLength - unitY * arrowWidth,
+            y: target.y - unitY * arrowLength + unitX * arrowWidth
+        )
+        arrowRight = CGPoint(
+            x: target.x - unitX * arrowLength + unitY * arrowWidth,
+            y: target.y - unitY * arrowLength - unitX * arrowWidth
+        )
+    }
 }
 
 private struct ConstellationTransform {

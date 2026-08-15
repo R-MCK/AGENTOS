@@ -54,7 +54,8 @@ enum PreviewWorkMapFixture {
                 WorkMapEdge(id: WorkMapEdgeID(rawValue: "edge:filecopia:policy-blocks-task"), sourceID: "gate:filecopia:policy", targetID: "task:filecopia:upload-admission", relationship: .blocks, updatedAt: timestamp(90)),
                 WorkMapEdge(id: WorkMapEdgeID(rawValue: "edge:filecopia:builder-waits-on-release-owner"), sourceID: "attempt:filecopia:builder", targetID: "input:filecopia:release-owner", relationship: .waitsOn, updatedAt: timestamp(120)),
                 WorkMapEdge(id: WorkMapEdgeID(rawValue: "edge:filecopia:builder-hands-off-to-release-owner"), sourceID: "attempt:filecopia:builder", targetID: "input:filecopia:release-owner", relationship: .handsOffTo, updatedAt: timestamp(120)),
-                WorkMapEdge(id: WorkMapEdgeID(rawValue: "edge:portfolio:contains-history"), sourceID: "project:portfolio", targetID: "history:portfolio:case-study:1", relationship: .contains, updatedAt: timestamp(604_800))
+                WorkMapEdge(id: WorkMapEdgeID(rawValue: "edge:portfolio:contains-history"), sourceID: "project:portfolio", targetID: "history:portfolio:case-study:1", relationship: .contains, updatedAt: timestamp(604_800)),
+                WorkMapEdge(id: WorkMapEdgeID(rawValue: "edge:agentos:work-map-hands-off-to-filecopia-upload"), sourceID: "task:agentos:work-map", targetID: "task:filecopia:upload-admission", relationship: .handsOffTo, updatedAt: timestamp(30))
             ]
         )
     }

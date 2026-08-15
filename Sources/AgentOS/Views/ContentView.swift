@@ -25,20 +25,27 @@ struct ContentView: View {
             destinationView
                 .navigationTitle(selectedSection.title)
                 .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            showingNewTask = true
-                        } label: {
-                            Label("New Task", systemImage: "plus")
+                    if selectedSection.allowsTaskCreation {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button {
+                                showingNewTask = true
+                            } label: {
+                                Label("New Task", systemImage: "plus")
+                            }
+                            .keyboardShortcut("n", modifiers: [.command])
+                            .help("Create a new task (⌘N)")
                         }
-                        .keyboardShortcut("n", modifiers: [.command])
-                        .help("Create a new task (⌘N)")
                     }
                 }
         }
         .navigationSplitViewStyle(.balanced)
-        .sheet(isPresented: $showingNewTask) {
+        .sheet(isPresented: taskCreationPresentation) {
             NewTaskSheet(store: store)
+        }
+        .onChange(of: selectedSection) { _, section in
+            if !section.allowsTaskCreation {
+                showingNewTask = false
+            }
         }
     }
 
@@ -62,5 +69,12 @@ struct ContentView: View {
 
     private func navigate(to section: AppSection) {
         selectedSectionRaw = section.rawValue
+    }
+
+    private var taskCreationPresentation: Binding<Bool> {
+        Binding(
+            get: { showingNewTask && selectedSection.allowsTaskCreation },
+            set: { showingNewTask = $0 }
+        )
     }
 }

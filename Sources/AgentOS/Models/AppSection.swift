@@ -10,6 +10,10 @@ enum AppSection: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var allowsTaskCreation: Bool {
+        self != .workMap
+    }
+
     var title: String {
         switch self {
         case .overview: "Overview"

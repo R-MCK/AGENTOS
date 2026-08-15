@@ -14,7 +14,10 @@ struct WorkMapView: View {
                     .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
 
                 if let selectedNode = store.selectedNode {
-                    WorkMapInspectorPlaceholder(node: selectedNode)
+                    WorkMapInspectorPlaceholder(
+                        node: selectedNode,
+                        focusProject: { store.focusProject(selectedNode.id) }
+                    )
                         .frame(minWidth: 240, idealWidth: 280, maxWidth: 340, maxHeight: .infinity)
                 }
             }
@@ -93,6 +96,7 @@ private struct FocusedProjectPlaceholder: View {
 
 private struct WorkMapInspectorPlaceholder: View {
     let node: WorkMapNode
+    let focusProject: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -116,6 +120,16 @@ private struct WorkMapInspectorPlaceholder: View {
             }
             LabeledContent("Last confirmed") {
                 Text(node.updatedAt, style: .relative)
+            }
+
+            if node.kind == .project {
+                Button {
+                    focusProject()
+                } label: {
+                    Label("Focus Project", systemImage: "scope")
+                }
+                .keyboardShortcut(.return, modifiers: [.command])
+                .help("Focus project (⌘↩)")
             }
 
             Spacer()
