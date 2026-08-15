@@ -1,0 +1,64 @@
+import SwiftUI
+
+struct ContentView: View {
+    let store: AgentOSStore
+
+    @SceneStorage("agentos.selectedSection") private var selectedSectionRaw = AppSection.overview.rawValue
+    @State private var showingNewTask = false
+
+    private var selection: Binding<AppSection?> {
+        Binding(
+            get: { AppSection(rawValue: selectedSectionRaw) ?? .overview },
+            set: { selectedSectionRaw = ($0 ?? .overview).rawValue }
+        )
+    }
+
+    private var selectedSection: AppSection {
+        AppSection(rawValue: selectedSectionRaw) ?? .overview
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            SidebarView(selection: selection, store: store)
+                .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 260)
+        } detail: {
+            destinationView
+                .navigationTitle(selectedSection.title)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            showingNewTask = true
+                        } label: {
+                            Label("New Task", systemImage: "plus")
+                        }
+                        .keyboardShortcut("n", modifiers: [.command])
+                        .help("Create a new task (⌘N)")
+                    }
+                }
+        }
+        .navigationSplitViewStyle(.balanced)
+        .sheet(isPresented: $showingNewTask) {
+            NewTaskSheet(store: store)
+        }
+    }
+
+    @ViewBuilder
+    private var destinationView: some View {
+        switch selectedSection {
+        case .overview:
+            DashboardView(store: store, navigate: navigate)
+        case .inbox:
+            InboxView(store: store)
+        case .tasks:
+            TaskWorkspaceView(store: store)
+        case .runners:
+            RunnersView(runners: store.runners)
+        case .projects:
+            ProjectsView(projects: store.projects)
+        }
+    }
+
+    private func navigate(to section: AppSection) {
+        selectedSectionRaw = section.rawValue
+    }
+}
