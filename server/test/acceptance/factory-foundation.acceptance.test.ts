@@ -60,7 +60,7 @@ describe("FileCopia shadow factory foundation", () => {
     const client = new Client({ connection });
     const worker = await createShadowWorker({
       connection: nativeConnection,
-      activities: { async evaluateShadowActivity() { return shadowFactory.evaluateOnce(); } },
+      activities: { async evaluateShadowActivity(scheduledAt) { return shadowFactory.evaluateOnce(isoTimestamp(scheduledAt)); } },
     });
 
     try {
@@ -128,10 +128,10 @@ describe("FileCopia shadow factory foundation", () => {
     });
     await store.observeIssue(initial);
 
-    const first = shadowFactory.evaluateOnce();
+    const first = shadowFactory.evaluateOnce(OBSERVED_AT);
     await linear.firstReadStarted;
     try {
-      await expect(shadowFactory.evaluateOnce()).rejects.toMatchObject({ name: "ShadowPollInProgressError" });
+      await expect(shadowFactory.evaluateOnce(OBSERVED_AT)).rejects.toMatchObject({ name: "ShadowPollInProgressError" });
       expect(linear.requests).toHaveLength(1);
       expect(await store.openEpisodeCount()).toBe(1);
       expect((await store.eventsAfter(0)).map((event) => event.kind)).toEqual(["eligibility_episode_opened"]);
@@ -142,7 +142,7 @@ describe("FileCopia shadow factory foundation", () => {
     expect(await store.openEpisodeCount()).toBe(1);
 
     linear.nextResult = { complete: true, issues: [] };
-    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce(OBSERVED_AT);
     expect(await store.openEpisodeCount()).toBe(0);
 
     linear.nextResult = {
@@ -153,7 +153,7 @@ describe("FileCopia shadow factory foundation", () => {
         observedAt: isoTimestamp("2026-08-16T11:01:00.000Z"),
       }],
     };
-    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce(OBSERVED_AT);
     expect((await store.openEpisodes()).map((episode) => episode.value.id)).toEqual([episodeID(2)]);
     expect((await store.eventsAfter(0)).filter((event) => event.kind.startsWith("eligibility_episode_")).map((event) => event.kind)).toEqual([
       "eligibility_episode_opened",

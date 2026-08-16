@@ -74,7 +74,7 @@ type ObservedCandidate = Readonly<{
 export class ShadowFactory {
   constructor(private readonly options: ShadowFactoryOptions) {}
 
-  async evaluateOnce(evaluationIdentity?: ISOTimestamp): Promise<ShadowEvaluationSummary> {
+  async evaluateOnce(evaluationIdentity: ISOTimestamp): Promise<ShadowEvaluationSummary> {
     const lease = await this.options.store.tryAcquirePollExecutionLease();
     if (lease === null) throw new ShadowPollInProgressError("a FileCopia shadow poll is already in progress");
     try {
@@ -84,7 +84,7 @@ export class ShadowFactory {
     }
   }
 
-  private async evaluateWithLease(evaluationIdentity?: ISOTimestamp): Promise<ShadowEvaluationSummary> {
+  private async evaluateWithLease(evaluationIdentity: ISOTimestamp): Promise<ShadowEvaluationSummary> {
     const poll = await this.options.linear.listCandidates({
       teamID: FILECOPIA_TEAM_ID,
       projectID: FILECOPIA_PROJECT_ID,

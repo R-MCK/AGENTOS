@@ -73,3 +73,45 @@ authority, backup/schema verification, and ledger handling. Provider/runtime
 authority, runner isolation, GitHub/PR publication, canary/activation,
 deployment, production evidence, merge, and post-PR/Done gates remain outside
 this shadow-only slice.
+
+## Fix Round 1 — required scheduled identity at the activity boundary
+
+The final review found that `evaluateOnce` and the activity still accepted a
+missing scheduled identity. The contract is now required end-to-end:
+`ShadowFactory.evaluateOnce(evaluationIdentity)`,
+`ShadowEvaluationActivity(scheduledAt)`, and
+`createEvaluateShadowActivity` all require and validate the canonical UTC
+timestamp. Temporal workflow, acceptance, and recovery compositions forward
+the workflow's `scheduledAt`; no valid worker composition can silently fall
+back to a fresh clock for an empty poll.
+
+### TDD evidence
+
+- **RED:** the new guarded Temporal recovery test intentionally left the
+  activity composition calling `evaluateOnce()` without the scheduled
+  identity. The first empty poll persisted successfully, the clock advanced,
+  and the replay failed closed with `canonical shadow_evaluations ID conflict
+  has a different payload digest`.
+- **GREEN:** the composition now forwards `scheduledAt`. The replayed empty
+  complete poll returns the scheduled timestamp, keeps exactly one persisted
+  evaluation row and one `shadow_evaluation_recorded` event, and verifies the
+  stored payload digest remains canonical. Existing same-ID/different-payload
+  conflict coverage remains unchanged.
+
+### Fix Round 1 validation
+
+- Focused Temporal recovery: **2 tests passed** (including the new empty-poll
+  replay/recovery regression).
+- `npm run typecheck`: passed.
+- `npm test -- --reporter=dot`: **91 tests passed** across 14 files.
+- `npm run test:integration -- --reporter=dot`: **34 tests passed** across 4
+  files, using guarded disposable `agentos_test_*` databases.
+- `npm run test:acceptance -- --reporter=dot`: **2 tests passed**.
+- `npm run typecheck`: passed.
+- `npm run build`: passed.
+- `git diff --check`: passed.
+- Swift was not rerun because Fix Round 1 changes only server TypeScript,
+  tests, and evidence documentation; the original Task 14 Swift validation
+  remains **123 tests passed** in 15 suites.
+- No provider, non-test database, activation, merge, or deploy boundary
+  changed.

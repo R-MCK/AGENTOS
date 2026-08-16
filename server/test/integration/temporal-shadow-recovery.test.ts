@@ -42,6 +42,81 @@ afterAll(async () => {
 });
 
 describe("Temporal shadow evaluation recovery", () => {
+  it("replays an empty complete poll with one canonical evaluation payload", async () => {
+    const connection = await Connection.connect({ address: "127.0.0.1:57233" });
+    const nativeConnection = await NativeConnection.connect({ address: "127.0.0.1:57233" });
+    const client = new Client({ connection });
+    let clock = SCHEDULED_AT;
+    const factory = new ShadowFactory({
+      linear: new FakeLinearReadAdapter([]),
+      store,
+      admissionFacts: {
+        async freeze() {
+          throw new Error("empty poll must not freeze admission facts");
+        },
+      },
+      now: () => clock,
+      capacity: 3,
+    });
+    const firstActivityStarted = deferred<void>();
+    const replayActivityStarted = deferred<void>();
+    const releaseReplay = deferred<void>();
+    let activityCalls = 0;
+    const activities = {
+      async evaluateShadowActivity(scheduledAt: string): Promise<ShadowEvaluationSummary> {
+        const result = await factory.evaluateOnce(isoTimestamp(scheduledAt));
+        activityCalls += 1;
+        if (activityCalls === 1) {
+          firstActivityStarted.resolve();
+          clock = isoTimestamp("2026-08-16T09:16:00.000Z");
+          await Context.current().cancelled.catch(() => undefined);
+          throw new Error("worker stopped after empty canonical reconciliation");
+        }
+        replayActivityStarted.resolve();
+        await releaseReplay.promise;
+        return result;
+      },
+    };
+    const firstWorker = await createShadowWorker({
+      connection: nativeConnection,
+      activities,
+      shutdownForceTime: "1 second",
+    });
+    const firstRun = firstWorker.run();
+    let handle: WorkflowHandle<typeof shadowEvaluationWorkflow> | undefined;
+
+    try {
+      handle = await client.workflow.start(shadowEvaluationWorkflow, {
+        taskQueue: SHADOW_EVALUATION_TASK_QUEUE,
+        workflowId: shadowEvaluationWorkflowID(SCHEDULED_AT),
+        args: [{ scheduledAt: SCHEDULED_AT }],
+      });
+      await firstActivityStarted.promise;
+      firstWorker.shutdown();
+      await firstRun.catch(() => undefined);
+
+      const restartedWorker = await createShadowWorker({ connection: nativeConnection, activities });
+      await restartedWorker.runUntil(async () => {
+        await replayActivityStarted.promise;
+        releaseReplay.resolve();
+        await expect(handle!.result()).resolves.toMatchObject({ evaluatedAt: SCHEDULED_AT });
+      });
+
+      const evaluations = await pool.query<{ payload: unknown; payload_digest: string }>(
+        "SELECT payload, payload_digest FROM shadow_evaluations",
+      );
+      expect(activityCalls).toBe(2);
+      expect(evaluations.rows).toHaveLength(1);
+      expect(evaluations.rows[0]?.payload).toMatchObject({ evaluatedAt: SCHEDULED_AT });
+      expect(evaluations.rows[0]?.payload_digest).toMatch(/^[a-f0-9]{64}$/);
+      expect((await store.eventsAfter(0)).filter((event) => event.kind === "shadow_evaluation_recorded")).toHaveLength(1);
+    } finally {
+      if (handle !== undefined) await handle.terminate("test cleanup").catch(() => undefined);
+      await nativeConnection.close();
+      await connection.close();
+    }
+  });
+
   it("reconciles a replay after a worker restart without another canonical decision event", async () => {
     const connection = await Connection.connect({ address: "127.0.0.1:57233" });
     const nativeConnection = await NativeConnection.connect({ address: "127.0.0.1:57233" });
@@ -66,8 +141,8 @@ describe("Temporal shadow evaluation recovery", () => {
     const releaseReplay = deferred<void>();
     let activityCalls = 0;
     const activities = {
-      async evaluateShadowActivity(): Promise<ShadowEvaluationSummary> {
-        const result = await factory.evaluateOnce();
+      async evaluateShadowActivity(scheduledAt: string): Promise<ShadowEvaluationSummary> {
+        const result = await factory.evaluateOnce(isoTimestamp(scheduledAt));
         activityCalls += 1;
         if (activityCalls === 1) {
           firstActivityStarted.resolve();

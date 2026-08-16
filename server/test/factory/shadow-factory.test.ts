@@ -39,7 +39,7 @@ describe("FileCopia shadow factory", () => {
     const store = new MemoryFactoryStore();
     const shadowFactory = factory(linear, store, new FixedAdmissionFactsProvider());
 
-    const summary = await shadowFactory.evaluateOnce();
+    const summary = await shadowFactory.evaluateOnce(CLOCK);
 
     expect(summary.wouldDispatch).toHaveLength(3);
     expect((linear as unknown as { mutationCalls?: unknown }).mutationCalls).toBeUndefined();
@@ -51,10 +51,10 @@ describe("FileCopia shadow factory", () => {
     const linear = new FakeLinearReadAdapter([candidate]);
     const store = new MemoryFactoryStore();
     const shadowFactory = factory(linear, store, new FixedAdmissionFactsProvider());
-    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce(CLOCK);
 
     linear.nextResult = { complete: false, issues: [] };
-    const summary = await shadowFactory.evaluateOnce();
+    const summary = await shadowFactory.evaluateOnce(CLOCK);
 
     expect(summary.wouldDispatch).toEqual([]);
     expect(summary.pollComplete).toBe(false);
@@ -66,10 +66,10 @@ describe("FileCopia shadow factory", () => {
     const store = new MemoryFactoryStore();
     const shadowFactory = factory(linear, store, new FixedAdmissionFactsProvider());
 
-    const first = shadowFactory.evaluateOnce();
+    const first = shadowFactory.evaluateOnce(CLOCK);
     await linear.firstReadStarted;
     try {
-      await expect(shadowFactory.evaluateOnce()).rejects.toMatchObject({ name: "ShadowPollInProgressError" });
+      await expect(shadowFactory.evaluateOnce(CLOCK)).rejects.toMatchObject({ name: "ShadowPollInProgressError" });
       expect(linear.candidateRequests).toHaveLength(1);
       expect(store.completePollReconciliations).toEqual([]);
       expect(await store.openEpisodes()).toEqual([]);
@@ -79,7 +79,7 @@ describe("FileCopia shadow factory", () => {
     await first;
 
     linear.nextResult = { complete: true, issues: [issue()] };
-    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce(CLOCK);
     expect(linear.candidateRequests).toHaveLength(2);
   });
 
@@ -88,9 +88,9 @@ describe("FileCopia shadow factory", () => {
     const store = new MemoryFactoryStore();
     const shadowFactory = factory(linear, store, new FixedAdmissionFactsProvider());
 
-    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce(CLOCK);
     linear.nextResult = { complete: false, issues: [] };
-    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce(CLOCK);
 
     expect(store.completePollReconciliations).toEqual([[issue().issueID]]);
   });
@@ -100,13 +100,13 @@ describe("FileCopia shadow factory", () => {
     const linear = new FakeLinearReadAdapter([candidate]);
     const store = new MemoryFactoryStore();
     const shadowFactory = factory(linear, store, new FixedAdmissionFactsProvider());
-    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce(CLOCK);
 
     linear.nextResult = {
       complete: false,
       issues: [issue({ sourceRevision: "partial-revision", observedAt: CLOCK })],
     };
-    const summary = await shadowFactory.evaluateOnce();
+    const summary = await shadowFactory.evaluateOnce(CLOCK);
 
     expect(summary.wouldDispatch).toEqual([]);
     expect(store.snapshots).toHaveLength(1);
@@ -118,8 +118,8 @@ describe("FileCopia shadow factory", () => {
     const store = new MemoryFactoryStore();
     const shadowFactory = factory(linear, store, new FixedAdmissionFactsProvider());
 
-    const first = await shadowFactory.evaluateOnce();
-    const replay = await shadowFactory.evaluateOnce();
+    const first = await shadowFactory.evaluateOnce(CLOCK);
+    const replay = await shadowFactory.evaluateOnce(CLOCK);
 
     expect(replay).toEqual(first);
     expect(await store.openEpisodes()).toHaveLength(1);
@@ -153,8 +153,8 @@ describe("FileCopia shadow factory", () => {
     const store = new MemoryFactoryStore();
     const shadowFactory = factory(linear, store, new FreshIDAdmissionFactsProvider());
 
-    await shadowFactory.evaluateOnce();
-    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce(CLOCK);
+    await shadowFactory.evaluateOnce(CLOCK);
 
     expect(store.snapshots).toHaveLength(1);
     expect(store.decisions).toHaveLength(1);
@@ -165,9 +165,9 @@ describe("FileCopia shadow factory", () => {
     const store = new MemoryFactoryStore();
     const facts = new MutableAdmissionFactsProvider();
 
-    await factory(linear, store, facts).evaluateOnce();
+    await factory(linear, store, facts).evaluateOnce(CLOCK);
     facts.baseSHA = "base-sha-2";
-    await factory(linear, store, facts).evaluateOnce();
+    await factory(linear, store, facts).evaluateOnce(CLOCK);
 
     expect(store.snapshots).toHaveLength(2);
     expect(store.evaluations).toHaveLength(2);
@@ -179,10 +179,10 @@ describe("FileCopia shadow factory", () => {
     const store = new MemoryFactoryStore();
     const facts = new FixedAdmissionFactsProvider();
 
-    await factory(linear, store, facts, 1).evaluateOnce();
-    await factory(linear, store, facts, 2).evaluateOnce();
+    await factory(linear, store, facts, 1).evaluateOnce(CLOCK);
+    await factory(linear, store, facts, 2).evaluateOnce(CLOCK);
     linear.nextResult = { complete: true, issues: [issue()] };
-    await factory(linear, store, facts, 2).evaluateOnce();
+    await factory(linear, store, facts, 2).evaluateOnce(CLOCK);
 
     expect(store.evaluations).toHaveLength(3);
     expect(new Set(store.decisions.map((decision) => decision.evaluationID)).size).toBe(3);
@@ -215,8 +215,8 @@ describe("FileCopia shadow factory", () => {
     });
     const shadowFactory = factory(linear, store, new CollisionAdmissionFactsProvider());
 
-    await shadowFactory.evaluateOnce();
-    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce(CLOCK);
+    await shadowFactory.evaluateOnce(CLOCK);
 
     expect(store.snapshots).toHaveLength(2);
     expect(new Set(store.snapshots.map((snapshot) => snapshot.id)).size).toBe(2);
@@ -231,7 +231,7 @@ describe("FileCopia shadow factory", () => {
       checks: [{ name: "repository", outcome: "UNKNOWN", summary: "Repository state could not be read." }],
     }));
 
-    const summary = await shadowFactory.evaluateOnce();
+    const summary = await shadowFactory.evaluateOnce(CLOCK);
 
     expect(summary.wouldDispatch).toEqual([]);
     expect(summary.needsAttention).toEqual([
@@ -252,7 +252,7 @@ describe("FileCopia shadow factory", () => {
       },
     }));
 
-    const summary = await shadowFactory.evaluateOnce();
+    const summary = await shadowFactory.evaluateOnce(CLOCK);
 
     expect(summary.wouldDispatch).toHaveLength(1);
     expect(summary.holds).toEqual([
@@ -275,7 +275,7 @@ describe("FileCopia shadow factory", () => {
       checks: [{ name: "policy", outcome: "PASS", summary: "PRIVATE admission evidence must not be summarised." }],
     }));
 
-    const summary = await shadowFactory.evaluateOnce();
+    const summary = await shadowFactory.evaluateOnce(CLOCK);
     const rendered = JSON.stringify(summary);
 
     expect(rendered).not.toContain("PRIVATE");

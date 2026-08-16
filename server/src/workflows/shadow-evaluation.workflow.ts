@@ -4,7 +4,7 @@ import type { ShadowEvaluationSummary } from "../factory/shadow-factory.js";
 export const SHADOW_EVALUATION_TASK_QUEUE = "agentos-filecopia-shadow-v1";
 
 type ShadowEvaluationActivities = Readonly<{
-  evaluateShadowActivity(scheduledAt?: string): Promise<ShadowEvaluationSummary>;
+  evaluateShadowActivity(scheduledAt: string): Promise<ShadowEvaluationSummary>;
 }>;
 
 const evaluate = proxyActivities<ShadowEvaluationActivities>({
