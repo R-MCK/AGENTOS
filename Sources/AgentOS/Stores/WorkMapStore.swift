@@ -371,7 +371,11 @@ final class WorkMapStore {
         followedNodeID = nil
         selectedNodeID = nil
         keyboardFocusedNodeID = nil
-        rebuildLayout(policy: .restoreScene)
+        if let snapshot = reducer?.snapshot {
+            rebuildPresentation(from: snapshot, layoutPolicy: .restoreScene)
+        } else {
+            rebuildLayout(policy: .restoreScene)
+        }
     }
 
     func updateFilter(_ filter: WorkMapFilter) {
@@ -803,14 +807,16 @@ final class WorkMapStore {
     ) {
         guard !affectedSeedIDs.isEmpty else { return }
         let starts = layout.positions
+        let renderedNodeIDs = Set(renderedProjection.nodes.map(\.id))
         let resolution = WorkMapPhysicsEngine.resolveConfirmedChange(
             changedNodeIDs: affectedSeedIDs,
             previousNodeIDs: previousNodeIDs,
             layout: layout,
             edges: physicsEdges,
-            visibleNodeIDs: Set(layout.positions.keys),
+            visibleNodeIDs: renderedNodeIDs,
             taskAnchorIDs: taskAnchorIDs,
-            nodeKindsByID: Dictionary(uniqueKeysWithValues: projection.nodes.map { ($0.id, $0.kind) })
+            nodeKindsByID: Dictionary(uniqueKeysWithValues: projection.nodes.map { ($0.id, $0.kind) }),
+            renderGeometry: WorkMapRenderGeometry(mode: mode, viewportScale: viewport.scale)
         )
         guard Self.allFinite(resolution.positions) else {
             markLayoutUnstable()

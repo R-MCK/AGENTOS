@@ -861,6 +861,84 @@ struct WorkMapStoreTests {
         #expect(filtered.projection.nodes.contains { $0.id == taskB.id })
     }
 
+    @Test("Leaving an expanded project immediately restores the unexpanded constellation")
+    func clearFocusRebuildsBaseProjection() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let projectAID = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
+        let projectBID = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB")!
+        let projectCID = UUID(uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC")!
+        func node(
+            _ id: WorkMapNodeID,
+            kind: WorkMapNodeKind,
+            projectID: UUID,
+            parent: WorkMapNodeID?,
+            status: WorkMapNodeStatus
+        ) -> WorkMapNode {
+            WorkMapNode(
+                id: id, kind: kind, projectID: projectID, parentID: parent,
+                title: id.rawValue, subtitle: "", status: status, updatedAt: now, metadata: [:]
+            )
+        }
+        let projectA = node("project:a", kind: .project, projectID: projectAID, parent: nil, status: .completed)
+        let taskA = node("task:a", kind: .taskRun, projectID: projectAID, parent: projectA.id, status: .completed)
+        let attemptA = node("attempt:a", kind: .agentAttempt, projectID: projectAID, parent: taskA.id, status: .completed)
+        let projectB = node("project:b", kind: .project, projectID: projectBID, parent: nil, status: .running)
+        let projectC = node("project:c", kind: .project, projectID: projectCID, parent: nil, status: .waiting)
+        let snapshot = WorkMapSnapshot(
+            sequence: 1, generatedAt: now,
+            nodes: [projectA, taskA, attemptA, projectB, projectC],
+            edges: [
+                WorkMapEdge(id: .init(rawValue: "a1"), sourceID: projectA.id, targetID: taskA.id, relationship: .contains, updatedAt: now),
+                WorkMapEdge(id: .init(rawValue: "a2"), sourceID: taskA.id, targetID: attemptA.id, relationship: .delegatesTo, updatedAt: now)
+            ]
+        )
+        let store = WorkMapStore(
+            repository: PreviewWorkMapRepository(snapshot: snapshot),
+            preferences: ephemeralPreferences(),
+            renderBudget: .init(maxNodes: 4, maxEdges: 4)
+        )
+        await store.load()
+        var all = store.filter
+        all.timeRange = .all
+        store.updateFilter(all)
+        let baseProjects: Set<WorkMapNodeID> = [projectA.id, projectB.id, projectC.id]
+        #expect(Set(store.renderedProjection.nodes.map(\.id)) == baseProjects)
+
+        store.focusProject(projectA.id)
+        let group = try #require(store.projection.nodes.first { $0.kind == .historyGroup })
+        store.select(group.id)
+        #expect(store.focusSelection())
+        #expect(store.projection.expandedGroup?.id == group.id)
+        #expect(Set(store.projection.nodes.filter { $0.kind == .project }.map(\.id)) == [projectA.id])
+
+        store.showFullProject()
+        #expect(store.mode == .project(projectA.id))
+        #expect(store.projectionExpansion == .none)
+        #expect(store.projection.expandedGroup == nil)
+        #expect(Set(store.projection.nodes.filter { $0.kind == .project }.map(\.id)) == baseProjects)
+
+        let directExitGroup = try #require(store.projection.nodes.first { $0.kind == .historyGroup })
+        store.select(directExitGroup.id)
+        #expect(store.focusSelection())
+        store.clearFocus()
+        #expect(store.mode == .constellation)
+        #expect(store.projectionExpansion == .none)
+        #expect(store.projection.expandedGroup == nil)
+        #expect(Set(store.renderedProjection.nodes.map(\.id)) == baseProjects)
+
+        store.focusProject(projectA.id)
+        let escapeGroup = try #require(store.projection.nodes.first { $0.kind == .historyGroup })
+        store.select(escapeGroup.id)
+        #expect(store.focusSelection())
+        store.handleEscape()
+        #expect(store.mode == .project(projectA.id))
+        #expect(store.projection.expandedGroup == nil)
+        #expect(Set(store.projection.nodes.filter { $0.kind == .project }.map(\.id)) == baseProjects)
+        store.handleEscape()
+        #expect(store.mode == .constellation)
+        #expect(Set(store.renderedProjection.nodes.map(\.id)) == baseProjects)
+    }
+
     @Test("Follow recentres every immediate and animated confirmed layout publication")
     func followTracksConfirmedClusterSettling() async throws {
         let now = Date(timeIntervalSince1970: 1_700_000_000)

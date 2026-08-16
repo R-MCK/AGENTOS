@@ -494,7 +494,10 @@ enum ProjectRelationshipAccessibility {
 }
 
 enum ProjectCardGeometry {
-    static let size = CGSize(width: 252, height: 184)
+    static let size = CGSize(
+        width: WorkMapNodeDimensions.constellationProjectSize.width,
+        height: WorkMapNodeDimensions.constellationProjectSize.height
+    )
 }
 
 struct ConstellationConnectorSegment: Equatable {

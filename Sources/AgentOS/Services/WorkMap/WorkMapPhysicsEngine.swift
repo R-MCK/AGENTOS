@@ -81,7 +81,8 @@ enum WorkMapPhysicsEngine {
         edges: [WorkMapEdge],
         visibleNodeIDs: Set<WorkMapNodeID>,
         taskAnchorIDs: Set<WorkMapNodeID>,
-        nodeKindsByID: [WorkMapNodeID: WorkMapNodeKind] = [:]
+        nodeKindsByID: [WorkMapNodeID: WorkMapNodeKind] = [:],
+        renderGeometry: WorkMapRenderGeometry = .defaultFocusedProject
     ) -> WorkMapPhysicsResolution {
         var resolved = WorkMapPhysicsResolution(positions: layout.positions, affectedNodeIDs: [])
         let pinnedPositions = layout.positions.filter { layout.pinnedNodeIDs.contains($0.key) }
@@ -98,8 +99,9 @@ enum WorkMapPhysicsEngine {
                     origin,
                     nodeID: changedID,
                     nodeKind: nodeKindsByID[changedID] ?? .agentAttempt,
+                    renderGeometry: renderGeometry,
                     occupied: resolved.positions.compactMap { nodeID, point -> (point: WorkMapPoint, kind: WorkMapNodeKind)? in
-                        guard nodeID != changedID else { return nil }
+                        guard nodeID != changedID, visibleNodeIDs.contains(nodeID) else { return nil }
                         return (point, nodeKindsByID[nodeID] ?? .agentAttempt)
                     }
                 )
@@ -170,29 +172,30 @@ enum WorkMapPhysicsEngine {
         _ origin: WorkMapPoint,
         nodeID: WorkMapNodeID,
         nodeKind: WorkMapNodeKind,
+        renderGeometry: WorkMapRenderGeometry,
         occupied: [(point: WorkMapPoint, kind: WorkMapNodeKind)]
     ) -> WorkMapPoint {
         guard occupied.contains(where: {
-            WorkMapNodeDimensions.rectanglesIntersect(origin, kind: nodeKind, $0.point, kind: $0.kind)
+            renderGeometry.rectanglesIntersect(origin, kind: nodeKind, $0.point, kind: $0.kind)
         }) else {
             return origin
         }
         let direction = deterministicDirection(for: nodeID)
-        let insertedSize = WorkMapNodeDimensions.size(for: nodeKind)
+        let insertedSize = renderGeometry.sceneSize(for: nodeKind)
         if direction.x >= 0 {
             let rightEdge = occupied.map {
-                $0.point.x + WorkMapNodeDimensions.size(for: $0.kind).width / 2
+                $0.point.x + renderGeometry.sceneSize(for: $0.kind).width / 2
             }.max() ?? origin.x
             return WorkMapPoint(
-                x: rightEdge + insertedSize.width / 2 + WorkMapNodeDimensions.collisionPadding,
+                x: rightEdge + insertedSize.width / 2 + renderGeometry.sceneCollisionPadding,
                 y: origin.y
             )
         }
         let leftEdge = occupied.map {
-            $0.point.x - WorkMapNodeDimensions.size(for: $0.kind).width / 2
+            $0.point.x - renderGeometry.sceneSize(for: $0.kind).width / 2
         }.min() ?? origin.x
         return WorkMapPoint(
-            x: leftEdge - insertedSize.width / 2 - WorkMapNodeDimensions.collisionPadding,
+            x: leftEdge - insertedSize.width / 2 - renderGeometry.sceneCollisionPadding,
             y: origin.y
         )
     }
