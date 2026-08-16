@@ -90,6 +90,51 @@ struct WorkMapPhysicsEngineTests {
         )
     }
 
+    @Test("Confirmed changes move only eligible connected neighbours by a deterministic bounded step")
+    func confirmedChangeClusterIsBoundedAndDeterministic() throws {
+        let pinned: WorkMapNodeID = "gate:pinned"
+        let disconnected: WorkMapNodeID = "artifact:disconnected"
+        let layout = WorkMapLayout(
+            positions: [
+                moving: .init(x: 0, y: 0), neighbour: .init(x: 90, y: 0),
+                pinned: .init(x: 80, y: 20), anchor: .init(x: 70, y: -20),
+                disconnected: .init(x: 12, y: 12)
+            ],
+            pinnedNodeIDs: [pinned]
+        )
+        let arguments = (
+            changedNodeIDs: Set([moving]), previousNodeIDs: Set(layout.positions.keys), layout: layout,
+            edges: [edge(moving, neighbour), edge(moving, pinned), edge(moving, anchor)],
+            visibleNodeIDs: Set(layout.positions.keys), taskAnchorIDs: Set([anchor])
+        )
+        let first = WorkMapPhysicsEngine.resolveConfirmedChange(
+            changedNodeIDs: arguments.changedNodeIDs,
+            previousNodeIDs: arguments.previousNodeIDs,
+            layout: arguments.layout,
+            edges: arguments.edges,
+            visibleNodeIDs: arguments.visibleNodeIDs,
+            taskAnchorIDs: arguments.taskAnchorIDs
+        )
+        let second = WorkMapPhysicsEngine.resolveConfirmedChange(
+            changedNodeIDs: arguments.changedNodeIDs,
+            previousNodeIDs: arguments.previousNodeIDs,
+            layout: arguments.layout,
+            edges: arguments.edges,
+            visibleNodeIDs: arguments.visibleNodeIDs,
+            taskAnchorIDs: arguments.taskAnchorIDs
+        )
+
+        #expect(first == second)
+        #expect(first.affectedNodeIDs == [moving, neighbour])
+        #expect(first.positions[moving] == layout.positions[moving])
+        #expect(first.positions[pinned] == layout.positions[pinned])
+        #expect(first.positions[anchor] == layout.positions[anchor])
+        #expect(first.positions[disconnected] == layout.positions[disconnected])
+        let original = try #require(layout.positions[neighbour])
+        let yielded = try #require(first.positions[neighbour])
+        #expect(hypot(yielded.x - original.x, yielded.y - original.y) <= WorkMapPhysicsEngine.neighbourMaximumStep)
+    }
+
     private func edge(_ source: WorkMapNodeID, _ target: WorkMapNodeID) -> WorkMapEdge {
         WorkMapEdge(
             id: .init(rawValue: "\(source.rawValue)->\(target.rawValue)"),

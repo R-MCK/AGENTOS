@@ -308,9 +308,7 @@ struct WorkMapInspector: View {
     let content: WorkMapInspectorContent
     let isPinned: Bool
     let isFollowing: Bool
-    let canFollow: Bool
-    let canFocus: Bool
-    let canPin: Bool
+    let capabilities: WorkMapCapabilities
     let follow: () -> Void
     let focus: () -> Void
     let togglePin: () -> Void
@@ -412,17 +410,18 @@ struct WorkMapInspector: View {
                     systemImage: "scope",
                     action: follow
                 )
-                .disabled(!canFollow)
+                .disabled(!capabilities.canFollow)
                 .tint(isFollowing ? .accentColor : nil)
                 .accessibilityValue(WorkMapFollowPresentation.accessibilityValue(isFollowing: isFollowing))
                 .help(isFollowing ? "Stop keeping this node centred" : "Keep this node centred")
-                Button("Focus", systemImage: "viewfinder", action: focus).disabled(!canFocus)
-                    .help(canFocus ? "Focus this node's local graph" : "Local node focus arrives with graph interaction")
+                Button("Focus", systemImage: "viewfinder", action: focus).disabled(!capabilities.canFocus)
+                    .help(capabilities.canFocus ? "Focus this node's local graph" : "This node is already the current focus")
             }
             HStack {
                 Button(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin", action: togglePin)
-                    .disabled(!canPin).help(canPin ? "Change this node's presentation position" : "Pinning arrives with graph interaction")
+                    .disabled(!capabilities.canPin).help(capabilities.canPin ? "Change this node's presentation position" : "Select a positioned node to pin it")
                 Button("Reset Layout", systemImage: "arrow.counterclockwise", action: resetLayout)
+                    .disabled(!capabilities.canReset)
                     .help("Restore the deterministic project layout")
             }
         }

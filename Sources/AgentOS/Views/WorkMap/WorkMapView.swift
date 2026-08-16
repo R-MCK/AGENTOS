@@ -33,9 +33,7 @@ struct WorkMapView: View {
                         ),
                         isPinned: store.layout.pinnedNodeIDs.contains(selectedNode.id),
                         isFollowing: store.followedNodeID == selectedNode.id,
-                        canFollow: true,
-                        canFocus: true,
-                        canPin: true,
+                        capabilities: store.capabilities,
                         follow: { store.toggleFollowSelected() },
                         focus: {
                             store.focusSelection()
@@ -89,16 +87,16 @@ struct WorkMapView: View {
                 Button(store.isFollowing ? "Stop Following" : "Follow", systemImage: "location") {
                     store.toggleFollowSelected()
                 }
-                .disabled(!store.commandCapabilities.canFollow)
+                .disabled(!store.capabilities.canFollow)
                 Button("Focus", systemImage: "viewfinder") { store.focusSelection() }
-                    .disabled(!store.commandCapabilities.canFocus)
+                    .disabled(!store.capabilities.canFocus)
                 Button(store.layout.pinnedNodeIDs.contains(store.selectedNodeID ?? "") ? "Unpin" : "Pin", systemImage: "pin") {
                     guard let id = store.selectedNodeID else { return }
                     if store.layout.pinnedNodeIDs.contains(id) { store.unpin(id) } else { store.pin(id) }
                 }
-                .disabled(!store.commandCapabilities.canPin)
+                .disabled(!store.capabilities.canPin)
                 Button("Reset Layout", systemImage: "arrow.counterclockwise") { store.requestResetLayout() }
-                    .disabled(!store.canResetLayout)
+                    .disabled(!store.capabilities.canReset)
             }
         }
         .focusedSceneValue(\.workMapCommands, commandContext)
@@ -173,7 +171,7 @@ struct WorkMapView: View {
 
     private var commandContext: WorkMapCommandContext {
         WorkMapCommandContext(
-            capabilities: store.commandCapabilities,
+            capabilities: store.capabilities,
             search: store.requestSearchFocus,
             clearFilters: store.clearFilters,
             zoomOut: { store.zoom(by: 0.9) },
@@ -190,40 +188,8 @@ struct WorkMapView: View {
     }
 }
 
-struct WorkMapCommandCapabilities: Equatable, Sendable {
-    let canSearch: Bool
-    let canClearFilters: Bool
-    let canZoom: Bool
-    let canFollow: Bool
-    let canFocus: Bool
-    let canPin: Bool
-    let canReset: Bool
-
-    static func derive(
-        mode: WorkMapSceneMode,
-        selectedNode: WorkMapNode?,
-        positionedNodeIDs: Set<WorkMapNodeID>,
-        hasActiveFilters: Bool,
-        canResetLayout: Bool
-    ) -> Self {
-        let hasPositionedSelection = selectedNode.map { positionedNodeIDs.contains($0.id) } == true
-        let canFocus = selectedNode.map { node in
-            mode == .constellation ? node.kind == .project && hasPositionedSelection : hasPositionedSelection
-        } ?? false
-        return Self(
-            canSearch: true,
-            canClearFilters: hasActiveFilters,
-            canZoom: true,
-            canFollow: hasPositionedSelection,
-            canFocus: canFocus,
-            canPin: hasPositionedSelection,
-            canReset: canResetLayout
-        )
-    }
-}
-
 struct WorkMapCommandContext {
-    let capabilities: WorkMapCommandCapabilities
+    let capabilities: WorkMapCapabilities
     let search: () -> Void
     let clearFilters: () -> Void
     let zoomOut: () -> Void

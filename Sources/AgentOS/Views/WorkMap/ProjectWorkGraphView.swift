@@ -105,6 +105,8 @@ struct ProjectWorkGraphView: View {
             }
             .frame(width: sceneSize.width, height: sceneSize.height)
             .clipped()
+            .onAppear { store.setReduceMotion(reduceMotion) }
+            .onChange(of: reduceMotion) { _, value in store.setReduceMotion(value) }
             .onContinuousHover { phase in
                 if case .active(let location) = phase {
                     pointerAnchor = centeredAnchor(location, in: sceneSize)

@@ -125,6 +125,8 @@ struct ProjectConstellationView: View {
                 pointerAnchor = WorkMapPoint(x: location.x - geometry.size.width / 2, y: location.y - geometry.size.height / 2)
                 store.zoom(by: exp(-Double(delta.height) * 0.012), anchoredAt: pointerAnchor)
             }
+            .onAppear { store.setReduceMotion(reduceMotion) }
+            .onChange(of: reduceMotion) { _, value in store.setReduceMotion(value) }
         }
         .background(.background)
         .onChange(of: focusedNodeID) { _, nodeID in

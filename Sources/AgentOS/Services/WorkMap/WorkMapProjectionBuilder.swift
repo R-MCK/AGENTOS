@@ -58,8 +58,22 @@ enum WorkMapProjectionBuilder {
         guard group.map({ $0.kind == .historyGroup || $0.kind == .overflowGroup }) == true ||
                 (!expansion.memberIDs.isEmpty || !expansion.edgeIDs.isEmpty)
         else { return base }
-        let memberIDs = group == nil ? expansion.memberIDs : base.expansionMembers[groupID, default: []]
-        let edgeIDs = group == nil ? expansion.edgeIDs : base.expansionEdges[groupID, default: []]
+        let hasStoredProvenance = !expansion.memberIDs.isEmpty || !expansion.edgeIDs.isEmpty
+        let storedMemberIDs = hasStoredProvenance
+            ? expansion.memberIDs
+            : base.expansionMembers[groupID, default: []]
+        let storedEdgeIDs = hasStoredProvenance
+            ? expansion.edgeIDs
+            : base.expansionEdges[groupID, default: []]
+        let memberIDs = storedMemberIDs.intersection(directlyVisible)
+        let edgeIDs = Set(snapshot.edges.lazy.compactMap { edge -> WorkMapEdgeID? in
+            guard storedEdgeIDs.contains(edge.id) else { return nil }
+            let isEligible = storedMemberIDs.isEmpty
+                ? visibleIDs.contains(edge.sourceID) && visibleIDs.contains(edge.targetID)
+                : memberIDs.contains(edge.sourceID) || memberIDs.contains(edge.targetID)
+            guard isEligible else { return nil }
+            return edge.id
+        })
         guard !memberIDs.isEmpty || !edgeIDs.isEmpty else { return base }
         let incidentEndpointIDs = Set(snapshot.edges.lazy.filter { edgeIDs.contains($0.id) }.flatMap { [$0.sourceID, $0.targetID] })
         let focusedSeeds = memberIDs.union(incidentEndpointIDs)

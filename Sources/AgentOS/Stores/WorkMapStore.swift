@@ -48,6 +48,7 @@ final class WorkMapStore {
     private(set) var keyboardFocusedNodeID: WorkMapNodeID?
     private(set) var projectionExpansion = WorkMapProjectionExpansion.none
     private(set) var searchFocusRequest = 0
+    private(set) var prefersReducedMotion = false
 
     private let repository: any WorkMapRepository
     private let preferences: WorkMapPreferencesStore
@@ -62,6 +63,7 @@ final class WorkMapStore {
     @ObservationIgnored private var resetProjectID: UUID?
     @ObservationIgnored private var lastFinitePositions: [WorkMapNodeID: WorkMapPoint] = [:]
     @ObservationIgnored private var exploratoryPositionsByScene: [String: [WorkMapNodeID: WorkMapPoint]] = [:]
+    @ObservationIgnored private var expansionNavigationStack: [WorkMapProjectionExpansion] = []
     @ObservationIgnored private var loadGeneration = 0
 
     init(
@@ -120,13 +122,14 @@ final class WorkMapStore {
 
     var hasActiveFilters: Bool { filter != .default }
 
-    var commandCapabilities: WorkMapCommandCapabilities {
-        WorkMapCommandCapabilities.derive(
+    var capabilities: WorkMapCapabilities {
+        WorkMapCapabilities.derive(
             mode: mode,
             selectedNode: selectedNode,
             positionedNodeIDs: Set(layout.positions.keys),
             hasActiveFilters: hasActiveFilters,
-            canResetLayout: canResetLayout
+            canResetLayout: canResetLayout,
+            localFocusNodeID: localFocusNodeID
         )
     }
 
@@ -211,6 +214,9 @@ final class WorkMapStore {
         guard let selectedNodeID, projection.nodes.contains(where: { $0.id == selectedNodeID }) else { return }
         if let node = projection.nodes.first(where: { $0.id == selectedNodeID }),
            node.kind == .historyGroup || node.kind == .overflowGroup {
+            if projectionExpansion.requestedGroupID != nil {
+                expansionNavigationStack.append(projectionExpansion)
+            }
             projectionExpansion = WorkMapProjectionExpansion(
                 focusedGroupID: selectedNodeID,
                 zoomedGroupID: nil,
@@ -237,6 +243,7 @@ final class WorkMapStore {
     func showFullProject() {
         localFocusNodeID = nil
         projectionExpansion = .none
+        expansionNavigationStack.removeAll()
         if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, layoutPolicy: .restoreScene) }
     }
 
@@ -264,7 +271,7 @@ final class WorkMapStore {
         } else if localFocusNodeID != nil {
             localFocusNodeID = nil
         } else if projection.expandedGroup != nil || projectionExpansion.requestedGroupID != nil {
-            projectionExpansion = .none
+            projectionExpansion = expansionNavigationStack.popLast() ?? .none
             if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, layoutPolicy: .restoreScene) }
         } else if mode != .constellation {
             clearFocus()
@@ -299,6 +306,10 @@ final class WorkMapStore {
         searchFocusRequest += 1
     }
 
+    func setReduceMotion(_ reduceMotion: Bool) {
+        prefersReducedMotion = reduceMotion
+    }
+
     func availableNodes(of kind: WorkMapNodeKind) -> [WorkMapNode] {
         (reducer?.snapshot.nodes ?? [])
             .filter { $0.kind == kind }
@@ -321,6 +332,7 @@ final class WorkMapStore {
         viewport = presentationPreferences.viewport(for: mode)
         localFocusNodeID = nil
         projectionExpansion = .none
+        expansionNavigationStack.removeAll()
         followedNodeID = nil
         selectedNodeID = nil
         keyboardFocusedNodeID = nil
@@ -363,6 +375,9 @@ final class WorkMapStore {
            projection.nodes.contains(where: { $0.id == selectedNodeID && ($0.kind == .historyGroup || $0.kind == .overflowGroup) }),
            projectionExpansion.zoomedGroupID != selectedNodeID {
             let node = projection.nodes.first { $0.id == selectedNodeID }
+            if projectionExpansion.requestedGroupID != nil {
+                expansionNavigationStack.append(projectionExpansion)
+            }
             projectionExpansion = WorkMapProjectionExpansion(
                 focusedGroupID: nil,
                 zoomedGroupID: selectedNodeID,
@@ -592,6 +607,7 @@ final class WorkMapStore {
     @discardableResult
     func apply(_ event: WorkMapEvent) -> WorkMapStoreEventResult {
         guard var reducer else { return .gap }
+        let previousSnapshot = reducer.snapshot
 
         switch reducer.apply(event) {
         case .applied:
@@ -603,6 +619,11 @@ final class WorkMapStore {
                 lastConfirmedAt = observedAt
             }
             rebuildPresentation(from: reducer.snapshot, layoutPolicy: .preserveCurrent, recenterFollow: true)
+            respondToConfirmedChange(
+                affectedSeedIDs: affectedSeedIDs(for: event.mutation, in: previousSnapshot),
+                previousNodeIDs: Set(previousSnapshot.nodes.map(\.id)),
+                reduceMotion: prefersReducedMotion
+            )
             return .applied
         case .duplicate:
             return .duplicate
@@ -690,6 +711,67 @@ final class WorkMapStore {
     private func checkpointExploratoryPositions() {
         let sceneKey = WorkMapPresentationPreferences.viewportKey(for: mode)
         exploratoryPositionsByScene[sceneKey, default: [:]].merge(layout.positions) { _, new in new }
+    }
+
+    private func affectedSeedIDs(
+        for mutation: WorkMapMutation,
+        in previousSnapshot: WorkMapSnapshot
+    ) -> Set<WorkMapNodeID> {
+        switch mutation {
+        case .upsertNode(let node):
+            return [node.id]
+        case .removeNode(let nodeID):
+            return Set(previousSnapshot.edges.compactMap { edge in
+                if edge.sourceID == nodeID { return edge.targetID }
+                if edge.targetID == nodeID { return edge.sourceID }
+                return nil
+            })
+        case .upsertEdge(let edge):
+            return [edge.sourceID, edge.targetID]
+        case .removeEdge(let edgeID):
+            guard let edge = previousSnapshot.edges.first(where: { $0.id == edgeID }) else { return [] }
+            return [edge.sourceID, edge.targetID]
+        }
+    }
+
+    private func respondToConfirmedChange(
+        affectedSeedIDs: Set<WorkMapNodeID>,
+        previousNodeIDs: Set<WorkMapNodeID>,
+        reduceMotion: Bool
+    ) {
+        guard !affectedSeedIDs.isEmpty else { return }
+        let starts = layout.positions
+        let resolution = WorkMapPhysicsEngine.resolveConfirmedChange(
+            changedNodeIDs: affectedSeedIDs,
+            previousNodeIDs: previousNodeIDs,
+            layout: layout,
+            edges: physicsEdges,
+            visibleNodeIDs: Set(layout.positions.keys),
+            taskAnchorIDs: taskAnchorIDs
+        )
+        guard Self.allFinite(resolution.positions) else {
+            markLayoutUnstable()
+            return
+        }
+
+        let insertedIDs = affectedSeedIDs.subtracting(previousNodeIDs)
+        for nodeID in insertedIDs where resolution.positions[nodeID] != nil {
+            layout.positions[nodeID] = resolution.positions[nodeID]
+        }
+        let animatedIDs = resolution.affectedNodeIDs.subtracting(insertedIDs)
+        guard !animatedIDs.isEmpty else {
+            lastFinitePositions = layout.positions
+            checkpointExploratoryPositions()
+            return
+        }
+        settle(
+            from: starts.merging(layout.positions) { start, _ in start },
+            to: resolution.positions,
+            affectedNodeIDs: animatedIDs,
+            draggedID: affectedSeedIDs.sorted(by: { $0.rawValue < $1.rawValue }).first!,
+            velocity: .init(x: 0, y: 0),
+            reduceMotion: reduceMotion
+        )
     }
 
     private func savedPinsForCurrentProjection() -> [WorkMapNodeID: WorkMapPoint] {

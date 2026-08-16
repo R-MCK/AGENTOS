@@ -553,32 +553,226 @@ struct WorkMapStoreTests {
     func commandRouting() async throws {
         let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: ephemeralPreferences())
         await store.load()
-        #expect(!store.commandCapabilities.canFocus)
+        #expect(!store.capabilities.canFocus)
         let project = try #require(store.projection.nodes.first { $0.kind == .project })
         store.select(project.id)
-        #expect(store.commandCapabilities.canFocus)
+        #expect(store.capabilities.canFocus)
         store.focusSelection()
         #expect(store.mode == .project(project.id))
         let child = try #require(store.projection.nodes.first { $0.id != project.id && store.layout.positions[$0.id] != nil })
         store.select(child.id)
-        #expect(store.commandCapabilities.canFocus)
+        #expect(store.capabilities.canFocus)
         store.focusSelection()
         #expect(store.localFocusNodeID == child.id)
+        #expect(!store.capabilities.canFocus)
+        #expect(store.capabilities.canFollow)
+        #expect(store.capabilities.canPin)
+        #expect(!store.capabilities.canReset)
+
+        store.pin(child.id)
+        #expect(store.capabilities.canReset)
+        store.clearFocus()
+        #expect(!store.capabilities.canFollow)
+        #expect(!store.capabilities.canFocus)
+        #expect(!store.capabilities.canPin)
+        #expect(!store.capabilities.canReset)
 
         let unpositioned = WorkMapNode(
             id: "not-visible", kind: .taskRun, projectID: child.projectID, parentID: nil,
             title: "Hidden", subtitle: "", status: .running, updatedAt: .distantPast, metadata: [:]
         )
-        let capabilities = WorkMapCommandCapabilities.derive(
+        let capabilities = WorkMapCapabilities.derive(
             mode: .constellation,
             selectedNode: unpositioned,
             positionedNodeIDs: [],
             hasActiveFilters: false,
-            canResetLayout: false
+            canResetLayout: false,
+            localFocusNodeID: nil
         )
         #expect(!capabilities.canFocus)
         #expect(!capabilities.canPin)
         #expect(!capabilities.canClearFilters)
+    }
+
+    @Test("Nested expansion Escape restores each exact parent after filtering")
+    func nestedExpansionNavigationStack() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let projectID = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
+        var nodes = [
+            WorkMapNode(
+                id: "project:test", kind: .project, projectID: projectID, parentID: nil,
+                title: "Project", subtitle: "", status: .running, updatedAt: now, metadata: [:]
+            ),
+            WorkMapNode(
+                id: "task:active", kind: .taskRun, projectID: projectID, parentID: "project:test",
+                title: "Active task", subtitle: "", status: .running, updatedAt: now, metadata: [:]
+            )
+        ]
+        var edges = [
+            WorkMapEdge(
+                id: WorkMapEdgeID(rawValue: "contains:task"), sourceID: "project:test", targetID: "task:active",
+                relationship: .contains, updatedAt: now
+            )
+        ]
+        for index in 0..<8 {
+            let id = WorkMapNodeID("attempt:\(index)")
+            nodes.append(WorkMapNode(
+                id: id, kind: .agentAttempt, projectID: projectID, parentID: "task:active",
+                title: "Agent \(index)", subtitle: "", status: .running, updatedAt: now, metadata: [:]
+            ))
+            edges.append(WorkMapEdge(
+                id: WorkMapEdgeID(rawValue: "contains:attempt:\(index)"), sourceID: "task:active", targetID: id,
+                relationship: .contains, updatedAt: now
+            ))
+        }
+        let store = WorkMapStore(
+            repository: PreviewWorkMapRepository(snapshot: .init(sequence: 1, generatedAt: now, nodes: nodes, edges: edges)),
+            preferences: ephemeralPreferences(),
+            renderBudget: .init(maxNodes: 4, maxEdges: 4)
+        )
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.id == "project:test" })
+        store.focusProject(project.id)
+
+        let firstGroup = try #require(store.projection.nodes.first { $0.kind == .overflowGroup })
+        store.select(firstGroup.id)
+        store.focusSelection()
+        let firstExpansion = store.projectionExpansion
+        let remainder = try #require(store.projection.nodes.first { $0.kind == .overflowGroup })
+        store.select(remainder.id)
+        store.focusSelection()
+        let secondExpansion = store.projectionExpansion
+        #expect(secondExpansion.requestedGroupID != firstExpansion.requestedGroupID)
+
+        var searched = store.filter
+        searched.query = "Agent 7"
+        store.updateFilter(searched)
+        #expect(store.projectionExpansion == secondExpansion)
+
+        store.handleEscape()
+        #expect(store.projectionExpansion == firstExpansion)
+        #expect(store.projection.expandedGroup?.id == firstExpansion.requestedGroupID)
+
+        store.handleEscape()
+        #expect(store.projectionExpansion == .none)
+        #expect(store.mode == .project(project.id))
+    }
+
+    @Test("A new sorted sibling avoids exploratory overlap without moving unaffected or pinned nodes")
+    func confirmedInsertionSettlesOnlyAffectedCluster() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let projectID = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
+        let project = WorkMapNode(
+            id: "project:test", kind: .project, projectID: projectID, parentID: nil,
+            title: "Project", subtitle: "", status: .running, updatedAt: now, metadata: [:]
+        )
+        let task = WorkMapNode(
+            id: "task:active", kind: .taskRun, projectID: projectID, parentID: project.id,
+            title: "Active task", subtitle: "", status: .running, updatedAt: now, metadata: [:]
+        )
+        let sibling = WorkMapNode(
+            id: "attempt:b", kind: .agentAttempt, projectID: projectID, parentID: task.id,
+            title: "Existing agent", subtitle: "", status: .running, updatedAt: now, metadata: [:]
+        )
+        let gate = WorkMapNode(
+            id: "gate:stable", kind: .gate, projectID: projectID, parentID: task.id,
+            title: "Stable gate", subtitle: "", status: .waiting, updatedAt: now, metadata: [:]
+        )
+        let snapshot = WorkMapSnapshot(
+            sequence: 1,
+            generatedAt: now,
+            nodes: [project, task, sibling, gate],
+            edges: [
+                WorkMapEdge(id: .init(rawValue: "contains:task"), sourceID: project.id, targetID: task.id, relationship: .contains, updatedAt: now),
+                WorkMapEdge(id: .init(rawValue: "contains:sibling"), sourceID: task.id, targetID: sibling.id, relationship: .contains, updatedAt: now),
+                WorkMapEdge(id: .init(rawValue: "contains:gate"), sourceID: task.id, targetID: gate.id, relationship: .contains, updatedAt: now)
+            ]
+        )
+        let store = WorkMapStore(
+            repository: PreviewWorkMapRepository(snapshot: snapshot),
+            preferences: ephemeralPreferences()
+        )
+        await store.load()
+        store.focusProject(project.id)
+
+        let siblingStart = try #require(store.layout.positions[sibling.id])
+        store.beginDrag(sibling.id)
+        store.updateDrag(sibling.id, translation: .init(x: 20, y: 0))
+        store.updateDrag(sibling.id, translation: .init(x: 0, y: 0))
+        let exploratorySibling = try #require(store.layout.positions[sibling.id])
+        #expect(exploratorySibling == siblingStart)
+
+        store.beginDrag(gate.id)
+        store.updateDrag(gate.id, translation: .init(x: 31, y: 17))
+        store.pin(gate.id)
+        let pinnedGate = try #require(store.layout.positions[gate.id])
+        let taskAnchor = try #require(store.layout.positions[task.id])
+
+        let inserted = WorkMapNode(
+            id: "attempt:a", kind: .agentAttempt, projectID: projectID, parentID: task.id,
+            title: "Inserted agent", subtitle: "", status: .running, updatedAt: now.addingTimeInterval(1), metadata: [:]
+        )
+        #expect(store.apply(.init(sequence: 2, mutation: .upsertNode(inserted))) == .applied)
+
+        let insertedPosition = try #require(store.layout.positions[inserted.id])
+        #expect(insertedPosition != exploratorySibling)
+        #expect(
+            hypot(insertedPosition.x - exploratorySibling.x, insertedPosition.y - exploratorySibling.y)
+                >= WorkMapPhysicsEngine.insertionMinimumSeparation
+        )
+        #expect(store.layout.positions[sibling.id] == exploratorySibling)
+        #expect(store.layout.positions[gate.id] == pinnedGate)
+        #expect(store.layout.pinnedNodeIDs.contains(gate.id))
+        #expect(store.layout.positions[task.id] == taskAnchor)
+    }
+
+    @Test("Confirmed cluster settling is immediate for Reduce Motion and safely interrupted by drag")
+    func confirmedClusterReduceMotionAndInterruption() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let projectID = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
+        func node(_ id: WorkMapNodeID, kind: WorkMapNodeKind, parent: WorkMapNodeID?) -> WorkMapNode {
+            WorkMapNode(
+                id: id, kind: kind, projectID: projectID, parentID: parent,
+                title: id.rawValue, subtitle: "", status: .running, updatedAt: now, metadata: [:]
+            )
+        }
+        let project = node("project:test", kind: .project, parent: nil)
+        let task = node("task:active", kind: .taskRun, parent: project.id)
+        let parent = node("attempt:parent", kind: .agentAttempt, parent: task.id)
+        let child = node("attempt:child", kind: .agentAttempt, parent: parent.id)
+        let snapshot = WorkMapSnapshot(
+            sequence: 1, generatedAt: now, nodes: [project, task, parent, child],
+            edges: [
+                WorkMapEdge(id: .init(rawValue: "e1"), sourceID: project.id, targetID: task.id, relationship: .contains, updatedAt: now),
+                WorkMapEdge(id: .init(rawValue: "e2"), sourceID: task.id, targetID: parent.id, relationship: .contains, updatedAt: now),
+                WorkMapEdge(id: .init(rawValue: "e3"), sourceID: parent.id, targetID: child.id, relationship: .delegatesTo, updatedAt: now)
+            ]
+        )
+        let store = WorkMapStore(
+            repository: PreviewWorkMapRepository(snapshot: snapshot),
+            preferences: ephemeralPreferences()
+        )
+        await store.load()
+        store.focusProject(project.id)
+        let childStart = try #require(store.layout.positions[child.id])
+
+        store.setReduceMotion(true)
+        var changedParent = parent
+        changedParent.status = .waiting
+        #expect(store.apply(.init(sequence: 2, mutation: .upsertNode(changedParent))) == .applied)
+        let immediate = try #require(store.layout.positions[child.id])
+        #expect(immediate != childStart)
+        #expect(hypot(immediate.x - childStart.x, immediate.y - childStart.y) <= WorkMapPhysicsEngine.neighbourMaximumStep)
+
+        store.setReduceMotion(false)
+        changedParent.status = .running
+        #expect(store.apply(.init(sequence: 3, mutation: .upsertNode(changedParent))) == .applied)
+        await Task.yield()
+        store.beginDrag(child.id)
+        store.updateDrag(child.id, translation: .init(x: 0, y: 0))
+        let interrupted = try #require(store.layout.positions[child.id])
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(store.layout.positions[child.id] == interrupted)
     }
 }
 

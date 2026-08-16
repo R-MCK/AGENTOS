@@ -359,6 +359,81 @@ struct WorkMapProjectionBuilderTests {
         #expect(projection.nodes.contains { $0.kind == .historyGroup })
     }
 
+    @Test("Changing filters intersects an open expansion with eligible provenance")
+    func filtersNarrowOpenExpansion() throws {
+        let snapshot = WorkMapSnapshot(
+            sequence: 1,
+            generatedAt: now,
+            nodes: [
+                node("project:one", .project, nil, "Project", .running),
+                node("task:alpha", .taskRun, "project:one", "Alpha task", .completed),
+                node("attempt:alpha", .agentAttempt, "task:alpha", "Needle agent", .waiting),
+                node("task:beta", .taskRun, "project:one", "Beta task", .completed),
+                node("attempt:beta", .agentAttempt, "task:beta", "Haystack agent", .blocked)
+            ],
+            edges: [
+                edge("contains:alpha", "project:one", "task:alpha", .contains),
+                edge("contains:alpha-attempt", "task:alpha", "attempt:alpha", .contains),
+                edge("contains:beta", "project:one", "task:beta", .contains),
+                edge("contains:beta-attempt", "task:beta", "attempt:beta", .contains)
+            ]
+        )
+        let all = WorkMapFilter(
+            timeRange: .all, query: "", statuses: [], kinds: Set(WorkMapNodeKind.allCases),
+            projectID: nil, runnerID: nil
+        )
+        let compact = WorkMapProjectionBuilder.build(
+            snapshot: snapshot,
+            filter: all,
+            budget: .init(maxNodes: 2, maxEdges: 5),
+            now: now
+        )
+        let group = try #require(compact.nodes.first { $0.kind == .historyGroup })
+        let expansion = WorkMapProjectionExpansion(
+            focusedGroupID: group.id,
+            zoomedGroupID: nil,
+            memberIDs: compact.expansionMembers[group.id, default: []],
+            edgeIDs: compact.expansionEdges[group.id, default: []],
+            title: group.title,
+            kind: group.kind
+        )
+
+        var queryFilter = all
+        queryFilter.query = "Needle"
+        let searched = WorkMapProjectionBuilder.build(
+            snapshot: snapshot, filter: queryFilter, budget: .init(maxNodes: 5, maxEdges: 5),
+            expansion: expansion, now: now
+        )
+        #expect(Set(searched.nodes.map(\.id)) == ["project:one", "task:alpha", "attempt:alpha"])
+        #expect(Set(searched.edges.map(\.id.rawValue)) == ["contains:alpha", "contains:alpha-attempt"])
+
+        var statusFilter = all
+        statusFilter.statuses = [.waiting]
+        let waiting = WorkMapProjectionBuilder.build(
+            snapshot: snapshot, filter: statusFilter, budget: .init(maxNodes: 5, maxEdges: 5),
+            expansion: expansion, now: now
+        )
+        #expect(Set(waiting.nodes.map(\.id)) == ["project:one", "task:alpha", "attempt:alpha"])
+
+        var taskFilter = all
+        taskFilter.taskID = "task:beta"
+        let beta = WorkMapProjectionBuilder.build(
+            snapshot: snapshot, filter: taskFilter, budget: .init(maxNodes: 5, maxEdges: 5),
+            expansion: expansion, now: now
+        )
+        #expect(Set(beta.nodes.map(\.id)) == ["project:one", "task:beta", "attempt:beta"])
+
+        var kindFilter = all
+        kindFilter.kinds = [.agentAttempt]
+        let attempts = WorkMapProjectionBuilder.build(
+            snapshot: snapshot, filter: kindFilter, budget: .init(maxNodes: 5, maxEdges: 5),
+            expansion: expansion, now: now
+        )
+        #expect(Set(attempts.nodes.map(\.id)) == ["project:one", "task:alpha", "attempt:alpha", "task:beta", "attempt:beta"])
+        #expect(attempts.nodes.count <= 5)
+        #expect(attempts.edges.count <= 5)
+    }
+
     private func node(
         _ id: WorkMapNodeID,
         _ kind: WorkMapNodeKind,

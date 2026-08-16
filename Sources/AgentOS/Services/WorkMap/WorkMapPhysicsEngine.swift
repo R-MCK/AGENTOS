@@ -7,6 +7,7 @@ struct WorkMapPhysicsResolution: Equatable, Sendable {
 
 enum WorkMapPhysicsEngine {
     static let neighbourMaximumStep = 24.0
+    static let insertionMinimumSeparation = 96.0
     static let springResponse = 0.35
     static let springDamping = 1.0
 
@@ -74,6 +75,50 @@ enum WorkMapPhysicsEngine {
         )
     }
 
+    static func resolveConfirmedChange(
+        changedNodeIDs: Set<WorkMapNodeID>,
+        previousNodeIDs: Set<WorkMapNodeID>,
+        layout: WorkMapLayout,
+        edges: [WorkMapEdge],
+        visibleNodeIDs: Set<WorkMapNodeID>,
+        taskAnchorIDs: Set<WorkMapNodeID>
+    ) -> WorkMapPhysicsResolution {
+        var resolved = WorkMapPhysicsResolution(positions: layout.positions, affectedNodeIDs: [])
+        let pinnedPositions = layout.positions.filter { layout.pinnedNodeIDs.contains($0.key) }
+
+        for changedID in changedNodeIDs.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard visibleNodeIDs.contains(changedID),
+                  !layout.pinnedNodeIDs.contains(changedID),
+                  let origin = resolved.positions[changedID]
+            else { continue }
+
+            let target = previousNodeIDs.contains(changedID)
+                ? origin
+                : nonOverlappingInsertionPoint(
+                    origin,
+                    nodeID: changedID,
+                    occupied: resolved.positions.filter { $0.key != changedID }.map(\.value)
+                )
+            let next = resolveDrag(
+                draggedID: changedID,
+                target: target,
+                layout: WorkMapLayout(positions: resolved.positions, pinnedNodeIDs: layout.pinnedNodeIDs),
+                pinnedNodeIDs: layout.pinnedNodeIDs,
+                edges: edges,
+                visibleNodeIDs: visibleNodeIDs,
+                taskAnchorIDs: taskAnchorIDs
+            )
+            resolved.positions = next.positions
+            resolved.affectedNodeIDs.formUnion(next.affectedNodeIDs)
+        }
+
+        for (nodeID, point) in pinnedPositions {
+            resolved.positions[nodeID] = point
+            resolved.affectedNodeIDs.remove(nodeID)
+        }
+        return resolved
+    }
+
     static func springPosition(
         from start: WorkMapPoint,
         to target: WorkMapPoint,
@@ -115,5 +160,26 @@ enum WorkMapPhysicsEngine {
         let checksum = nodeID.rawValue.utf8.reduce(0) { ($0 &* 31) &+ Int($1) }
         let angle = Double(checksum % 360) * .pi / 180
         return WorkMapPoint(x: cos(angle), y: sin(angle))
+    }
+
+    private static func nonOverlappingInsertionPoint(
+        _ origin: WorkMapPoint,
+        nodeID: WorkMapNodeID,
+        occupied: [WorkMapPoint]
+    ) -> WorkMapPoint {
+        guard occupied.contains(where: { hypot($0.x - origin.x, $0.y - origin.y) < insertionMinimumSeparation }) else {
+            return origin
+        }
+        let direction = deterministicDirection(for: nodeID)
+        for step in 1...(occupied.count + 1) {
+            let candidate = WorkMapPoint(
+                x: origin.x + direction.x * insertionMinimumSeparation * 2 * Double(step),
+                y: origin.y + direction.y * insertionMinimumSeparation * 2 * Double(step)
+            )
+            if occupied.allSatisfy({ hypot($0.x - candidate.x, $0.y - candidate.y) >= insertionMinimumSeparation }) {
+                return candidate
+            }
+        }
+        return origin
     }
 }
