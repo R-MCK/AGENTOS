@@ -701,7 +701,7 @@ git commit -m "feat: harden Work Map navigation and recovery"
 - Consumes: the complete preview Work Map feature.
 - Produces: synthetic acceptance coverage, projection/layout timing evidence, user-facing run instructions, and a checked-off plan.
 
-- [ ] **Step 1: Write the synthetic acceptance test**
+- [x] **Step 1: Write the synthetic acceptance test**
 
 Load the preview fixture through `PreviewWorkMapRepository`, apply ordered events for a failed gate, remediation attempt, human-input wait, evidence production, and PR handoff, then assert:
 
@@ -717,7 +717,7 @@ Also test disconnect → stale → fresh snapshot reconciliation with no duplica
 
 Drive store intents for selection, focus, drag, pin, unpin, reset, pan, zoom, filtering, and search, then assert the repository fixture snapshot, sequence, node statuses, gate outcomes, and authority are unchanged.
 
-- [ ] **Step 2: Add projection and layout performance measurements**
+- [x] **Step 2: Add projection and layout performance measurements**
 
 Use an `XCTestCase` with a deterministic 250-node, 500-edge fixture. Measure `WorkMapProjectionBuilder.build` plus `StructuredLayoutEngine.canonicalLayout`. Record the baseline in the test output; do not assert a machine-specific wall-clock threshold in CI.
 
@@ -733,7 +733,7 @@ final class WorkMapPerformanceTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 3: Run the complete automated suite**
+- [x] **Step 3: Run the complete automated suite**
 
 ```bash
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
@@ -767,11 +767,11 @@ Capture and inspect these exact states at the default 1280×800 window size:
 
 Any failure remains unchecked and routes back to the owning task.
 
-- [ ] **Step 6: Update README and close the plan**
+- [x] **Step 6: Update README and record plan evidence**
 
 Document the Work Map preview scope, controls, keyboard shortcuts, `Local preview` limitation, test command, run command, and the fact that graph interaction is read-only. Add the measured performance result and screenshot paths to this plan.
 
-- [ ] **Step 7: Final clean verification**
+- [x] **Step 7: Final clean verification**
 
 ```bash
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
@@ -782,12 +782,56 @@ git status --short
 
 Expected: tests, build, and process verification PASS; no whitespace errors; status contains only the intended Task 9 files plus any preserved pre-existing uncommitted files.
 
-- [ ] **Step 8: Commit acceptance evidence and docs**
+- [x] **Step 8: Commit acceptance evidence and docs**
 
 ```bash
 git add Tests/AgentOSTests/WorkMap/WorkMapAcceptanceTests.swift Tests/AgentOSTests/WorkMap/WorkMapPerformanceTests.swift README.md docs/superpowers/plans/2026-08-15-agentos-work-map.md
 git commit -m "test: verify Work Map acceptance"
 ```
+
+#### Task 9 evidence — 2026-08-16
+
+- Automated acceptance: the final `swift test --disable-sandbox -q` run passed 123 tests in 15 Swift Testing suites plus the XCTest performance case.
+- Deterministic performance fixture: exactly 250 nodes and 500 edges. The final XCTest run measured projection plus layout at an average of `0.004 s` over ten iterations. This is output evidence only; the test has no machine-specific threshold.
+- Bundle verification: `./script/build_and_run.sh --verify` built, launched, and found the feature bundle process.
+- Initial UI trace boundary: before the fix-round route existed, `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun xctrace record --template "Animation Hitches" --time-limit 20s --output /private/tmp/AgentOS-WorkMap.trace --attach 64538` attached successfully, but did not finish after the time limit and grew an unusable 26 GB temporary trace. The process was stopped and the temporary artifact removed; no metric was claimed.
+- Fix-round route: launching the verified bundle with `--work-map-performance-preview` now loads one synthetic focused project whose tested projection/layout contains exactly 250 nodes and 500 edges. The banner says `Local performance preview`, authority remains read-only, and no live/production adapter is present.
+- Fix-round trace attempt: a file-capped five-second `Animation Hitches` trace attached to PID `68618`, the actual `--work-map-performance-preview` process. Instruments again exceeded its time limit and grew a 9.2 GB unusable trace; an external watchdog terminated it and the artifact was removed. The Mac locked before direct interaction, so no FPS or press-latency value is claimed.
+- Post-fix native pass: the unlocked Mac launched `--work-map-performance-preview` as PID `4908`; the UI directly reported `250 nodes · 500 confirmed relationships`. A guarded five-second `Animation Hitches` trace completed at 85 MB while one node drag and one canvas pan were performed. It contained no `potential-hangs` rows. The interaction was not continuous enough to derive an honest average FPS or sub-100 ms press-latency value, so Step 4 remains open. The raw trace and TOC were deleted because Instruments captured credential-bearing process environment metadata; only credential-free hitch, frame-wait, and hang table exports remain in `/private/tmp`.
+- Direct captures are `1229×768`, the window size exposed by the available native UI tooling, not the required `1280×800`:
+  - `/private/tmp/AgentOS-WorkMap-dark-constellation.png`
+  - `/private/tmp/AgentOS-WorkMap-dark-focused-inspector.png`
+  - `/private/tmp/AgentOS-WorkMap-dark-all-history.png`
+  - `/private/tmp/AgentOS-WorkMap-dark-empty-filter.png`
+  - `/private/tmp/AgentOS-WorkMap-dark-all-statuses.png`
+  - `/private/tmp/AgentOS-WorkMap-postfix-dark-constellation.png`
+  - `/private/tmp/AgentOS-WorkMap-postfix-dark-focused.png`
+  - `/private/tmp/AgentOS-WorkMap-postfix-light-constellation.png`
+  - `/private/tmp/AgentOS-WorkMap-postfix-light-focused.png`
+  - `/private/tmp/AgentOS-WorkMap-postfix-light-increased-contrast.png`
+  - `/private/tmp/AgentOS-WorkMap-postfix-light-reduced-transparency.png`
+  - `/private/tmp/AgentOS-WorkMap-postfix-light-reduced-motion-drag.png`
+  - `/private/tmp/AgentOS-WorkMap-postfix-keyboard-selection.png`
+  - `/private/tmp/AgentOS-WorkMap-postfix-keyboard-focus.png`
+  - `/private/tmp/AgentOS-WorkMap-voiceover-performance.png`
+
+| Matrix state | Evidence level | Result |
+| --- | --- | --- |
+| Dark Mode constellation | Post-fix direct screenshot and accessibility tree | Verified at `1229×768` |
+| Focused project graph with inspector | Post-fix direct screenshots in Dark and Light Mode | Inspector-width-aware framing verified without peripheral clipping at `1229×768` |
+| Running, waiting, blocked, failed, completed, restricted | Direct screenshot and accessibility tree | Verified in live and all-history focused views |
+| Unknown status | Source and visual-semantics test | Not directly rendered by the preview fixture |
+| All-history aggregation and empty-filter state | Pre-fix direct screenshots; post-fix store/source/test evidence | The `1229×768` all-history screenshot contains the stale child inspector; post-fix inspector clearing is store/source/test verified, but no direct post-fix screenshot was available because the Mac locked |
+| Stale and reconnecting banners | Recovery tests and source inspection | Not directly captured in the default preview app |
+| Keyboard-only selection and focus | Direct keyboard session, screenshot, and accessibility tree | Tab/arrow/Return selection, Space local focus, visible `Focused on` state, and ordered Escape unwind verified |
+| Node label and incoming/outgoing relationship list | VoiceOver enabled for a direct navigation pass plus accessibility tree | VoiceOver navigation reached `Performance Node 57`; its type, title, status, project, incoming relationships, and outgoing relationship were exposed. Audio output was not recorded. |
+| Light Mode | Post-fix direct constellation and focused screenshots | Verified at `1229×768` after relaunch under Light appearance |
+| Increased Contrast | Post-fix direct running-app screenshot | Verified with solid surfaces and explicit high-contrast boundaries |
+| Reduced Transparency | Post-fix direct running-app screenshot | Verified with material effects replaced by solid system surfaces |
+| Reduced Motion after release | Runtime setting, native drag, screenshot, and physics/store tests | Runtime branch exercised directly; Computer Use capture latency prevents a sub-frame timing claim |
+| Exact `1280×800` matrix | None | Unverified; native capture tooling exposed `1229×768` |
+
+Task 9 and the overall completion gate remain open because the 250-node/500-edge UI interaction target still lacks a continuous-workload FPS and press-latency measurement, the capture environment exposes `1229×768` rather than the required exact `1280×800`, and stale/reconnecting plus unknown-status states remain indirect rather than direct native captures.
 
 ---
 
