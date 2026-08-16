@@ -123,6 +123,16 @@ export function createPreviewControlCentreFixture(): ControlCentreSnapshot {
       createdAt: "2026-08-16T11:59:00.000Z",
       isResolved: false,
     },
+    {
+      id: "preview-inbox-resolved-upload-review",
+      taskID: readyTask.id,
+      taskTitle: readyTask.title,
+      kind: "approval",
+      title: "Confirm test-suite evidence",
+      detail: "This preview acknowledgement has already been resolved.",
+      createdAt: "2026-08-16T11:40:00.000Z",
+      isResolved: true,
+    },
   ]
   const runners: RunnerRecord[] = [
     {

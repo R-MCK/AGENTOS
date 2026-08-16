@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { PreviewControlCentreRepository } from "./preview-control-centre-repository"
+import {
+  MAX_DEFINITION_LINE_LENGTH,
+  MAX_DEFINITION_LINES,
+  MAX_DRAFT_PROJECT_LENGTH,
+  MAX_DRAFT_TITLE_LENGTH,
+  PreviewControlCentreRepository,
+} from "./preview-control-centre-repository"
 
 describe("PreviewControlCentreRepository", () => {
   it("normalizes a local draft and inserts it at the top", async () => {
@@ -39,6 +45,23 @@ describe("PreviewControlCentreRepository", () => {
     ).rejects.toThrow("project")
 
     await expect(repository.loadSnapshot()).resolves.toEqual(before)
+  })
+
+  it("bounds draft title, project, and definition payload fields", async () => {
+    const repository = new PreviewControlCentreRepository()
+    const draft = await repository.createLocalDraft({
+      title: "T".repeat(MAX_DRAFT_TITLE_LENGTH + 20),
+      projectName: "P".repeat(MAX_DRAFT_PROJECT_LENGTH + 20),
+      definitionOfDone: Array.from(
+        { length: MAX_DEFINITION_LINES + 4 },
+        () => "D".repeat(MAX_DEFINITION_LINE_LENGTH + 20),
+      ).join("\n"),
+    })
+
+    expect(draft.title).toHaveLength(MAX_DRAFT_TITLE_LENGTH)
+    expect(draft.projectName).toHaveLength(MAX_DRAFT_PROJECT_LENGTH)
+    expect(draft.definitionOfDone).toHaveLength(MAX_DEFINITION_LINES)
+    expect(draft.definitionOfDone.every((line) => line.length === MAX_DEFINITION_LINE_LENGTH)).toBe(true)
   })
 
   it("returns stable fixture IDs across repository instances", async () => {

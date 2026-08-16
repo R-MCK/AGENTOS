@@ -113,3 +113,44 @@ Passed: TypeScript compilation and Vite production build exit 0.
   the relevant UI component task if it becomes a gate.
 - Live API transport, authentication, Work Map parity, and canonical mutation
   remain intentionally out of scope.
+
+## Fix round 1
+
+Addressed the independent review findings:
+
+- Added one stable resolved inbox fixture item. The counter test now asserts
+  four total items, three unresolved items, and `openInboxCount: 3`, proving
+  resolved items are excluded without changing the actionable count.
+- Replaced permissive top-level `arrayContaining` coverage with exact
+  allow-listed top-level keys and exact unions of task, evidence, inbox,
+  runner, project, and counter keys.
+- Added draft title, project, per-line definition, and total definition-line
+  length-bound coverage using the exported repository limits.
+
+### Fix-round files changed
+
+- `ui/src/data/preview-control-centre-fixture.ts`
+- `ui/src/data/preview-control-centre-fixture.test.ts`
+- `ui/src/repositories/preview-control-centre-repository.test.ts`
+- This report
+
+### Fix-round verification
+
+```text
+cd /Users/ryanmckay/Documents/Projects/AgentOS/.worktrees/tauri-migration/ui
+npm test -- --run src/data/preview-control-centre-fixture.test.ts src/repositories/preview-control-centre-repository.test.ts
+```
+
+Passed: 2 files, 7 tests.
+
+```text
+npm test
+```
+
+Passed: 3 files, 8 tests.
+
+```text
+npm run typecheck
+```
+
+Passed: `tsc -b` exit 0.

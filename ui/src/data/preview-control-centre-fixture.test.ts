@@ -15,18 +15,49 @@ describe("preview control-centre fixture", () => {
     expect(first.source).toBe("Local preview")
     expect(first.authority).toBe("read_only")
     expect(JSON.stringify(first)).not.toMatch(/secret|token|credential|worktree|raw log/i)
-    expect(Object.keys(first)).toEqual(
-      expect.arrayContaining([
-        "tasks",
-        "inboxItems",
-        "runners",
-        "projects",
-        "counters",
-        "source",
-        "authority",
-        "fixtureRevision",
+    expect(Object.keys(first).sort()).toEqual([
+      "authority",
+      "counters",
+      "fixtureRevision",
+      "inboxItems",
+      "projects",
+      "runners",
+      "source",
+      "tasks",
+    ])
+    expect(new Set(first.tasks.flatMap((task) => Object.keys(task)))).toEqual(
+      new Set([
+        "definitionOfDone",
+        "evidence",
+        "id",
+        "needsAttention",
+        "priority",
+        "projectName",
+        "pullRequestNumber",
+        "runState",
+        "summary",
+        "title",
+        "updatedAt",
       ]),
     )
+    expect(new Set(first.tasks.flatMap((task) => task.evidence.flatMap((evidence) => Object.keys(evidence))))).toEqual(
+      new Set(["id", "name", "result", "source", "summary"]),
+    )
+    expect(new Set(first.inboxItems.flatMap((item) => Object.keys(item)))).toEqual(
+      new Set(["createdAt", "detail", "id", "isResolved", "kind", "taskID", "taskTitle", "title"]),
+    )
+    expect(new Set(first.runners.flatMap((runner) => Object.keys(runner)))).toEqual(
+      new Set(["activeTaskTitle", "health", "id", "lastSeenAt", "location", "name", "profiles"]),
+    )
+    expect(new Set(first.projects.flatMap((project) => Object.keys(project)))).toEqual(
+      new Set(["autonomySummary", "defaultBranch", "id", "name", "repository", "requiredGates"]),
+    )
+    expect(Object.keys(first.counters).sort()).toEqual([
+      "activeTaskCount",
+      "onlineRunnerCount",
+      "openInboxCount",
+      "readyForHumanCount",
+    ])
   })
 
   it("marks unknown evidence as needing attention", () => {
@@ -47,5 +78,8 @@ describe("preview control-centre fixture", () => {
       readyForHumanCount: 1,
       onlineRunnerCount: 2,
     })
+    expect(snapshot.inboxItems).toHaveLength(4)
+    expect(snapshot.inboxItems.filter((item) => !item.isResolved)).toHaveLength(3)
+    expect(snapshot.inboxItems.find((item) => item.id === "preview-inbox-resolved-upload-review")?.isResolved).toBe(true)
   })
 })
