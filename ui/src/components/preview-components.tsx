@@ -4,14 +4,16 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Database, ShieldCheck 
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { EvidenceResult, InboxItem, TaskRecord } from "@/domain/control-plane"
+import { previewAuthorityLabel, previewSourceLabel } from "@/domain/preview-policy"
 import { cn } from "@/lib/utils"
 
-export function PreviewBanner() {
+export function PreviewBanner({ source }: { source: string }) {
+  const sourceLabel = previewSourceLabel(source)
   return (
     <div className="preview-banner" role="note">
       <span className="preview-banner-mark" aria-hidden="true"><Database size={15} /></span>
       <div>
-        <strong>Local preview</strong>
+        <strong>{sourceLabel}</strong>
         <span>Deterministic repository data; no network or production authority.</span>
       </div>
     </div>
@@ -43,11 +45,12 @@ export function EmptyState({ title, detail }: { title: string; detail: string })
   return <SurfaceCard className="empty-state"><Circle size={22} aria-hidden="true" /><h2>{title}</h2><p>{detail}</p></SurfaceCard>
 }
 
-export function AuthorityBoundary() {
+export function AuthorityBoundary({ authority }: { authority: string }) {
+  const authorityLabel = previewAuthorityLabel(authority)
   return (
     <footer className="authority-footer">
       <span>AgentOS Tauri Preview</span>
-      <span className="authority-copy"><ShieldCheck size={14} aria-hidden="true" />Read-only preview; no production authority</span>
+      <span className="authority-copy"><ShieldCheck size={14} aria-hidden="true" />{authorityLabel}</span>
     </footer>
   )
 }

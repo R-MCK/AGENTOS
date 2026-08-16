@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { App } from "./App"
 import { createPreviewControlCentreFixture } from "./data/preview-control-centre-fixture"
@@ -18,6 +18,21 @@ beforeEach(() => {
   window.location.hash = ""
 })
 
+afterEach(() => {
+  vi.restoreAllMocks()
+  Reflect.deleteProperty(window, "__TAURI_INTERNALS__")
+})
+
+function installTransportGuards() {
+  const fetchSpy = vi.spyOn(globalThis, "fetch")
+  const invokeSpy = vi.fn()
+  Object.defineProperty(window, "__TAURI_INTERNALS__", {
+    configurable: true,
+    value: { invoke: invokeSpy },
+  })
+  return { fetchSpy, invokeSpy }
+}
+
 describe("AgentOS preview shell", () => {
   it("loads repository-backed preview data with truthful source and authority wording", async () => {
     render(<App repository={repository} />)
@@ -27,6 +42,20 @@ describe("AgentOS preview shell", () => {
     expect(screen.getAllByText("Local preview").length).toBeGreaterThan(0)
     expect(screen.getByText(/read-only preview; no production authority/i)).toBeInTheDocument()
     expect(screen.getByText("3", { selector: "[data-inbox-count]" })).toBeInTheDocument()
+  })
+
+  it("fails closed when repository source or authority values are not recognized", async () => {
+    const fixture = createPreviewControlCentreFixture()
+    const changingRepository: ControlCentreRepository = {
+      loadSnapshot: async () => ({ ...fixture, source: "Changed source" as never, authority: "changed_authority" as never }),
+      createLocalDraft: repository.createLocalDraft,
+    }
+    render(<App repository={changingRepository} />)
+
+    await screen.findByRole("heading", { name: "Control centre" })
+    expect(screen.getAllByText("Unrecognized preview source").length).toBeGreaterThan(0)
+    expect(screen.getByText("Authority boundary not established")).toBeInTheDocument()
+    expect(screen.queryByText("Local preview")).not.toBeInTheDocument()
   })
 
   it("renders every section and keeps the selected section in local storage", async () => {
@@ -57,6 +86,27 @@ describe("AgentOS preview shell", () => {
     expect(screen.queryByText(/point.3|connected/i)).not.toBeInTheDocument()
   })
 
+  it("asserts route content for all six destinations", async () => {
+    const user = userEvent.setup()
+    render(<App repository={repository} />)
+    await screen.findByRole("heading", { name: "Control centre" })
+
+    const routes = [
+      { label: /^Overview/, heading: "Control centre", content: "At a glance" },
+      { label: /^Work Map/, heading: "Work Map preview deferred", content: "No graph rendered" },
+      { label: /^Inbox/, heading: "Inbox", content: "3 open items" },
+      { label: /^Tasks/, heading: "Tasks", content: "Harden upload admission" },
+      { label: /^Runners/, heading: "Runners", content: "mini-pc-01" },
+      { label: /^Projects/, heading: "Projects", content: "FileCopia DMS" },
+    ]
+
+    for (const route of routes) {
+      await user.click(screen.getByRole("button", { name: route.label }))
+      expect(await screen.findByRole("heading", { name: route.heading })).toBeInTheDocument()
+      expect(screen.getByText(route.content)).toBeInTheDocument()
+    }
+  })
+
   it("recovers from repository errors without attempting a network or Tauri command", async () => {
     const failingRepository: ControlCentreRepository = {
       loadSnapshot: async () => {
@@ -68,6 +118,36 @@ describe("AgentOS preview shell", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("preview unavailable")
     expect(screen.getByRole("button", { name: "Retry preview" })).toBeInTheDocument()
+  })
+
+  it("does not call fetch or Tauri invoke while loading and navigating", async () => {
+    const { fetchSpy, invokeSpy } = installTransportGuards()
+    const user = userEvent.setup()
+    render(<App repository={repository} />)
+    await screen.findByRole("heading", { name: "Control centre" })
+
+    for (const label of [/^Inbox/, /^Tasks/, /^Runners/, /^Projects/, /^Work Map/]) {
+      await user.click(screen.getByRole("button", { name: label }))
+    }
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(invokeSpy).not.toHaveBeenCalled()
+  })
+
+  it("does not call fetch or Tauri invoke while retrying an error", async () => {
+    const { fetchSpy, invokeSpy } = installTransportGuards()
+    const failingRepository: ControlCentreRepository = {
+      loadSnapshot: async () => { throw new Error("preview unavailable") },
+      createLocalDraft: repository.createLocalDraft,
+    }
+    const user = userEvent.setup()
+    render(<App repository={failingRepository} />)
+    await screen.findByRole("alert")
+    await user.click(screen.getByRole("button", { name: "Retry preview" }))
+    await screen.findByRole("alert")
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(invokeSpy).not.toHaveBeenCalled()
   })
 
   it("supports keyboard navigation with visible focusable section controls", async () => {

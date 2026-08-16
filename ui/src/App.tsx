@@ -6,6 +6,7 @@ import { AttentionCard, AuthorityBoundary, EmptyState, MetricCard, PreviewBanner
 import { createPreviewControlCentreFixture } from "@/data/preview-control-centre-fixture"
 import type { ControlCentreSnapshot, InboxItem, ProjectRecord, RunnerRecord } from "@/domain/control-plane"
 import { SECTIONS, SECTION_STORAGE_KEY, sectionFromHash, sectionFromValue, type SectionID } from "@/domain/sections"
+import { previewSourceLabel } from "@/domain/preview-policy"
 import type { ControlCentreRepository } from "@/repositories/control-centre-repository"
 import { PreviewControlCentreRepository } from "@/repositories/preview-control-centre-repository"
 
@@ -65,10 +66,10 @@ export function App({ repository = defaultRepository }: AppProps) {
         <div className="sidebar-footnote"><span className="online-dot" aria-hidden="true" />Preview data</div>
       </aside>
       <div className="app-content">
-        <header className="topbar"><div><p className="preview-kicker">AgentOS Tauri Preview</p><p className="topbar-context">Read-only control centre</p></div><StatusPill tone="positive">Local preview</StatusPill></header>
-        <PreviewBanner />
+        <header className="topbar"><div><p className="preview-kicker">AgentOS Tauri Preview</p><p className="topbar-context">Read-only control centre</p></div><StatusPill tone="positive">{previewSourceLabel(snapshot.source)}</StatusPill></header>
+        <PreviewBanner source={snapshot.source} />
         <main className="route-content" aria-live="polite">{renderRoute(section, snapshot, selectSection)}</main>
-        <AuthorityBoundary />
+        <AuthorityBoundary authority={snapshot.authority} />
       </div>
     </div>
   )

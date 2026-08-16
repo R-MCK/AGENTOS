@@ -93,3 +93,45 @@ tsc -b && vite build
   `Operation not permitted`; no competing local knowledge store was written.
 - Native VoiceOver, packaged Tauri launch, exact-size visual capture, and
   performance metrics remain outside this task and are intentionally UNKNOWN.
+
+## Fix round 1 evidence
+
+Review findings addressed:
+
+1. `PreviewBanner`, the top-bar status, and `AuthorityBoundary` now receive
+   `snapshot.source`/`snapshot.authority`. `previewSourceLabel` and
+   `previewAuthorityLabel` are explicit fail-closed presentation mappings;
+   unrecognized repository values render `Unrecognized preview source` and
+   `Authority boundary not established` rather than claiming local read-only
+   authority. The focused suite includes a changing-source/authority case.
+2. The shell suite now navigates and asserts route content for all six
+   destinations: Overview, Work Map, Inbox, Tasks, Runners, and Projects.
+3. Transport guards install a spy on `globalThis.fetch` and a spy at the actual
+   `window.__TAURI_INTERNALS__.invoke` bridge location. They cover repository
+   load plus navigation/Work Map deferral and error retry; both remain
+   uncalled.
+
+Focused fix suite:
+
+```text
+npm test -- --run src/App.test.tsx
+Test Files  1 passed (1)
+Tests       11 passed (11)
+```
+
+Full frontend fix validation:
+
+```text
+npm test
+Test Files  3 passed (3)
+Tests       18 passed (18)
+
+npm run typecheck
+tsc -b
+
+npm run lint
+oxlint
+
+npm run build
+✓ built in 154ms
+```
