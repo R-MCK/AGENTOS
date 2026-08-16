@@ -73,3 +73,19 @@ Reviewed the complete untracked implementation against the Task 6 brief. The exp
 ### Fix Round 1 self-review / residual concerns
 
 The adapter now fails closed for both configured scope dimensions, non-progressing outer cursors, and incomplete relationship pages. No provider payloads, descriptions, API keys, or mutation capability were introduced. Live Linear schema/credential validation remains UNKNOWN because this task intentionally uses deterministic fakes only; nullable watermark behavior is still covered by contract tests rather than a live provider call.
+
+## Fix Round 2
+
+### Finding addressed
+
+Cursor fencing now tracks every non-empty non-null `endCursor` seen during one `listCandidates` call. A later cursor cycle (for example `A -> B -> A`) returns `complete: false` with the bounded `cursor_progress` classification before issuing another request.
+
+### Evidence
+
+- RED: the new two-cursor cycle regression made four fake requests before the pre-fix immediate-repeat guard stopped it; expected stop was after three.
+- GREEN: `cd server && npm test -- linear-graphql-client.test.ts` — 1 test file and 11 tests passed.
+- Full suite: `cd server && npm test` — 8 test files and 49 tests passed.
+- Typecheck/build: `cd server && npm run typecheck && npm run build` — passed.
+- Diff check: `git diff --check` — passed.
+
+No other behavior or mutation capability changed.

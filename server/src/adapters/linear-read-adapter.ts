@@ -75,6 +75,7 @@ export class LinearGraphQLReadAdapter implements LinearReadAdapter {
   async listCandidates(request: LinearCandidateRequest): Promise<LinearPollResult> {
     const issues: LinearIssueObservation[] = [];
     let cursor = request.cursor ?? null;
+    const seenEndCursors = new Set<string>();
 
     if (
       this.configuredScope !== undefined &&
@@ -105,7 +106,8 @@ export class LinearGraphQLReadAdapter implements LinearReadAdapter {
         if (
           page.pageInfo.endCursor === null ||
           page.pageInfo.endCursor.trim().length === 0 ||
-          page.pageInfo.endCursor === cursor
+          page.pageInfo.endCursor === cursor ||
+          seenEndCursors.has(page.pageInfo.endCursor)
         ) {
           return {
             issues,
@@ -114,6 +116,7 @@ export class LinearGraphQLReadAdapter implements LinearReadAdapter {
             error: { kind: "cursor_progress" },
           };
         }
+        seenEndCursors.add(page.pageInfo.endCursor);
         cursor = page.pageInfo.endCursor;
       } catch (error) {
         return {
