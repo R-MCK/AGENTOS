@@ -52,7 +52,9 @@ local-service access only.
 ## Explicitly NOT RUN
 
 - `npm ci` (existing pinned dependencies were present).
-- Unqualified `npm run migrate` (default target is non-disposable `agentos`).
+- **Historical pre-Fix-Round-1 state:** unqualified `npm run migrate` was not
+  run because it then defaulted to non-disposable `agentos`. The current CLI
+  instead rejects a missing `DATABASE_URL` before connection.
 - Any migration/reset against the local `agentos` database; all migration tests
   used guarded isolated databases.
 - Live Linear claim/mutation, worker host startup, runner dispatch, GitHub/PR
@@ -96,3 +98,11 @@ change's complete verification pass.
 **Still NOT RUN:** `npm ci`; migration against any application database;
 non-test opt-in usage; local `agentos` migration/reset; Linear mutation, worker
 host, runner, PR, merge, deploy, production, capacity activation, and Done.
+
+## Fix Round 2
+
+Documentation-only reconciliation corrects the completed task set to
+Foundation Tasks 1–10 plus integrated remediation Tasks 11–13. The Task 10
+acceptance note is explicitly historical pre-Task-13 evidence and is
+superseded by the current no-default migration CLI guard. No code or live
+migration was run.

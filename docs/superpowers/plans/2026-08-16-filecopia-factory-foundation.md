@@ -2,10 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status reconciliation (2026-08-16):** Tasks 1–12 are completed and
-> approved at the documented branch head; their completed Phase 1 steps are
-> checked below. Task 13 closes the final whole-branch remediation below. None
-> of these completed tasks authorizes live activation or any deferred authority.
+> **Status reconciliation (2026-08-16):** Foundation Tasks 1–10 and integrated
+> remediation Tasks 11–13 are completed at the documented branch heads; the
+> completed Phase 1 steps are checked below. None of these completed tasks
+> authorizes live activation or any deferred authority.
 
 **Goal:** Add the canonical AgentOS server foundation and a strictly read-only FileCopia shadow factory that discovers eligible Linear tickets, evaluates admission and overlap, schedules at most three hypothetical implementations, and exposes durable evidence without mutating Linear, GitHub, repositories, or runners.
 
@@ -823,11 +823,14 @@ git commit -m "test: verify factory shadow foundation"
   regression, `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift
   test`, passed 123 Swift Testing cases in 15 suites and one XCTest performance
   case.
-- **NOT RUN:** `npm ci`, because the pinned dependencies were already present;
-  it is not a passed acceptance command. **NOT RUN:** default-target `npm run
-  migrate`, because it targets `agentos`; all database tests instead invoke
-  the guarded helper, which creates and removes a fresh `agentos_test_*`
-  database and refuses non-local or non-isolated targets.
+- **Historical pre-Task-13 evidence:** `npm ci` was **NOT RUN**, because the
+  pinned dependencies were already present. The then-unqualified `npm run
+  migrate` was also **NOT RUN** because it would have targeted `agentos`.
+  This statement is superseded by Task 13 Fix Round 1: the current CLI has no
+  default target and rejects missing `DATABASE_URL` before connection; it still
+  requires the exact non-test opt-in for any application database. All database
+  tests instead invoke the guarded helper, which creates and removes a fresh
+  `agentos_test_*` database and refuses non-local or non-isolated targets.
 - Residual `UNKNOWN` remains fail-closed and represented by a held decision.
   Live Linear authority, a worker host, runner dispatch, GitHub/PR mutation,
   canary activation, capacity activation, merge, deployment, and Done remain
