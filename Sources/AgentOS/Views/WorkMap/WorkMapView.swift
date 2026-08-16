@@ -35,9 +35,7 @@ struct WorkMapView: View {
                         isFollowing: store.followedNodeID == selectedNode.id,
                         capabilities: store.capabilities,
                         follow: { store.toggleFollowSelected() },
-                        focus: {
-                            store.focusSelection()
-                        },
+                        focus: { _ = store.focusSelection() },
                         togglePin: {
                             if store.layout.pinnedNodeIDs.contains(selectedNode.id) {
                                 store.unpin(selectedNode.id)
@@ -69,8 +67,7 @@ struct WorkMapView: View {
             case .leftArrow: guard store.moveSelection(.left) else { return .ignored }
             case .rightArrow: guard store.moveSelection(.right) else { return .ignored }
             case .space:
-                guard store.selectedNodeID != nil else { return .ignored }
-                store.focusSelection()
+                guard store.focusSelection() else { return .ignored }
             case .return:
                 guard let selectedNodeID = store.selectedNodeID else { return .ignored }
                 store.select(selectedNodeID)
@@ -88,7 +85,7 @@ struct WorkMapView: View {
                     store.toggleFollowSelected()
                 }
                 .disabled(!store.capabilities.canFollow)
-                Button("Focus", systemImage: "viewfinder") { store.focusSelection() }
+                Button("Focus", systemImage: "viewfinder") { _ = store.focusSelection() }
                     .disabled(!store.capabilities.canFocus)
                 Button(store.layout.pinnedNodeIDs.contains(store.selectedNodeID ?? "") ? "Unpin" : "Pin", systemImage: "pin") {
                     guard let id = store.selectedNodeID else { return }
@@ -178,7 +175,7 @@ struct WorkMapView: View {
             zoomIn: { store.zoom(by: 1.1) },
             recenter: store.recenterViewport,
             follow: store.toggleFollowSelected,
-            focus: store.focusSelection,
+            focus: { _ = store.focusSelection() },
             pin: {
                 guard let id = store.selectedNodeID else { return }
                 if store.layout.pinnedNodeIDs.contains(id) { store.unpin(id) } else { store.pin(id) }

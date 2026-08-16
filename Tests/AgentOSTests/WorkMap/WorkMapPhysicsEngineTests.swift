@@ -135,6 +135,43 @@ struct WorkMapPhysicsEngineTests {
         #expect(hypot(yielded.x - original.x, yielded.y - original.y) <= WorkMapPhysicsEngine.neighbourMaximumStep)
     }
 
+    @Test("Inserted card rectangles do not intersect horizontal or diagonal neighbours")
+    func confirmedInsertionUsesCardRectangles() throws {
+        let inserted: WorkMapNodeID = "attempt:inserted"
+        let horizontal: WorkMapNodeID = "attempt:horizontal"
+        let diagonal: WorkMapNodeID = "attempt:diagonal"
+        let layout = WorkMapLayout(
+            positions: [
+                inserted: .init(x: 0, y: 0),
+                horizontal: .init(x: 215, y: 0),
+                diagonal: .init(x: 100, y: 30)
+            ],
+            pinnedNodeIDs: []
+        )
+        let result = WorkMapPhysicsEngine.resolveConfirmedChange(
+            changedNodeIDs: [inserted],
+            previousNodeIDs: [horizontal, diagonal],
+            layout: layout,
+            edges: [],
+            visibleNodeIDs: Set(layout.positions.keys),
+            taskAnchorIDs: [],
+            nodeKindsByID: [inserted: .project, horizontal: .project, diagonal: .historyGroup]
+        )
+        let insertedPoint = try #require(result.positions[inserted])
+        let horizontalPoint = try #require(result.positions[horizontal])
+        #expect(!WorkMapNodeDimensions.rectanglesIntersect(
+            insertedPoint, kind: .project,
+            horizontalPoint, kind: .project
+        ))
+        let diagonalPoint = try #require(result.positions[diagonal])
+        #expect(!WorkMapNodeDimensions.rectanglesIntersect(
+            insertedPoint, kind: .project,
+            diagonalPoint, kind: .historyGroup
+        ))
+        #expect(result.positions[horizontal] == layout.positions[horizontal])
+        #expect(result.positions[diagonal] == layout.positions[diagonal])
+    }
+
     private func edge(_ source: WorkMapNodeID, _ target: WorkMapNodeID) -> WorkMapEdge {
         WorkMapEdge(
             id: .init(rawValue: "\(source.rawValue)->\(target.rawValue)"),

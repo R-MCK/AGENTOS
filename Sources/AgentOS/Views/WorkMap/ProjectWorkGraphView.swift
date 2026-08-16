@@ -71,10 +71,7 @@ struct ProjectWorkGraphView: View {
                                 isSelected: store.selectedNodeID == node.id,
                                 isPinned: store.layout.pinnedNodeIDs.contains(node.id),
                                 select: { store.select(node.id) },
-                                focus: {
-                                    store.select(node.id)
-                                    store.focusSelectedSubgraph()
-                                },
+                                focus: store.canFocus(node.id) ? { _ = store.focus(node.id) } : nil,
                                 beginDrag: { store.beginDrag(node.id) },
                                 updateDrag: { value in
                                     store.updateDrag(

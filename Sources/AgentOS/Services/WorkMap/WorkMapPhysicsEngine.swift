@@ -7,7 +7,6 @@ struct WorkMapPhysicsResolution: Equatable, Sendable {
 
 enum WorkMapPhysicsEngine {
     static let neighbourMaximumStep = 24.0
-    static let insertionMinimumSeparation = 96.0
     static let springResponse = 0.35
     static let springDamping = 1.0
 
@@ -81,7 +80,8 @@ enum WorkMapPhysicsEngine {
         layout: WorkMapLayout,
         edges: [WorkMapEdge],
         visibleNodeIDs: Set<WorkMapNodeID>,
-        taskAnchorIDs: Set<WorkMapNodeID>
+        taskAnchorIDs: Set<WorkMapNodeID>,
+        nodeKindsByID: [WorkMapNodeID: WorkMapNodeKind] = [:]
     ) -> WorkMapPhysicsResolution {
         var resolved = WorkMapPhysicsResolution(positions: layout.positions, affectedNodeIDs: [])
         let pinnedPositions = layout.positions.filter { layout.pinnedNodeIDs.contains($0.key) }
@@ -97,7 +97,11 @@ enum WorkMapPhysicsEngine {
                 : nonOverlappingInsertionPoint(
                     origin,
                     nodeID: changedID,
-                    occupied: resolved.positions.filter { $0.key != changedID }.map(\.value)
+                    nodeKind: nodeKindsByID[changedID] ?? .agentAttempt,
+                    occupied: resolved.positions.compactMap { nodeID, point -> (point: WorkMapPoint, kind: WorkMapNodeKind)? in
+                        guard nodeID != changedID else { return nil }
+                        return (point, nodeKindsByID[nodeID] ?? .agentAttempt)
+                    }
                 )
             let next = resolveDrag(
                 draggedID: changedID,
@@ -165,21 +169,31 @@ enum WorkMapPhysicsEngine {
     private static func nonOverlappingInsertionPoint(
         _ origin: WorkMapPoint,
         nodeID: WorkMapNodeID,
-        occupied: [WorkMapPoint]
+        nodeKind: WorkMapNodeKind,
+        occupied: [(point: WorkMapPoint, kind: WorkMapNodeKind)]
     ) -> WorkMapPoint {
-        guard occupied.contains(where: { hypot($0.x - origin.x, $0.y - origin.y) < insertionMinimumSeparation }) else {
+        guard occupied.contains(where: {
+            WorkMapNodeDimensions.rectanglesIntersect(origin, kind: nodeKind, $0.point, kind: $0.kind)
+        }) else {
             return origin
         }
         let direction = deterministicDirection(for: nodeID)
-        for step in 1...(occupied.count + 1) {
-            let candidate = WorkMapPoint(
-                x: origin.x + direction.x * insertionMinimumSeparation * 2 * Double(step),
-                y: origin.y + direction.y * insertionMinimumSeparation * 2 * Double(step)
+        let insertedSize = WorkMapNodeDimensions.size(for: nodeKind)
+        if direction.x >= 0 {
+            let rightEdge = occupied.map {
+                $0.point.x + WorkMapNodeDimensions.size(for: $0.kind).width / 2
+            }.max() ?? origin.x
+            return WorkMapPoint(
+                x: rightEdge + insertedSize.width / 2 + WorkMapNodeDimensions.collisionPadding,
+                y: origin.y
             )
-            if occupied.allSatisfy({ hypot($0.x - candidate.x, $0.y - candidate.y) >= insertionMinimumSeparation }) {
-                return candidate
-            }
         }
-        return origin
+        let leftEdge = occupied.map {
+            $0.point.x - WorkMapNodeDimensions.size(for: $0.kind).width / 2
+        }.min() ?? origin.x
+        return WorkMapPoint(
+            x: leftEdge - insertedSize.width / 2 - WorkMapNodeDimensions.collisionPadding,
+            y: origin.y
+        )
     }
 }

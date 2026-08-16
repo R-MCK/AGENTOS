@@ -221,6 +221,61 @@ struct WorkMapProjectionBuilderTests {
         #expect(WorkMapProjectionBuilder.build(snapshot: snapshot, filter: safeQuery, now: now).nodes.contains { $0.id == "task:safe" })
     }
 
+    @Test("Edge-only expansion keeps a real edge when one endpoint matches and adds the other as context")
+    func edgeOnlyExpansionUsesMatchingEndpoint() {
+        let snapshot = WorkMapSnapshot(
+            sequence: 1,
+            generatedAt: now,
+            nodes: [
+                node("project:one", .project, nil, "Project", .running),
+                node("task:needle", .taskRun, "project:one", "Needle source", .waiting),
+                node("artifact:context", .artifact, "project:one", "Incident context", .completed)
+            ],
+            edges: [edge("edge:context", "task:needle", "artifact:context", .produces)]
+        )
+        let expansion = WorkMapProjectionExpansion(
+            focusedGroupID: "overflow:edge-only",
+            zoomedGroupID: nil,
+            memberIDs: [],
+            edgeIDs: [.init(rawValue: "edge:context")],
+            title: "Edge remainder",
+            kind: .overflowGroup
+        )
+        let budget = WorkMapRenderBudget(maxNodes: 3, maxEdges: 1)
+
+        var query = WorkMapFilter(
+            timeRange: .all, query: "Needle", statuses: [], kinds: Set(WorkMapNodeKind.allCases),
+            projectID: nil, runnerID: nil
+        )
+        let searched = WorkMapProjectionBuilder.build(
+            snapshot: snapshot, filter: query, budget: budget, expansion: expansion, now: now
+        )
+        #expect(Set(searched.nodes.map(\.id)) == ["project:one", "task:needle", "artifact:context"])
+        #expect(searched.edges.map(\.id.rawValue) == ["edge:context"])
+        #expect(searched.nodes.count <= budget.maxNodes)
+        #expect(searched.edges.count <= budget.maxEdges)
+
+        query.query = ""
+        query.statuses = [.waiting]
+        let waiting = WorkMapProjectionBuilder.build(
+            snapshot: snapshot, filter: query, budget: budget, expansion: expansion, now: now
+        )
+        #expect(Set(waiting.nodes.map(\.id)) == ["project:one", "task:needle", "artifact:context"])
+        #expect(waiting.edges.map(\.id.rawValue) == ["edge:context"])
+
+        let bounded = WorkMapProjectionBuilder.build(
+            snapshot: snapshot,
+            filter: query,
+            budget: .init(maxNodes: 2, maxEdges: 1),
+            expansion: expansion,
+            now: now
+        )
+        let remainder = try! #require(bounded.nodes.first { $0.kind == .overflowGroup })
+        #expect(bounded.nodes.count <= 2)
+        #expect(bounded.edges.count <= 1)
+        #expect(bounded.expansionEdges[remainder.id, default: []].contains(.init(rawValue: "edge:context")))
+    }
+
     @Test("Focused completed and active aggregates reveal their real members within the hard budget")
     func aggregateExpansion() throws {
         let snapshot = WorkMapSnapshot(

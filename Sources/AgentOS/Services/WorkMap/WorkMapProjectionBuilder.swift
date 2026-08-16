@@ -69,7 +69,7 @@ enum WorkMapProjectionBuilder {
         let edgeIDs = Set(snapshot.edges.lazy.compactMap { edge -> WorkMapEdgeID? in
             guard storedEdgeIDs.contains(edge.id) else { return nil }
             let isEligible = storedMemberIDs.isEmpty
-                ? visibleIDs.contains(edge.sourceID) && visibleIDs.contains(edge.targetID)
+                ? directlyVisible.contains(edge.sourceID) || directlyVisible.contains(edge.targetID)
                 : memberIDs.contains(edge.sourceID) || memberIDs.contains(edge.targetID)
             guard isEligible else { return nil }
             return edge.id

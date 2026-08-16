@@ -2,14 +2,8 @@ import SwiftUI
 
 enum WorkMapNodeGeometry {
     static func size(for kind: WorkMapNodeKind) -> CGSize {
-        switch kind {
-        case .project, .taskRun:
-            CGSize(width: 216, height: 96)
-        case .historyGroup, .overflowGroup:
-            CGSize(width: 184, height: 68)
-        default:
-            CGSize(width: 190, height: 74)
-        }
+        let size = WorkMapNodeDimensions.size(for: kind)
+        return CGSize(width: size.width, height: size.height)
     }
 }
 
@@ -57,10 +51,9 @@ struct WorkMapNodeView: View {
         )
         .contextMenu {
             Button("Inspect", systemImage: "sidebar.right", action: select)
-            Button("Focus", systemImage: "viewfinder") {
-                focus?()
+            if let focus {
+                Button("Focus", systemImage: "viewfinder", action: focus)
             }
-            .disabled(focus == nil)
             Button(isPinned ? "Unpin Position" : "Pin Position", systemImage: isPinned ? "pin.slash" : "pin") {
                 togglePin()
             }
@@ -72,6 +65,7 @@ struct WorkMapNodeView: View {
         .accessibilityAction(named: "Inspect") {
             select()
         }
+        .workMapOptionalFocusAccessibilityAction(focus)
         .accessibilityAction(named: isPinned ? "Unpin Position" : "Pin Position") {
             togglePin()
         }
@@ -154,5 +148,16 @@ struct WorkMapNodeView: View {
             reduceTransparency: reduceTransparency,
             increasedContrast: contrast == .increased
         ) == .solidBordered
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func workMapOptionalFocusAccessibilityAction(_ focus: (() -> Void)?) -> some View {
+        if let focus {
+            accessibilityAction(named: "Focus", focus)
+        } else {
+            self
+        }
     }
 }

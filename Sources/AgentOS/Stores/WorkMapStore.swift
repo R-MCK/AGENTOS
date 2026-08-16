@@ -64,6 +64,7 @@ final class WorkMapStore {
     @ObservationIgnored private var lastFinitePositions: [WorkMapNodeID: WorkMapPoint] = [:]
     @ObservationIgnored private var exploratoryPositionsByScene: [String: [WorkMapNodeID: WorkMapPoint]] = [:]
     @ObservationIgnored private var expansionNavigationStack: [WorkMapProjectionExpansion] = []
+    @ObservationIgnored private var expansionOwnerProjectNodeID: WorkMapNodeID?
     @ObservationIgnored private var loadGeneration = 0
 
     init(
@@ -123,14 +124,23 @@ final class WorkMapStore {
     var hasActiveFilters: Bool { filter != .default }
 
     var capabilities: WorkMapCapabilities {
-        WorkMapCapabilities.derive(
+        capabilities(for: selectedNodeID)
+    }
+
+    func capabilities(for nodeID: WorkMapNodeID?) -> WorkMapCapabilities {
+        let node = nodeID.flatMap { candidate in projection.nodes.first { $0.id == candidate } }
+        return WorkMapCapabilities.derive(
             mode: mode,
-            selectedNode: selectedNode,
+            selectedNode: node,
             positionedNodeIDs: Set(layout.positions.keys),
             hasActiveFilters: hasActiveFilters,
             canResetLayout: canResetLayout,
             localFocusNodeID: localFocusNodeID
         )
+    }
+
+    func canFocus(_ nodeID: WorkMapNodeID) -> Bool {
+        capabilities(for: nodeID).canFocus
     }
 
     var isLocallyFocused: Bool { localFocusNodeID != nil }
@@ -211,12 +221,14 @@ final class WorkMapStore {
     }
 
     func focusSelectedSubgraph() {
-        guard let selectedNodeID, projection.nodes.contains(where: { $0.id == selectedNodeID }) else { return }
+        guard let selectedNodeID, canFocus(selectedNodeID) else { return }
         if let node = projection.nodes.first(where: { $0.id == selectedNodeID }),
            node.kind == .historyGroup || node.kind == .overflowGroup {
+            guard case .project(let projectNodeID) = mode else { return }
             if projectionExpansion.requestedGroupID != nil {
                 expansionNavigationStack.append(projectionExpansion)
             }
+            expansionOwnerProjectNodeID = projectNodeID
             projectionExpansion = WorkMapProjectionExpansion(
                 focusedGroupID: selectedNodeID,
                 zoomedGroupID: nil,
@@ -231,19 +243,27 @@ final class WorkMapStore {
         localFocusNodeID = selectedNodeID
     }
 
-    func focusSelection() {
-        guard let selectedNode else { return }
+    @discardableResult
+    func focusSelection() -> Bool {
+        guard capabilities.canFocus, let selectedNode else { return false }
         if mode == .constellation, selectedNode.kind == .project {
             focusProject(selectedNode.id)
         } else {
             focusSelectedSubgraph()
         }
+        return true
+    }
+
+    @discardableResult
+    func focus(_ nodeID: WorkMapNodeID) -> Bool {
+        guard canFocus(nodeID) else { return false }
+        select(nodeID)
+        return focusSelection()
     }
 
     func showFullProject() {
         localFocusNodeID = nil
-        projectionExpansion = .none
-        expansionNavigationStack.removeAll()
+        clearExpansionNavigation()
         if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, layoutPolicy: .restoreScene) }
     }
 
@@ -271,7 +291,11 @@ final class WorkMapStore {
         } else if localFocusNodeID != nil {
             localFocusNodeID = nil
         } else if projection.expandedGroup != nil || projectionExpansion.requestedGroupID != nil {
-            projectionExpansion = expansionNavigationStack.popLast() ?? .none
+            if let parent = expansionNavigationStack.popLast() {
+                projectionExpansion = parent
+            } else {
+                clearExpansionNavigation()
+            }
             if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, layoutPolicy: .restoreScene) }
         } else if mode != .constellation {
             clearFocus()
@@ -319,6 +343,18 @@ final class WorkMapStore {
     func focusProject(_ projectNodeID: WorkMapNodeID) {
         guard projection.nodes.contains(where: { $0.id == projectNodeID && $0.kind == .project }) else { return }
         persistCurrentSceneState()
+        if mode != .project(projectNodeID) {
+            clearExpansionNavigation()
+            if let snapshot = reducer?.snapshot {
+                projection = WorkMapProjectionBuilder.build(
+                    snapshot: snapshot,
+                    filter: filter,
+                    budget: renderBudget,
+                    expansion: .none,
+                    now: snapshot.generatedAt
+                )
+            }
+        }
         selectedNodeID = projectNodeID
         mode = .project(projectNodeID)
         viewport = presentationPreferences.viewport(for: mode)
@@ -331,8 +367,7 @@ final class WorkMapStore {
         mode = .constellation
         viewport = presentationPreferences.viewport(for: mode)
         localFocusNodeID = nil
-        projectionExpansion = .none
-        expansionNavigationStack.removeAll()
+        clearExpansionNavigation()
         followedNodeID = nil
         selectedNodeID = nil
         keyboardFocusedNodeID = nil
@@ -374,10 +409,12 @@ final class WorkMapStore {
            let selectedNodeID,
            projection.nodes.contains(where: { $0.id == selectedNodeID && ($0.kind == .historyGroup || $0.kind == .overflowGroup) }),
            projectionExpansion.zoomedGroupID != selectedNodeID {
+            guard case .project(let projectNodeID) = mode else { return }
             let node = projection.nodes.first { $0.id == selectedNodeID }
             if projectionExpansion.requestedGroupID != nil {
                 expansionNavigationStack.append(projectionExpansion)
             }
+            expansionOwnerProjectNodeID = projectNodeID
             projectionExpansion = WorkMapProjectionExpansion(
                 focusedGroupID: nil,
                 zoomedGroupID: selectedNodeID,
@@ -666,6 +703,25 @@ final class WorkMapStore {
         if case .project(let projectNodeID) = mode,
            !projection.nodes.contains(where: { $0.id == projectNodeID && $0.kind == .project }) {
             mode = .constellation
+            clearExpansionNavigation()
+            projection = WorkMapProjectionBuilder.build(
+                snapshot: snapshot,
+                filter: filter,
+                budget: renderBudget,
+                expansion: .none,
+                now: snapshot.generatedAt
+            )
+        } else if case .project(let projectNodeID) = mode,
+                  let expansionOwnerProjectNodeID,
+                  expansionOwnerProjectNodeID != projectNodeID {
+            clearExpansionNavigation()
+            projection = WorkMapProjectionBuilder.build(
+                snapshot: snapshot,
+                filter: filter,
+                budget: renderBudget,
+                expansion: .none,
+                now: snapshot.generatedAt
+            )
         }
 
         rebuildLayout(policy: layoutPolicy, recenterFollow: recenterFollow)
@@ -713,6 +769,12 @@ final class WorkMapStore {
         exploratoryPositionsByScene[sceneKey, default: [:]].merge(layout.positions) { _, new in new }
     }
 
+    private func clearExpansionNavigation() {
+        projectionExpansion = .none
+        expansionNavigationStack.removeAll()
+        expansionOwnerProjectNodeID = nil
+    }
+
     private func affectedSeedIDs(
         for mutation: WorkMapMutation,
         in previousSnapshot: WorkMapSnapshot
@@ -747,7 +809,8 @@ final class WorkMapStore {
             layout: layout,
             edges: physicsEdges,
             visibleNodeIDs: Set(layout.positions.keys),
-            taskAnchorIDs: taskAnchorIDs
+            taskAnchorIDs: taskAnchorIDs,
+            nodeKindsByID: Dictionary(uniqueKeysWithValues: projection.nodes.map { ($0.id, $0.kind) })
         )
         guard Self.allFinite(resolution.positions) else {
             markLayoutUnstable()
@@ -762,6 +825,7 @@ final class WorkMapStore {
         guard !animatedIDs.isEmpty else {
             lastFinitePositions = layout.positions
             checkpointExploratoryPositions()
+            recenterFollowedNode()
             return
         }
         settle(
@@ -821,6 +885,7 @@ final class WorkMapStore {
             }
             lastFinitePositions = layout.positions
             checkpointExploratoryPositions()
+            recenterFollowedNode()
             return
         }
 
@@ -859,10 +924,12 @@ final class WorkMapStore {
                     }
                     self.lastFinitePositions = self.layout.positions
                     self.checkpointExploratoryPositions()
+                    self.recenterFollowedNode()
                     return
                 }
                 self.lastFinitePositions = self.layout.positions
                 self.checkpointExploratoryPositions()
+                self.recenterFollowedNode(persist: false)
                 try? await Task.sleep(for: .milliseconds(16))
             }
         }
@@ -881,13 +948,13 @@ final class WorkMapStore {
         return WorkMapPoint(x: (bounds.0 + bounds.1) / 2, y: (bounds.2 + bounds.3) / 2)
     }
 
-    private func recenterFollowedNode() {
+    private func recenterFollowedNode(persist: Bool = true) {
         guard let followedNodeID, let point = layout.positions[followedNodeID] else { return }
         viewport.offset = WorkMapPoint(
             x: -(point.x - layoutCentre.x) * viewport.scale,
             y: -(point.y - layoutCentre.y) * viewport.scale
         )
-        saveViewport()
+        if persist { saveViewport() }
     }
 
     private func markLayoutUnstable() {
