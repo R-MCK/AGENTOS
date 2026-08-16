@@ -10,8 +10,16 @@ export type IsolatedIntegrationDatabase = Readonly<{
   dispose(): Promise<void>;
 }>;
 
+export type IsolatedIntegrationDatabaseOptions = Readonly<{
+  /** Migration tests may need to prove first bootstrap from a genuinely blank database. */
+  migrate?: boolean;
+}>;
+
 /** Creates a local, disposable database and never returns the configured `agentos` database. */
-export async function createIsolatedIntegrationDatabase(suite: string): Promise<IsolatedIntegrationDatabase> {
+export async function createIsolatedIntegrationDatabase(
+  suite: string,
+  options: IsolatedIntegrationDatabaseOptions = {},
+): Promise<IsolatedIntegrationDatabase> {
   const baseDatabaseUrl = process.env.DATABASE_URL ?? defaultIntegrationDatabaseUrl;
   assertLocalIntegrationDatabaseUrl(baseDatabaseUrl);
   const databaseName = `${TEST_DATABASE_PREFIX}${normaliseSuiteName(suite)}_${randomUUID().replaceAll("-", "")}`;
@@ -25,12 +33,14 @@ export async function createIsolatedIntegrationDatabase(suite: string): Promise<
   }
 
   const pool = new Pool({ connectionString: databaseUrlFor(baseDatabaseUrl, databaseName) });
-  try {
-    await applyMigrations(pool);
-  } catch (error) {
-    await pool.end();
-    await dropIsolatedDatabase(baseDatabaseUrl, databaseName);
-    throw error;
+  if (options.migrate !== false) {
+    try {
+      await applyMigrations(pool);
+    } catch (error) {
+      await pool.end();
+      await dropIsolatedDatabase(baseDatabaseUrl, databaseName);
+      throw error;
+    }
   }
 
   return {
@@ -69,7 +79,7 @@ export async function resetFactoryDatabase(pool: Pool): Promise<void> {
       eligibility_episodes,
       linear_issue_observations
   `);
-  await pool.query("ALTER SEQUENCE control_plane_event_sequence RESTART WITH 1");
+  await pool.query("UPDATE control_plane_event_cursor_metadata SET next_sequence = 1 WHERE singleton = true");
 }
 
 async function assertIsolatedPoolTarget(pool: Pool): Promise<void> {

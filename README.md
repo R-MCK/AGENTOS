@@ -131,3 +131,6 @@ hypothetical dispatch slot. This proof has no live Linear polling, no runner,
 no GitHub/PR integration, no canary, and no capacity-three activation. Those
 remain later approval gates, with live authority, provider, isolation, and
 operational evidence still required.
+
+For safe local operation, migration-ledger recovery, event-cursor handling,
+and the exact no-authority boundary, see the [FileCopia shadow runbook](docs/runbooks/filecopia-factory-shadow.md).

@@ -30,11 +30,12 @@ afterAll(async () => {
 });
 
 describe("PostgresFactoryStore", () => {
-  it("migrates the canonical factory tables including complete shadow evaluations", async () => {
+  it("keeps canonical domain tables distinct from transactional cursor metadata", async () => {
     const result = await pool.query<{ table_name: string }>(`
       SELECT table_name
       FROM information_schema.tables
       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+        AND table_name <> 'control_plane_event_cursor_metadata'
       ORDER BY table_name
     `);
 
@@ -46,6 +47,10 @@ describe("PostgresFactoryStore", () => {
       "shadow_decisions",
       "shadow_evaluations",
     ]);
+    const metadata = await pool.query<{ next_sequence: string }>(
+      "SELECT next_sequence::text FROM control_plane_event_cursor_metadata WHERE singleton = true",
+    );
+    expect(metadata.rows).toEqual([{ next_sequence: "1" }]);
   });
 
   it("atomically records one episode transition and ordered event", async () => {
@@ -57,6 +62,25 @@ describe("PostgresFactoryStore", () => {
 
     expect(new Set([a.episode?.value.id, b.episode?.value.id]).size).toBe(1);
     expect((await store.eventsAfter(0)).map((event) => event.sequence)).toEqual([1]);
+  });
+
+  it("reuses a rolled-back cursor and keeps committed concurrent events contiguous", async () => {
+    const aborted = await pool.connect();
+    try {
+      await aborted.query("BEGIN");
+      await aborted.query("UPDATE control_plane_event_cursor_metadata SET next_sequence = next_sequence + 1 WHERE singleton = true");
+      await aborted.query("ROLLBACK");
+    } finally {
+      aborted.release();
+    }
+
+    await Promise.all([
+      store.observeIssue(issue()),
+      store.observeIssue(issue({ issueID: issueID("issue-concurrent"), identifier: "FIL-CONCURRENT", sourceRevision: "rev-concurrent" })),
+    ]);
+
+    expect((await store.eventsAfter(0)).map((event) => event.sequence)).toEqual([1, 2]);
+    expect((await store.eventsAfter(1)).map((event) => event.sequence)).toEqual([2]);
   });
 
   it("acquires a non-blocking exclusive session lease for full poll execution", async () => {
@@ -397,6 +421,10 @@ describe("PostgresFactoryStore", () => {
       [digest],
     );
 
+    // Controlled isolated fixture for a database that had only migrations 001
+    // and 002 applied. Re-run 003 and 004 in their recorded historical order.
+    await pool.query("DROP TABLE control_plane_event_cursor_metadata");
+    await pool.query("DELETE FROM agentos_factory_metadata.migration_ledger WHERE filename IN ('003_shadow_evaluation_materialization_order.sql', '004_transactional_event_cursor.sql')");
     await applyMigrations(pool);
     const upgraded = await pool.query<{ id: string; materialization_sequence: string }>(
       "SELECT id, materialization_sequence::text FROM shadow_evaluations ORDER BY materialization_sequence",

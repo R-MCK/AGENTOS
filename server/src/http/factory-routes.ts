@@ -249,7 +249,7 @@ function safeEvent(event: ControlPlaneEvent): SafeEvent {
     occurredAt: event.occurredAt,
     kind: truncate(event.kind),
     aggregateType: truncate(event.aggregateType),
-    aggregateID: truncate(event.aggregateID),
+    aggregateID: opaqueDigest(event.aggregateID),
     payload: safePayload(event.payload),
     payloadDigest: truncate(event.payloadDigest),
   };

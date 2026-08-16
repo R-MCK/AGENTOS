@@ -606,10 +606,13 @@ export class PostgresFactoryStore implements FactoryStore {
     payload: JSONValue,
   ): Promise<void> {
     const sequenceResult = await client.query<{ sequence: string }>(
-      "SELECT nextval('control_plane_event_sequence')::text AS sequence",
+      `UPDATE control_plane_event_cursor_metadata
+       SET next_sequence = next_sequence + 1
+       WHERE singleton = true
+       RETURNING (next_sequence - 1)::text AS sequence`,
     );
     const sequence = sequenceResult.rows[0]?.sequence;
-    if (sequence === undefined) throw new Error("database did not return an event sequence");
+    if (sequence === undefined) throw new Error("database did not return a transactional event cursor");
     await client.query(
       `INSERT INTO control_plane_events
         (sequence, id, occurred_at, kind, aggregate_type, aggregate_id, payload, payload_digest)

@@ -80,6 +80,27 @@ describe("read-only factory HTTP API", () => {
     await app.close();
   });
 
+  it("keeps a contiguous reconnect stream gap-free and never exposes an aggregate ID", async () => {
+    const store = new MemoryFactoryStore();
+    const sensitiveID = "issue-super-sensitive-".repeat(40);
+    store.events.push(
+      { ...event(2, "one", { issueID: sensitiveID }), aggregateID: sensitiveID },
+      { ...event(3, "two", { issueID: sensitiveID }), aggregateID: sensitiveID },
+    );
+    const app = createApp({ store });
+
+    const response = await app.inject({ method: "GET", url: "/v1/events?after=1" });
+    const body = response.json();
+    expect(body).toMatchObject({ gapDetected: false, reconnectRequired: false, nextAfter: 3 });
+    expect(body.events.map((item: { sequence: number }) => item.sequence)).toEqual([2, 3]);
+    expect(body.events.map((item: { aggregateID: string }) => item.aggregateID)).toEqual([
+      expect.stringMatching(/^[a-f0-9]{64}$/),
+      expect.stringMatching(/^[a-f0-9]{64}$/),
+    ]);
+    expect(JSON.stringify(body)).not.toContain(sensitiveID);
+    await app.close();
+  });
+
   it("uses direct decision reads and fails closed when canonical identity is incomplete", async () => {
     const store = new MemoryFactoryStore();
     const decision: ShadowDecision = {

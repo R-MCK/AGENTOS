@@ -2,6 +2,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Status reconciliation (2026-08-16):** Tasks 1–12 are completed and
+> approved at the documented branch head; their original design-time step
+> checkboxes are retained as historical implementation instructions. Task 13
+> closes the final whole-branch remediation below. None of these completed
+> tasks authorizes live activation or any deferred authority.
+
 **Goal:** Add the canonical AgentOS server foundation and a strictly read-only FileCopia shadow factory that discovers eligible Linear tickets, evaluates admission and overlap, schedules at most three hypothetical implementations, and exposes durable evidence without mutating Linear, GitHub, repositories, or runners.
 
 **Architecture:** Add a Node.js/TypeScript control-plane service beside the existing SwiftUI client. PostgreSQL owns canonical factory observations, eligibility episodes, shadow decisions, and ordered events; Temporal executes the durable shadow-evaluation workflow; pure domain modules own eligibility, admission, overlap, and scheduling. The existing macOS client remains preview-only during this phase and the dirty `codex/work-map` worktree is not touched.
@@ -830,3 +836,28 @@ git commit -m "test: verify factory shadow foundation"
 This foundation is complete only when PostgreSQL and Temporal recovery tests pass, the read-only API reports deterministic shadow decisions, no external mutation capability exists in the dependency graph or HTTP routes, the existing Swift suite remains green, and the repository records exact acceptance evidence.
 
 Completion authorizes writing the separate live-claim implementation plan. It does not authorize Linear assignment or comments, agent dispatch, repository mutation, GitHub publication, canary activation, or production operation.
+
+---
+
+### Task 13: Final transactional and operational remediation (2026-08-16)
+
+- [x] Replace non-transactional event sequence allocation with the dedicated
+  `control_plane_event_cursor_metadata` row updated in the event transaction;
+  migration `004` safely initializes it from existing committed maximum
+  sequence plus one.
+- [x] Add the namespaced `agentos_factory_metadata.migration_ledger`, ordered
+  checksum-verified transactional migration application, repeat no-op,
+  checksum fail-closed behavior, and reviewed legacy-backfill requirement.
+- [x] Prove rollback cursor reuse, concurrent committed event contiguity,
+  cursor reconnect semantics, migration runner behavior, and fixed-length
+  opaque event aggregate IDs using guarded test databases only.
+- [x] Add the dedicated shadow runbook and README link; preserve the incident
+  audit and make the no-claim/no-runner/no-PR/no-merge/no-deploy/no-production/
+  no-Done boundary explicit.
+
+Validation evidence and exact NOT RUN commands are recorded in
+`.superpowers/sdd/2026-08-16-filecopia-factory-foundation/task-13-report.md`.
+**NOT RUN:** `npm ci` (dependencies were already present); default-target
+`npm run migrate` (it targets non-disposable `agentos`); any Linear claim or
+mutation, runner start, PR/merge, deployment, production operation, or Done
+transition. These remain outside the approved Phase 1 authority.
