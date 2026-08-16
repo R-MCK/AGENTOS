@@ -63,6 +63,27 @@ describe("PostgresFactoryStore", () => {
     expect(await store.eventsAfter(0)).toHaveLength(1);
   });
 
+  it("opens the next episode after a complete ineligible observation closes the prior one", async () => {
+    await store.observeIssue(issue());
+    await store.observeIssue(issue({
+      labels: [],
+      sourceRevision: "rev-ineligible",
+      observedAt: isoTimestamp("2026-08-16T09:01:00.000Z"),
+    }));
+
+    const reopened = await store.observeIssue(issue({
+      sourceRevision: "rev-reeligible",
+      observedAt: isoTimestamp("2026-08-16T09:02:00.000Z"),
+    }));
+
+    expect(reopened.episode?.id).toBe(2);
+    expect((await store.eventsAfter(0)).map((event) => event.kind)).toEqual([
+      "eligibility_episode_opened",
+      "eligibility_episode_closed",
+      "eligibility_episode_opened",
+    ]);
+  });
+
   it("preserves JSON payloads and their SHA-256 digests", async () => {
     const snapshot = admissionSnapshot({
       predictedChangedFiles: ["server/src/store/factory-store.ts"],

@@ -73,7 +73,8 @@ export class PostgresFactoryStore implements FactoryStore {
         };
       }
 
-      const previous = await this.currentEpisodeForUpdate(client, observation.issueID);
+      const active = await this.currentEpisodeForUpdate(client, observation.issueID);
+      const previous = active ?? await this.latestEpisodeForUpdate(client, observation.issueID);
       const transition = trackEpisode(observation, previous, poll);
       const episode = await this.applyEpisodeTransition(client, observation, previous, transition);
       await client.query("COMMIT");
@@ -227,6 +228,34 @@ export class PostgresFactoryStore implements FactoryStore {
     return result.rows[0]?.payload ?? null;
   }
 
+  private async latestEpisodeForUpdate(
+    client: PoolClient,
+    issueID: string,
+  ): Promise<EligibilityEpisode | null> {
+    const result = await client.query<PayloadRow<EligibilityEpisode>>(
+      `SELECT payload
+       FROM eligibility_episodes
+       WHERE issue_id = $1
+       ORDER BY id DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [issueID],
+    );
+    return result.rows[0]?.payload ?? null;
+  }
+
+  private async episodeForUpdate(
+    client: PoolClient,
+    issueID: string,
+    id: number,
+  ): Promise<EligibilityEpisode | null> {
+    const result = await client.query<PayloadRow<EligibilityEpisode>>(
+      "SELECT payload FROM eligibility_episodes WHERE issue_id = $1 AND id = $2 FOR UPDATE",
+      [issueID, id],
+    );
+    return result.rows[0]?.payload ?? null;
+  }
+
   private async applyEpisodeTransition(
     client: PoolClient,
     observation: LinearIssueObservation,
@@ -252,7 +281,7 @@ export class PostgresFactoryStore implements FactoryStore {
           ],
         );
         const episode = inserted.rows[0]?.payload
-          ?? await this.currentEpisodeForUpdate(client, observation.issueID);
+          ?? await this.episodeForUpdate(client, observation.issueID, transition.episode.id);
         if (episode === null) throw new Error("canonical episode was not found after conflict");
         if (inserted.rowCount === 1) {
           await this.appendEvent(client, "eligibility_episode_opened", "eligibility_episode", `${episode.issueID}:${episode.id}`, {
