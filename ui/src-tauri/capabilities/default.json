@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "AgentOS Tauri Preview has no native capabilities",
+  "windows": [
+    "main"
+  ],
+  "permissions": []
+}
