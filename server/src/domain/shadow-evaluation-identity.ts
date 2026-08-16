@@ -29,6 +29,7 @@ export function canonicalShadowEvaluationID(input: Readonly<{
   capacity: number;
   admissionSnapshotIDs: readonly string[];
   activeReservations: readonly ImplementationReservation[];
+  evaluationIdentity?: string;
 }>): ShadowEvaluationID {
   return shadowEvaluationID(`shadow-evaluation:${canonicalShadowEvaluationDigest(input)}`);
 }
@@ -37,11 +38,13 @@ export function canonicalShadowEvaluationDigest(input: Readonly<{
   capacity: number;
   admissionSnapshotIDs: readonly string[];
   activeReservations: readonly ImplementationReservation[];
+  evaluationIdentity?: string;
 }>): string {
   return canonicalEvidenceDigest({
     capacity: input.capacity,
     admissionSnapshotIDs: input.admissionSnapshotIDs,
     activeReservations: canonicalReservations(input.activeReservations),
+    ...(input.evaluationIdentity === undefined ? {} : { evaluationIdentity: input.evaluationIdentity }),
   });
 }
 

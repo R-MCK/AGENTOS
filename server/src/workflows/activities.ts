@@ -1,11 +1,12 @@
 import { ApplicationFailure } from "@temporalio/common";
 import { ShadowPollInProgressError, type ShadowEvaluationSummary } from "../factory/shadow-factory.js";
+import { isoTimestamp } from "../domain/ids.js";
 
-export type ShadowEvaluationActivity = () => Promise<ShadowEvaluationSummary>;
+export type ShadowEvaluationActivity = (scheduledAt?: string) => Promise<ShadowEvaluationSummary>;
 
 export type ShadowEvaluationActivityDependencies = Readonly<{
   shadowFactory: Readonly<{
-    evaluateOnce(): Promise<ShadowEvaluationSummary>;
+    evaluateOnce(evaluationIdentity?: string): Promise<ShadowEvaluationSummary>;
   }>;
 }>;
 
@@ -27,9 +28,9 @@ export class ShadowPolicyError extends Error {
 export function createEvaluateShadowActivity(
   dependencies: ShadowEvaluationActivityDependencies,
 ): ShadowEvaluationActivity {
-  return async function evaluateShadowActivity(): Promise<ShadowEvaluationSummary> {
+  return async function evaluateShadowActivity(scheduledAt?: string): Promise<ShadowEvaluationSummary> {
     try {
-      return await dependencies.shadowFactory.evaluateOnce();
+      return await dependencies.shadowFactory.evaluateOnce(scheduledAt === undefined ? undefined : isoTimestamp(scheduledAt));
     } catch (error) {
       if (
         error instanceof ShadowConfigurationError

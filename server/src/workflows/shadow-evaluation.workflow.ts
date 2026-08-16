@@ -4,7 +4,7 @@ import type { ShadowEvaluationSummary } from "../factory/shadow-factory.js";
 export const SHADOW_EVALUATION_TASK_QUEUE = "agentos-filecopia-shadow-v1";
 
 type ShadowEvaluationActivities = Readonly<{
-  evaluateShadowActivity(): Promise<ShadowEvaluationSummary>;
+  evaluateShadowActivity(scheduledAt?: string): Promise<ShadowEvaluationSummary>;
 }>;
 
 const evaluate = proxyActivities<ShadowEvaluationActivities>({
@@ -39,7 +39,7 @@ export async function shadowEvaluationWorkflow(input: ShadowWorkflowInput): Prom
       "ShadowConfigurationError",
     );
   }
-  return evaluate.evaluateShadowActivity();
+  return evaluate.evaluateShadowActivity(input.scheduledAt);
 }
 
 function isCanonicalScheduledAt(value: string): boolean {

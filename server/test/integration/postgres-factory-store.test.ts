@@ -414,6 +414,55 @@ describe("PostgresFactoryStore", () => {
     }, [])).rejects.toThrow(/different payload digest/);
   });
 
+  it("keeps the evaluation and reconnect cursor coherent across a concurrent commit", async () => {
+    const first = emptyEvaluation("evaluation-coherent-first", "2026-08-16T09:00:00.000Z");
+    const second = emptyEvaluation("evaluation-coherent-second", "2026-08-16T09:01:00.000Z");
+    await store.recordShadowEvaluation(first, []);
+
+    // This is the old route's split-read race: the evaluation is read before
+    // a commit, while its cursor is read after that commit.
+    const oldEvaluation = await store.latestCompleteShadowEvaluation();
+    await store.recordShadowEvaluation(second, []);
+    const oldCursor = (await store.recentEvents(1)).at(-1)?.sequence ?? 0;
+    expect(oldEvaluation?.value.id).toBe(first.id);
+    expect(oldCursor).toBe(2);
+
+    await resetFactoryDatabase(pool);
+    await store.recordShadowEvaluation(first, []);
+    const evaluationRead = deferred<void>();
+    const releaseEvaluationRead = deferred<void>();
+    let blockedEvaluationQuery = false;
+    const coordinatedPool = {
+      connect: async () => {
+        const client = await pool.connect();
+        return {
+          ...client,
+          query: async (query: string | { text: string }, values?: unknown[]) => {
+            const result = await client.query(query as never, values as never);
+            const sql = typeof query === "string" ? query : query.text;
+            if (!blockedEvaluationQuery && sql.includes("FROM shadow_evaluations ORDER BY materialization_sequence DESC")) {
+              blockedEvaluationQuery = true;
+              evaluationRead.resolve();
+              await releaseEvaluationRead.promise;
+            }
+            return result;
+          },
+          release: client.release.bind(client),
+        };
+      },
+    } as unknown as Pool;
+    const coherentStore = new PostgresFactoryStore(coordinatedPool);
+    const read = coherentStore.readSnapshot();
+    await evaluationRead.promise;
+    await store.recordShadowEvaluation(second, []);
+    releaseEvaluationRead.resolve();
+    const coherent = await read;
+
+    expect(coherent.evaluation?.value.id).toBe(first.id);
+    expect(coherent.lastSequence).toBe(1);
+    expect(coherent.openEpisodeCount).toBe(0);
+  });
+
   it("returns the most recently materialized complete evaluation when frozen facts share a source timestamp", async () => {
     await store.observeIssue(issue());
     const firstSnapshot = admissionSnapshot({ id: admissionSnapshotID("snapshot-latest-one") });
@@ -478,6 +527,16 @@ function evaluationFor(snapshot: ReturnType<typeof admissionSnapshot>, suffix: s
   } as const;
 }
 
+function emptyEvaluation(id: string, evaluatedAt: string) {
+  return {
+    id: shadowEvaluationID(id),
+    evaluatedAt: isoTimestamp(evaluatedAt),
+    capacity: 1,
+    admissionSnapshotIDs: [],
+    activeReservationsDigest: "a".repeat(64),
+  } as const;
+}
+
 function decisionFor(
   evaluation: ReturnType<typeof evaluationFor>,
   snapshot: ReturnType<typeof admissionSnapshot>,
@@ -530,4 +589,10 @@ async function settlesPromptly<T>(promise: Promise<T>): Promise<T | "timed_out">
     promise,
     new Promise<"timed_out">((resolve) => { setTimeout(() => resolve("timed_out"), 50); }),
   ]);
+}
+
+function deferred<T>(): { promise: Promise<T>; resolve(value: T | PromiseLike<T>): void } {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise; });
+  return { promise, resolve };
 }

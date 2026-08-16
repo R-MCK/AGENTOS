@@ -24,6 +24,7 @@ import {
   MAX_STORE_EVENT_READ,
   type CanonicalRecord,
   type FactoryStore,
+  type FactorySnapshotRead,
   type ObserveIssueResult,
   type PollExecutionLease,
 } from "./factory-store.js";
@@ -231,11 +232,40 @@ export class PostgresFactoryStore implements FactoryStore {
       "SELECT count(*)::text AS count FROM eligibility_episodes WHERE ended_at IS NULL",
     );
     const raw = result.rows[0]?.count;
-    const count = raw === undefined ? NaN : Number(raw);
-    if (!Number.isSafeInteger(count) || count < 0) {
-      throw new Error("database returned an invalid open episode count");
+    return parseSafeCount(raw, "database returned an invalid open episode count");
+  }
+
+  async readSnapshot(): Promise<FactorySnapshotRead> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      const evaluationResult = await client.query<PayloadRow<ShadowEvaluation>>(
+        "SELECT payload, payload_digest FROM shadow_evaluations ORDER BY materialization_sequence DESC LIMIT 1",
+      );
+      const evaluationRow = evaluationResult.rows[0];
+      const evaluation = evaluationRow === undefined ? null : canonicalFromRow(evaluationRow);
+      const decisions = evaluation === null
+        ? []
+        : (await client.query<PayloadRow<ShadowDecision>>(
+          "SELECT payload, payload_digest FROM shadow_decisions WHERE evaluation_id = $1 ORDER BY evaluation_position ASC",
+          [evaluation.value.id],
+        )).rows.map(canonicalFromRow);
+      const openCountResult = await client.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM eligibility_episodes WHERE ended_at IS NULL",
+      );
+      const openCount = parseSafeCount(openCountResult.rows[0]?.count, "database returned an invalid open episode count");
+      const cursorResult = await client.query<{ sequence: string | null }>(
+        "SELECT max(sequence)::text AS sequence FROM control_plane_events",
+      );
+      const lastSequence = parseSafeCount(cursorResult.rows[0]?.sequence ?? "0", "database returned an invalid event sequence");
+      await client.query("COMMIT");
+      return { evaluation, decisions, openEpisodeCount: openCount, lastSequence };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
     }
-    return count;
   }
 
   async recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> {
@@ -649,4 +679,10 @@ function assertEventReadLimit(limit: number): void {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_STORE_EVENT_READ) {
     throw new Error(`event read limit must be between 1 and ${MAX_STORE_EVENT_READ}`);
   }
+}
+
+function parseSafeCount(raw: string | undefined, message: string): number {
+  const value = raw === undefined ? NaN : Number(raw);
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(message);
+  return value;
 }

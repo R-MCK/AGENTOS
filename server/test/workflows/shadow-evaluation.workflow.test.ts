@@ -42,6 +42,21 @@ describe("shadow evaluation workflow", () => {
     expect(() => shadowEvaluationWorkflowID("2026-99-99T99:99:99.999Z")).toThrow(/canonical UTC ISO/);
   });
 
+  it("passes the scheduled instant into the shadow evaluation activity", async () => {
+    let receivedIdentity: string | undefined;
+    const activity = createEvaluateShadowActivity({
+      shadowFactory: {
+        async evaluateOnce(identity) {
+          receivedIdentity = identity;
+          return SUMMARY;
+        },
+      },
+    });
+
+    await expect(activity(SCHEDULED_AT)).resolves.toEqual(SUMMARY);
+    expect(receivedIdentity).toBe(SCHEDULED_AT);
+  });
+
   it("rejects a workflow ID that does not bind the supplied scheduled instant", async () => {
     environment = await TestWorkflowEnvironment.createLocal();
     let activityCalls = 0;

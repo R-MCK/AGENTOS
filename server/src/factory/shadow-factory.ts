@@ -74,17 +74,17 @@ type ObservedCandidate = Readonly<{
 export class ShadowFactory {
   constructor(private readonly options: ShadowFactoryOptions) {}
 
-  async evaluateOnce(): Promise<ShadowEvaluationSummary> {
+  async evaluateOnce(evaluationIdentity?: ISOTimestamp): Promise<ShadowEvaluationSummary> {
     const lease = await this.options.store.tryAcquirePollExecutionLease();
     if (lease === null) throw new ShadowPollInProgressError("a FileCopia shadow poll is already in progress");
     try {
-      return await this.evaluateWithLease();
+      return await this.evaluateWithLease(evaluationIdentity);
     } finally {
       await lease.release();
     }
   }
 
-  private async evaluateWithLease(): Promise<ShadowEvaluationSummary> {
+  private async evaluateWithLease(evaluationIdentity?: ISOTimestamp): Promise<ShadowEvaluationSummary> {
     const poll = await this.options.linear.listCandidates({
       teamID: FILECOPIA_TEAM_ID,
       projectID: FILECOPIA_PROJECT_ID,
@@ -122,10 +122,11 @@ export class ShadowFactory {
         capacity: this.options.capacity,
         admissionSnapshotIDs: snapshots.map((snapshot) => snapshot.id),
         activeReservations: [],
+        ...(snapshots.length === 0 && evaluationIdentity !== undefined ? { evaluationIdentity } : {}),
       }),
       // The timestamp is a deterministic part of the already-frozen source
       // facts, rather than a fresh clock read that would make a replay conflict.
-      evaluatedAt: evaluationTime(snapshots, this.options.now),
+      evaluatedAt: evaluationTime(snapshots, evaluationIdentity, this.options.now),
       capacity: this.options.capacity,
       admissionSnapshotIDs: snapshots.map((snapshot) => snapshot.id),
       activeReservationsDigest: canonicalReservationsDigest([]),
@@ -224,9 +225,13 @@ function snapshotIDFor(
   return snapshot.id;
 }
 
-function evaluationTime(snapshots: readonly AdmissionSnapshot[], fallback: () => ISOTimestamp): ISOTimestamp {
+function evaluationTime(
+  snapshots: readonly AdmissionSnapshot[],
+  evaluationIdentity: ISOTimestamp | undefined,
+  fallback: () => ISOTimestamp,
+): ISOTimestamp {
   const latest = snapshots.map((snapshot) => snapshot.frozenAt).sort().at(-1);
-  return latest ?? fallback();
+  return latest ?? evaluationIdentity ?? fallback();
 }
 
 function safeDecision(

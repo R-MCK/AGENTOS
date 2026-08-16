@@ -23,7 +23,7 @@ import {
   type ShadowEvaluationID,
 } from "../../src/domain/ids.js";
 import type { EpisodeTransition, PollResult } from "../../src/factory/episode-tracker.js";
-import type { CanonicalRecord, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
+import type { CanonicalRecord, FactorySnapshotRead, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
 import { issue } from "../support/factory-fixtures.js";
 import { FakeLinearReadAdapter } from "../support/fake-linear-read-adapter.js";
 
@@ -126,6 +126,26 @@ describe("FileCopia shadow factory", () => {
     expect(store.episodeOpenEvents).toBe(1);
     expect(store.snapshots).toHaveLength(1);
     expect(store.decisions).toHaveLength(1);
+  });
+
+  it("replays an empty complete poll with a canonical evaluation timestamp", async () => {
+    const linear = new FakeLinearReadAdapter([]);
+    const store = new MemoryFactoryStore();
+    let currentTime = CLOCK;
+    const shadowFactory = new ShadowFactory({
+      linear,
+      store,
+      admissionFacts: new FixedAdmissionFactsProvider(),
+      now: () => currentTime,
+      capacity: 3,
+    });
+
+    const first = await shadowFactory.evaluateOnce(CLOCK);
+    currentTime = isoTimestamp("2026-08-16T12:01:00.000Z");
+    const replay = await shadowFactory.evaluateOnce(CLOCK);
+
+    expect(replay).toEqual(first);
+    expect(store.evaluations).toHaveLength(1);
   });
 
   it("owns canonical replay identity when the facts provider returns fresh snapshot IDs", async () => {
@@ -390,6 +410,16 @@ class MemoryFactoryStore implements FactoryStore {
 
   async openEpisodeCount(): Promise<number> {
     return (await this.openEpisodes()).length;
+  }
+
+  async readSnapshot(): Promise<FactorySnapshotRead> {
+    const evaluation = [...this.evaluationRecords.values()].at(-1) ?? null;
+    return {
+      evaluation,
+      decisions: evaluation === null ? [] : [...this.decisionRecords.values()].filter((decision) => decision.value.evaluationID === evaluation.value.id),
+      openEpisodeCount: await this.openEpisodeCount(),
+      lastSequence: 0,
+    };
   }
 
   async reconcileCompletePoll(issueIDs: readonly LinearIssueID[], _completedAt: ISOTimestamp): Promise<void> {

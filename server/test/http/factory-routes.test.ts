@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { createApp } from "../../src/http/app.js";
-import type { CanonicalRecord, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
+import type { CanonicalRecord, FactorySnapshotRead, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
 import type { AdmissionSnapshot, ControlPlaneEvent, EligibilityEpisode, LinearIssueObservation, ShadowDecision, ShadowEvaluation } from "../../src/domain/factory-records.js";
 import type { AdmissionSnapshotID, ISOTimestamp, LinearIssueID, ShadowDecisionID, ShadowEvaluationID } from "../../src/domain/ids.js";
 import { admissionSnapshot, issue } from "../support/factory-fixtures.js";
@@ -49,7 +49,7 @@ describe("read-only factory HTTP API", () => {
     expect(response.json()).not.toHaveProperty("description");
     expect(response.json()).not.toHaveProperty("environmentVariables");
     expect(response.json()).not.toHaveProperty("worktree");
-    expect(store.recentEventLimits).toEqual([1]);
+    expect(store.recentEventLimits).toEqual([]);
     expect(store.openEpisodeCountCalls).toBe(1);
     expect(store.openEpisodesCalls).toBe(0);
 
@@ -58,6 +58,43 @@ describe("read-only factory HTTP API", () => {
     for (const method of ["POST", "PUT", "PATCH", "DELETE"] as const) {
       expect((await app.inject({ method, url: "/v1/factory/snapshot" })).statusCode).toBe(404);
     }
+    await app.close();
+  });
+
+  it("uses the store's coherent read contract for the returned cursor and open count", async () => {
+    const store = new MemoryFactoryStore();
+    const snapshot = admissionSnapshot({ id: admissionSnapshotID("snapshot-coherent") });
+    const decision: ShadowDecision = {
+      id: shadowDecisionID("decision-coherent"),
+      evaluationID: shadowEvaluationID("evaluation-coherent"),
+      admissionSnapshotID: snapshot.id,
+      issueID: snapshot.issueID,
+      episodeID: episodeID(1),
+      createdAt: snapshot.frozenAt,
+      outcome: "PASS",
+      action: "would_dispatch",
+      hypotheticalSlot: 1,
+      evidenceDigest: "evidence-coherent",
+      findings: [],
+    };
+    store.addSnapshot(snapshot);
+    store.addObservation(issue({ sourceRevision: snapshot.sourceRevision }));
+    store.addEvaluation(evaluation(decision.evaluationID, [snapshot.id]), [decision]);
+    store.coherentRead = {
+      evaluation: store.evaluations.get(decision.evaluationID) ?? null,
+      decisions: [store.decisions.get(decision.id)!],
+      openEpisodeCount: 7,
+      lastSequence: 77,
+    };
+    const app = createApp({ store });
+
+    const response = await app.inject({ method: "GET", url: "/v1/factory/snapshot" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ openEpisodes: 7, lastSequence: 77 });
+    expect(store.coherentReadCalls).toBe(1);
+    expect(store.recentEventLimits).toEqual([]);
+    expect(store.openEpisodeCountCalls).toBe(0);
     await app.close();
   });
 
@@ -172,7 +209,7 @@ describe("read-only factory HTTP API", () => {
     expect(response.json().decisions).toHaveLength(1);
     expect(response.json().decisions[0]).toMatchObject({ id: "decision-current", title: "Current title", admissionOutcome: "UNKNOWN" });
     expect(response.json().truncated).toBe(false);
-    expect(store.recentEventLimits).toEqual([1]);
+    expect(store.recentEventLimits).toEqual([]);
     await app.close();
   });
 
@@ -293,6 +330,8 @@ class MemoryFactoryStore implements FactoryStore {
   recentEventLimits: number[] = [];
   openEpisodeCountCalls = 0;
   openEpisodesCalls = 0;
+  coherentReadCalls = 0;
+  coherentRead?: FactorySnapshotRead;
 
   addDecision(value: ShadowDecision): void {
     this.decisions.set(value.id, { value, payloadDigest: "decision-digest" });
@@ -328,6 +367,17 @@ class MemoryFactoryStore implements FactoryStore {
   async openEpisodeCount(): Promise<number> {
     this.openEpisodeCountCalls += 1;
     return 0;
+  }
+  async readSnapshot(): Promise<FactorySnapshotRead> {
+    this.coherentReadCalls += 1;
+    if (this.coherentRead !== undefined) return this.coherentRead;
+    const evaluation = [...this.evaluations.values()].at(-1) ?? null;
+    return {
+      evaluation,
+      decisions: evaluation === null ? [] : [...this.decisions.values()].filter((decision) => decision.value.evaluationID === evaluation.value.id),
+      openEpisodeCount: await this.openEpisodeCount(),
+      lastSequence: this.events.at(-1)?.sequence ?? 0,
+    };
   }
   async recordAdmissionSnapshot(_snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> { throw new Error("not used"); }
   async admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null> { return this.snapshots.get(id) ?? null; }

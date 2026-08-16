@@ -21,6 +21,14 @@ export type CanonicalRecord<T> = Readonly<{
   payloadDigest: string;
 }>;
 
+/** A single coherent read model for the shadow snapshot and its reconnect cursor. */
+export type FactorySnapshotRead = Readonly<{
+  evaluation: CanonicalRecord<ShadowEvaluation> | null;
+  decisions: readonly CanonicalRecord<ShadowDecision>[];
+  openEpisodeCount: number;
+  lastSequence: number;
+}>;
+
 /** Exclusive ownership of one full source-poll execution, released in a finally block. */
 export type PollExecutionLease = Readonly<{
   release(): Promise<void>;
@@ -41,6 +49,8 @@ export interface FactoryStore {
   reconcileCompletePoll(presentIssueIDs: readonly LinearIssueID[], completedAt: ISOTimestamp): Promise<void>;
   openEpisodes(): Promise<readonly CanonicalRecord<EligibilityEpisode>[]>;
   openEpisodeCount(): Promise<number>;
+  /** Reads evaluation, decisions, open count, and cursor from one database snapshot. */
+  readSnapshot(): Promise<FactorySnapshotRead>;
   recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>>;
   admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null>;
   recordShadowEvaluation(evaluation: ShadowEvaluation, decisions: readonly ShadowDecision[]): Promise<CanonicalRecord<ShadowEvaluation>>;

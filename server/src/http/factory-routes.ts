@@ -94,10 +94,9 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
   app.get("/health", async () => ({ status: "ok", mode: "shadow", authority: "read_only" }));
 
   app.get("/v1/factory/snapshot", async (_request, reply) => {
-    const evaluation = await options.store.latestCompleteShadowEvaluation();
-    const canonicalDecisions = evaluation === null
-      ? []
-      : await options.store.shadowDecisionsForEvaluation(evaluation.value.id);
+    const coherentRead = await options.store.readSnapshot();
+    const evaluation = coherentRead.evaluation;
+    const canonicalDecisions = coherentRead.decisions;
     const resolved = await Promise.all(canonicalDecisions.map(async (decision) => {
       const snapshot = await options.store.admissionSnapshot(admissionSnapshotID(decision.value.admissionSnapshotID));
       if (snapshot === null) return null;
@@ -122,15 +121,14 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
       action: decision.action,
     }));
 
-    const lastSequence = (await readRecentEvents(options.store, 1)).at(-1)?.sequence ?? 0;
     const response: SnapshotResponse = {
       mode: "shadow",
       authority: "read_only",
       generatedAt: now(),
-      lastSequence,
+      lastSequence: coherentRead.lastSequence,
       candidates,
       decisions,
-      openEpisodes: await options.store.openEpisodeCount(),
+      openEpisodes: coherentRead.openEpisodeCount,
       truncated: false,
       incomplete: omittedCandidateIDs.length > 0,
       omittedCandidateDigests: omittedCandidateIDs.map(opaqueDigest),
@@ -191,11 +189,6 @@ async function readOrderedEvents(store: FactoryStore, after: number, limit: numb
   return [...events]
     .filter((event) => event.sequence > after)
     .sort((a, b) => a.sequence - b.sequence);
-}
-
-async function readRecentEvents(store: FactoryStore, limit: number): Promise<readonly ControlPlaneEvent[]> {
-  const events = await store.recentEvents(limit);
-  return [...events].sort((a, b) => a.sequence - b.sequence);
 }
 
 function safeDecision(

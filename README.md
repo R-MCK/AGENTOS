@@ -85,28 +85,29 @@ The only HTTP endpoints are read-only:
 
 ### Safe local API startup
 
-Use only the local Compose services and environment names in
-[`server/.env.example`](server/.env.example). The repository does not load a
-`.env` file itself, so export these values in your shell or use an environment
-manager that does. `LINEAR_API_KEY` is optional and must remain unset for this
-foundation.
+The repository does not load a `.env` file itself. Do not start the API against
+the Compose `agentos` default or infer that an unmigrated database is safe.
+First obtain an explicitly prepared, separately reviewed non-default target;
+the exact migration acknowledgement and fail-closed rules are in the
+[shadow runbook](docs/runbooks/filecopia-factory-shadow.md). `LINEAR_API_KEY`
+is optional and must remain unset for this foundation.
 
 ```bash
 docker compose -f compose.factory.yaml up -d postgres temporal
 cd server
 export FACTORY_MODE=shadow
 export FACTORY_CAPACITY=3
-export DATABASE_URL=postgresql://agentos:agentos@127.0.0.1:55432/agentos
+export DATABASE_URL='postgresql://agentos:agentos@127.0.0.1:55432/REPLACE_WITH_REVIEWED_NON_DEFAULT_TARGET'
 export TEMPORAL_ADDRESS=127.0.0.1:57233
 export LINEAR_TEAM_ID=team-filecopia
 npm run dev
 ```
 
-`npm run migrate` is intentionally **NOT RUN** in this foundation. It now
-requires an explicit `DATABASE_URL`; non-test databases additionally require
-the exact `AGENTOS_FACTORY_MIGRATION_NON_TEST_OPT_IN` acknowledgement. See the
-[shadow runbook](docs/runbooks/filecopia-factory-shadow.md) for the fail-closed
-gate and deferred authority boundary.
+Replace the database placeholder only with the reviewed target before running
+the API. `npm run migrate` is intentionally **NOT RUN** in this foundation;
+it requires an explicit `DATABASE_URL`, and non-test databases additionally
+require the exact `AGENTOS_FACTORY_MIGRATION_NON_TEST_OPT_IN` acknowledgement.
+An unmigrated or unledgered target is not safe to use and fails closed.
 
 The API binds to `127.0.0.1:3000` by default. `npm run worker` is deliberately
 not a factory launcher: it exits with a safe configuration error rather than
