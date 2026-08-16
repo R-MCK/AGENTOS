@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Context } from "@temporalio/activity";
 import { Connection } from "@temporalio/client";
 import type { WorkflowHandle } from "@temporalio/client";
 import { NativeConnection } from "@temporalio/worker";
-import { Pool } from "pg";
+import type { Pool } from "pg";
 import { ShadowFactory, type ShadowEvaluationSummary } from "../../src/factory/shadow-factory.js";
 import { admissionSnapshotID, isoTimestamp } from "../../src/domain/ids.js";
 import { PostgresFactoryStore } from "../../src/store/postgres-factory-store.js";
@@ -17,28 +16,21 @@ import {
 import { Client } from "@temporalio/client";
 import { admissionSnapshot as fixtureAdmissionSnapshot, issue } from "../support/factory-fixtures.js";
 import { FakeLinearReadAdapter } from "../support/fake-linear-read-adapter.js";
-import { applyMigrations } from "../../src/store/migrate.js";
-import { resetFactoryDatabase } from "../support/postgres.js";
+import {
+  createIsolatedIntegrationDatabase,
+  resetFactoryDatabase,
+  type IsolatedIntegrationDatabase,
+} from "../support/postgres.js";
 
 const SCHEDULED_AT = isoTimestamp("2026-08-16T09:15:00.000Z");
-const TEST_DATABASE_PREFIX = "agentos_test_temporal_shadow_";
-const baseDatabaseUrl = process.env.DATABASE_URL ?? "postgresql://agentos:agentos@127.0.0.1:55432/agentos";
-const databaseName = `${TEST_DATABASE_PREFIX}${randomUUID().replaceAll("-", "")}`;
+let database: IsolatedIntegrationDatabase;
 let pool: Pool;
 let store: PostgresFactoryStore;
 
 beforeAll(async () => {
-  assertTestDatabaseName(databaseName);
-  assertLocalDatabaseUrl(baseDatabaseUrl);
-  const admin = new Pool({ connectionString: baseDatabaseUrl });
-  try {
-    await admin.query(`CREATE DATABASE ${quoteIdentifier(databaseName)}`);
-  } finally {
-    await admin.end();
-  }
-  pool = new Pool({ connectionString: databaseUrlFor(databaseName) });
+  database = await createIsolatedIntegrationDatabase("temporal_shadow_recovery");
+  pool = database.pool;
   store = new PostgresFactoryStore(pool);
-  await applyMigrations(pool);
 });
 
 beforeEach(async () => {
@@ -46,14 +38,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await pool.end();
-  assertTestDatabaseName(databaseName);
-  const admin = new Pool({ connectionString: baseDatabaseUrl });
-  try {
-    await admin.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(databaseName)}`);
-  } finally {
-    await admin.end();
-  }
+  await database.dispose();
 });
 
 describe("Temporal shadow evaluation recovery", () => {
@@ -134,28 +119,4 @@ function deferred<T>(): { promise: Promise<T>; resolve(value: T | PromiseLike<T>
   let resolve!: (value: T | PromiseLike<T>) => void;
   const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise; });
   return { promise, resolve };
-}
-
-function databaseUrlFor(name: string): string {
-  assertTestDatabaseName(name);
-  const url = new URL(baseDatabaseUrl);
-  url.pathname = `/${name}`;
-  return url.toString();
-}
-
-function assertTestDatabaseName(name: string): void {
-  if (!new RegExp(`^${TEST_DATABASE_PREFIX}[a-f0-9]{32}$`).test(name)) {
-    throw new Error("refusing to operate on a non-test database");
-  }
-}
-
-function assertLocalDatabaseUrl(value: string): void {
-  const url = new URL(value);
-  if (url.protocol !== "postgresql:" || !["127.0.0.1", "localhost"].includes(url.hostname) || url.port !== "55432") {
-    throw new Error("temporal recovery integration tests require the local compose PostgreSQL database");
-  }
-}
-
-function quoteIdentifier(identifier: string): string {
-  return `"${identifier.replaceAll("\"", "\"\"")}"`;
 }

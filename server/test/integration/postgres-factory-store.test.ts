@@ -1,15 +1,23 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
 import { episodeID, isoTimestamp, issueID, shadowDecisionID } from "../../src/domain/ids.js";
 import { PostgresFactoryStore } from "../../src/store/postgres-factory-store.js";
-import { createIntegrationPool, resetFactoryDatabase } from "../support/postgres.js";
+import {
+  createIsolatedIntegrationDatabase,
+  resetFactoryDatabase,
+  type IsolatedIntegrationDatabase,
+} from "../support/postgres.js";
 import { admissionSnapshot, issue } from "../support/factory-fixtures.js";
 
-const pool = createIntegrationPool();
-const store = new PostgresFactoryStore(pool);
+let database: IsolatedIntegrationDatabase;
+let pool: Pool;
+let store: PostgresFactoryStore;
 
 beforeAll(async () => {
-  await resetFactoryDatabase(pool);
+  database = await createIsolatedIntegrationDatabase("postgres_factory_store");
+  pool = database.pool;
+  store = new PostgresFactoryStore(pool);
 });
 
 beforeEach(async () => {
@@ -17,7 +25,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await pool.end();
+  await database.dispose();
 });
 
 describe("PostgresFactoryStore", () => {

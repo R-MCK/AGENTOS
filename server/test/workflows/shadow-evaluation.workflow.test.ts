@@ -39,6 +39,7 @@ describe("shadow evaluation workflow", () => {
   it("uses the scheduled instant as the stable workflow identity", () => {
     expect(shadowEvaluationWorkflowID(SCHEDULED_AT)).toBe("filecopia-shadow:2026-08-16T09:00:00.000Z");
     expect(() => shadowEvaluationWorkflowID("2026-08-16 09:00:00")).toThrow(/canonical UTC ISO/);
+    expect(() => shadowEvaluationWorkflowID("2026-99-99T99:99:99.999Z")).toThrow(/canonical UTC ISO/);
   });
 
   it("rejects a workflow ID that does not bind the supplied scheduled instant", async () => {

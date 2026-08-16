@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --exclude 'test/integration/**'",
-    "test:integration": "vitest run test/integration",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "migrate": "tsx src/store/migrate.ts",
     "dev": "tsx watch src/http/server.ts",
     "worker": "tsx src/workflows/worker.ts"
