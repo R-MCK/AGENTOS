@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:18.4
+    ports: ["127.0.0.1:55432:5432"]
+    environment:
+      POSTGRES_USER: agentos
+      POSTGRES_PASSWORD: agentos
+      POSTGRES_DB: agentos
+    volumes: ["agentos-postgres:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentos -d agentos"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  temporal:
+    image: temporalio/auto-setup:1.29.7
+    ports: ["127.0.0.1:57233:7233"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: agentos
+      POSTGRES_PWD: agentos
+      POSTGRES_SEEDS: postgres
+      DBNAME: temporal
+      VISIBILITY_DBNAME: temporal_visibility
+volumes:
+  agentos-postgres:
