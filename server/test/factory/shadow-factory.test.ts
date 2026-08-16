@@ -102,6 +102,42 @@ describe("FileCopia shadow factory", () => {
     expect(store.decisions).toHaveLength(1);
   });
 
+  it("keeps collision-shaped admission tuples distinct while each replay remains stable", async () => {
+    const first = issue({
+      issueID: issueID("issue"),
+      identifier: "FIL-1",
+      sourceRevision: "2:revision",
+      observedAt: CLOCK,
+      priority: 1,
+    });
+    const second = issue({
+      issueID: issueID("issue:1"),
+      identifier: "FIL-2",
+      sourceRevision: "revision",
+      observedAt: CLOCK,
+      priority: 2,
+    });
+    const linear = new FakeLinearReadAdapter([first, second]);
+    const store = new MemoryFactoryStore();
+    store.episodes.set(second.issueID, {
+      id: episodeID(2),
+      issueID: second.issueID,
+      sourceRevision: "previous-revision",
+      startedAt: CLOCK,
+      endedAt: null,
+      admissionKey: "linear:issue:1:2",
+    });
+    const shadowFactory = factory(linear, store, new CollisionAdmissionFactsProvider());
+
+    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce();
+
+    expect(store.snapshots).toHaveLength(2);
+    expect(new Set(store.snapshots.map((snapshot) => snapshot.id)).size).toBe(2);
+    expect(store.decisions).toHaveLength(2);
+    expect(new Set(store.decisions.map((decision) => decision.id)).size).toBe(2);
+  });
+
   it("holds UNKNOWN admission facts and does not allocate a hypothetical slot", async () => {
     const linear = new FakeLinearReadAdapter([issue()]);
     const store = new MemoryFactoryStore();
@@ -205,6 +241,16 @@ class FreshIDAdmissionFactsProvider extends FixedAdmissionFactsProvider {
     const snapshot = await super.freeze(candidate);
     this.count += 1;
     return { ...snapshot, id: admissionSnapshotID(`provider-allocated-${this.count}`) };
+  }
+}
+
+class CollisionAdmissionFactsProvider extends FixedAdmissionFactsProvider {
+  override async freeze(candidate: LinearIssueObservation): Promise<AdmissionSnapshot> {
+    const snapshot = await super.freeze(candidate);
+    return {
+      ...snapshot,
+      episodeID: candidate.issueID === issueID("issue:1") ? episodeID(2) : episodeID(1),
+    };
   }
 }
 

@@ -1,4 +1,5 @@
 import type { LinearReadAdapterContract } from "../adapters/linear-read-adapter.js";
+import { canonicalEvidenceDigest } from "../domain/admission-reviewer.js";
 import {
   FILECOPIA_PROJECT_ID,
   FILECOPIA_TEAM_ID,
@@ -94,7 +95,7 @@ export class ShadowFactory {
     const decisions: SafeShadowDecisionSummary[] = [];
     for (const scheduled of schedule.decisions) {
       const decision: ShadowDecision = {
-        id: shadowDecisionID(`shadow:${scheduled.issueID}:${scheduled.episodeID}:${snapshotIDFor(snapshots, scheduled.issueID, scheduled.episodeID)}`),
+        id: shadowDecisionID(`shadow:${snapshotIDFor(snapshots, scheduled.issueID, scheduled.episodeID)}`),
         issueID: scheduled.issueID,
         episodeID: scheduled.episodeID,
         createdAt: this.options.now(),
@@ -139,9 +140,16 @@ export class ShadowFactory {
       // Admission providers supply facts, not canonical identity. Keeping the
       // identity under factory control makes replay idempotent even if a
       // provider allocates a fresh transient snapshot ID for each read.
-      id: admissionSnapshotID(`admission:${candidate.admissionKey}:${candidate.observation.sourceRevision}`),
+      id: canonicalAdmissionSnapshotID(candidate),
     })).value;
   }
+}
+
+function canonicalAdmissionSnapshotID(candidate: ObservedCandidate): ReturnType<typeof admissionSnapshotID> {
+  return admissionSnapshotID(`admission:${canonicalEvidenceDigest({
+    admissionKey: candidate.admissionKey,
+    sourceRevision: candidate.observation.sourceRevision,
+  })}`);
 }
 
 function compareObservationIDs(a: LinearIssueObservation, b: LinearIssueObservation): number {
