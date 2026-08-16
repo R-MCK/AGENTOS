@@ -61,6 +61,28 @@ describe("FileCopia shadow factory", () => {
     expect(await store.openEpisodes()).toHaveLength(1);
   });
 
+  it("rejects a concurrent poll before it reads Linear or reconciles state", async () => {
+    const linear = new BlockingLinearReadAdapter({ complete: false, issues: [] });
+    const store = new MemoryFactoryStore();
+    const shadowFactory = factory(linear, store, new FixedAdmissionFactsProvider());
+
+    const first = shadowFactory.evaluateOnce();
+    await linear.firstReadStarted;
+    try {
+      await expect(shadowFactory.evaluateOnce()).rejects.toMatchObject({ name: "ShadowPollInProgressError" });
+      expect(linear.candidateRequests).toHaveLength(1);
+      expect(store.completePollReconciliations).toEqual([]);
+      expect(await store.openEpisodes()).toEqual([]);
+    } finally {
+      linear.releaseFirstRead();
+    }
+    await first;
+
+    linear.nextResult = { complete: true, issues: [issue()] };
+    await shadowFactory.evaluateOnce();
+    expect(linear.candidateRequests).toHaveLength(2);
+  });
+
   it("reconciles absence only after a complete exact-scope poll", async () => {
     const linear = new FakeLinearReadAdapter([issue()]);
     const store = new MemoryFactoryStore();
@@ -315,6 +337,7 @@ class MemoryFactoryStore implements FactoryStore {
   readonly evaluationRecords = new Map<ShadowEvaluationID, CanonicalRecord<ShadowEvaluation>>();
   episodeOpenEvents = 0;
   readonly completePollReconciliations: LinearIssueID[][] = [];
+  private pollLeaseHeld = false;
 
   get snapshots(): readonly AdmissionSnapshot[] {
     return [...this.snapshotRecords.values()].map((record) => record.value);
@@ -373,6 +396,12 @@ class MemoryFactoryStore implements FactoryStore {
     this.completePollReconciliations.push([...issueIDs]);
   }
 
+  async tryAcquirePollExecutionLease(): Promise<{ release(): Promise<void> } | null> {
+    if (this.pollLeaseHeld) return null;
+    this.pollLeaseHeld = true;
+    return { release: async () => { this.pollLeaseHeld = false; } };
+  }
+
   async recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> {
     const current = this.snapshotRecords.get(snapshot.id);
     if (current !== undefined) return current;
@@ -420,6 +449,32 @@ class MemoryFactoryStore implements FactoryStore {
 
   async recentEvents(_limit = 251): Promise<readonly ControlPlaneEvent[]> {
     return [];
+  }
+}
+
+class BlockingLinearReadAdapter extends FakeLinearReadAdapter {
+  private release?: () => void;
+  private markFirstReadStarted?: () => void;
+  readonly firstReadStarted: Promise<void>;
+
+  constructor(result: import("../../src/adapters/linear-read-adapter.js").LinearPollResult) {
+    super();
+    this.nextResult = result;
+    this.firstReadStarted = new Promise((resolve) => { this.markFirstReadStarted = resolve; });
+  }
+
+  override async listCandidates(request: import("../../src/adapters/linear-read-adapter.js").LinearCandidateRequest) {
+    this.candidateRequests.push({ ...request });
+    if (this.candidateRequests.length > 2) throw new Error("unexpected concurrent Linear read");
+    if (this.candidateRequests.length === 1) {
+      this.markFirstReadStarted?.();
+      await new Promise<void>((resolve) => { this.release = resolve; });
+    }
+    return this.nextResult!;
+  }
+
+  releaseFirstRead(): void {
+    this.release?.();
   }
 }
 

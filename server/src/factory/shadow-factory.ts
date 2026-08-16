@@ -54,6 +54,11 @@ export type ShadowFactoryOptions = Readonly<{
   capacity: number;
 }>;
 
+/** A concurrent caller must retry from a new source read, never queue a stale poll. */
+export class ShadowPollInProgressError extends Error {
+  override readonly name = "ShadowPollInProgressError";
+}
+
 type ObservedCandidate = Readonly<{
   observation: LinearIssueObservation;
   episodeID: number;
@@ -70,6 +75,16 @@ export class ShadowFactory {
   constructor(private readonly options: ShadowFactoryOptions) {}
 
   async evaluateOnce(): Promise<ShadowEvaluationSummary> {
+    const lease = await this.options.store.tryAcquirePollExecutionLease();
+    if (lease === null) throw new ShadowPollInProgressError("a FileCopia shadow poll is already in progress");
+    try {
+      return await this.evaluateWithLease();
+    } finally {
+      await lease.release();
+    }
+  }
+
+  private async evaluateWithLease(): Promise<ShadowEvaluationSummary> {
     const poll = await this.options.linear.listCandidates({
       teamID: FILECOPIA_TEAM_ID,
       projectID: FILECOPIA_PROJECT_ID,

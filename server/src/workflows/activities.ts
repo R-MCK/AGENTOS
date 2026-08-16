@@ -1,5 +1,5 @@
 import { ApplicationFailure } from "@temporalio/common";
-import type { ShadowEvaluationSummary } from "../factory/shadow-factory.js";
+import { ShadowPollInProgressError, type ShadowEvaluationSummary } from "../factory/shadow-factory.js";
 
 export type ShadowEvaluationActivity = () => Promise<ShadowEvaluationSummary>;
 
@@ -31,7 +31,11 @@ export function createEvaluateShadowActivity(
     try {
       return await dependencies.shadowFactory.evaluateOnce();
     } catch (error) {
-      if (error instanceof ShadowConfigurationError || error instanceof ShadowPolicyError) {
+      if (
+        error instanceof ShadowConfigurationError
+        || error instanceof ShadowPolicyError
+        || error instanceof ShadowPollInProgressError
+      ) {
         throw ApplicationFailure.nonRetryable(error.message, error.name);
       }
       throw error;

@@ -21,6 +21,11 @@ export type CanonicalRecord<T> = Readonly<{
   payloadDigest: string;
 }>;
 
+/** Exclusive ownership of one full source-poll execution, released in a finally block. */
+export type PollExecutionLease = Readonly<{
+  release(): Promise<void>;
+}>;
+
 /** Transport-level bounds shared by the HTTP read model and store adapters. */
 export const DEFAULT_EVENT_PAGE_SIZE = 100;
 export const MAX_EVENT_PAGE_SIZE = 250;
@@ -29,6 +34,8 @@ export const MAX_OBSERVATION_ISSUES = 250;
 
 /** Canonical persistence boundary for the strictly read-only shadow factory. */
 export interface FactoryStore {
+  /** Acquires immediately or returns null; it must never queue a stale poll. */
+  tryAcquirePollExecutionLease(): Promise<PollExecutionLease | null>;
   observeIssue(observation: LinearIssueObservation, poll?: PollResult): Promise<ObserveIssueResult>;
   /** Closes only open episodes omitted from one complete, exact-scope source poll. */
   reconcileCompletePoll(presentIssueIDs: readonly LinearIssueID[], completedAt: ISOTimestamp): Promise<void>;

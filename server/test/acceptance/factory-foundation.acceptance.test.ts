@@ -7,6 +7,7 @@ import { episodeID, isoTimestamp, issueID, type ISOTimestamp } from "../../src/d
 import type { AdmissionSnapshot, LinearIssueObservation } from "../../src/domain/factory-records.js";
 import { ShadowFactory } from "../../src/factory/shadow-factory.js";
 import type { AdmissionFactsProvider } from "../../src/factory/admission-facts-provider.js";
+import type { LinearCandidateRequest, LinearPollResult, LinearReadAdapterContract } from "../../src/adapters/linear-read-adapter.js";
 import { PostgresFactoryStore } from "../../src/store/postgres-factory-store.js";
 import { createShadowWorker } from "../../src/workflows/worker.js";
 import {
@@ -114,6 +115,52 @@ describe("FileCopia shadow factory foundation", () => {
       await connection.close();
     }
   });
+
+  it("serializes polls before Linear and preserves complete/incomplete absence semantics through re-entry", async () => {
+    const initial = candidate("issue-reentry", "FIL-201", 1);
+    const linear = new AcceptanceBlockingLinear({ complete: false, issues: [] });
+    const shadowFactory = new ShadowFactory({
+      linear,
+      store,
+      admissionFacts: new EpisodeAwareFixtureAdmissionFacts(store, OBSERVED_AT),
+      now: () => OBSERVED_AT,
+      capacity: 3,
+    });
+    await store.observeIssue(initial);
+
+    const first = shadowFactory.evaluateOnce();
+    await linear.firstReadStarted;
+    try {
+      await expect(shadowFactory.evaluateOnce()).rejects.toMatchObject({ name: "ShadowPollInProgressError" });
+      expect(linear.requests).toHaveLength(1);
+      expect(await store.openEpisodeCount()).toBe(1);
+      expect((await store.eventsAfter(0)).map((event) => event.kind)).toEqual(["eligibility_episode_opened"]);
+    } finally {
+      linear.releaseFirstRead();
+    }
+    await first;
+    expect(await store.openEpisodeCount()).toBe(1);
+
+    linear.nextResult = { complete: true, issues: [] };
+    await shadowFactory.evaluateOnce();
+    expect(await store.openEpisodeCount()).toBe(0);
+
+    linear.nextResult = {
+      complete: true,
+      issues: [{
+        ...initial,
+        sourceRevision: "revision-FIL-201-returned",
+        observedAt: isoTimestamp("2026-08-16T11:01:00.000Z"),
+      }],
+    };
+    await shadowFactory.evaluateOnce();
+    expect((await store.openEpisodes()).map((episode) => episode.value.id)).toEqual([episodeID(2)]);
+    expect((await store.eventsAfter(0)).filter((event) => event.kind.startsWith("eligibility_episode_")).map((event) => event.kind)).toEqual([
+      "eligibility_episode_opened",
+      "eligibility_episode_closed",
+      "eligibility_episode_opened",
+    ]);
+  });
 });
 
 function candidates(): readonly LinearIssueObservation[] {
@@ -166,5 +213,50 @@ class FixtureAdmissionFacts implements AdmissionFactsProvider {
       dependencies: candidate.issueID === issueID("issue-dependency") ? [issueID("issue-safe-1")] : [],
       predictedChangedFiles: [],
     };
+  }
+}
+
+class EpisodeAwareFixtureAdmissionFacts extends FixtureAdmissionFacts {
+  constructor(private readonly factoryStore: PostgresFactoryStore, frozenAt: ISOTimestamp) {
+    super(frozenAt);
+  }
+
+  override async freeze(candidate: LinearIssueObservation): Promise<AdmissionSnapshot> {
+    const snapshot = await super.freeze(candidate);
+    const episode = (await this.factoryStore.openEpisodes()).find((record) => record.value.issueID === candidate.issueID);
+    if (episode === undefined) throw new Error("candidate must have an open episode before facts freeze");
+    return { ...snapshot, episodeID: episode.value.id };
+  }
+}
+
+class AcceptanceBlockingLinear implements LinearReadAdapterContract {
+  readonly requests: LinearCandidateRequest[] = [];
+  private release?: () => void;
+  private markFirstReadStarted?: () => void;
+  readonly firstReadStarted: Promise<void>;
+
+  constructor(nextResult: LinearPollResult) {
+    this.nextResult = nextResult;
+    this.firstReadStarted = new Promise((resolve) => { this.markFirstReadStarted = resolve; });
+  }
+
+  nextResult: LinearPollResult;
+
+  async listCandidates(request: LinearCandidateRequest): Promise<LinearPollResult> {
+    this.requests.push({ ...request });
+    if (this.requests.length === 1) {
+      this.markFirstReadStarted?.();
+      await new Promise<void>((resolve) => { this.release = resolve; });
+    }
+    if (this.requests.length > 3) throw new Error("unexpected concurrent Linear read");
+    return this.nextResult;
+  }
+
+  async readIssue(): Promise<LinearIssueObservation> {
+    throw new Error("not used by acceptance poll");
+  }
+
+  releaseFirstRead(): void {
+    this.release?.();
   }
 }

@@ -296,6 +296,9 @@ class MemoryFactoryStore implements FactoryStore {
   async reconcileCompletePoll(_presentIssueIDs: readonly LinearIssueID[], _completedAt: ISOTimestamp): Promise<void> {
     throw new Error("not used by read-only API");
   }
+  async tryAcquirePollExecutionLease(): Promise<{ release(): Promise<void> } | null> {
+    throw new Error("not used by read-only API");
+  }
 
   async openEpisodes(): Promise<readonly CanonicalRecord<EligibilityEpisode>[]> {
     this.openEpisodesCalls += 1;

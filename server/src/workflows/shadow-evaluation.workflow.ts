@@ -11,7 +11,7 @@ const evaluate = proxyActivities<ShadowEvaluationActivities>({
   startToCloseTimeout: "5 minutes",
   retry: {
     maximumAttempts: 3,
-    nonRetryableErrorTypes: ["ShadowConfigurationError", "ShadowPolicyError"],
+    nonRetryableErrorTypes: ["ShadowConfigurationError", "ShadowPolicyError", "ShadowPollInProgressError"],
   },
 });
 

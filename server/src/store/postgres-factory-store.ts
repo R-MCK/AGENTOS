@@ -25,6 +25,7 @@ import {
   type CanonicalRecord,
   type FactoryStore,
   type ObserveIssueResult,
+  type PollExecutionLease,
 } from "./factory-store.js";
 
 type PayloadRow<T> = Readonly<{ payload: T; payload_digest: string }>;
@@ -39,9 +40,51 @@ type EventRow = Readonly<{
   payload_digest: string;
 }>;
 
+const FACTORY_POLL_LOCK_KEY_1 = 1_635_776_253;
+const FACTORY_POLL_LOCK_KEY_2 = -915_274_631;
+
 /** PostgreSQL implementation of the canonical, shadow-only state boundary. */
 export class PostgresFactoryStore implements FactoryStore {
   constructor(private readonly pool: Pool) {}
+
+  async tryAcquirePollExecutionLease(): Promise<PollExecutionLease | null> {
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query<{ acquired: boolean }>(
+        "SELECT pg_try_advisory_lock($1::integer, $2::integer) AS acquired",
+        [FACTORY_POLL_LOCK_KEY_1, FACTORY_POLL_LOCK_KEY_2],
+      );
+      const acquired = result.rows[0]?.acquired;
+      if (acquired !== true) {
+        client.release();
+        return null;
+      }
+    } catch (error) {
+      client.release(error instanceof Error ? error : new Error("poll execution lease acquisition failed"));
+      throw error;
+    }
+
+    let released = false;
+    return {
+      release: async () => {
+        if (released) return;
+        released = true;
+        try {
+          const result = await client.query<{ released: boolean }>(
+            "SELECT pg_advisory_unlock($1::integer, $2::integer) AS released",
+            [FACTORY_POLL_LOCK_KEY_1, FACTORY_POLL_LOCK_KEY_2],
+          );
+          if (result.rows[0]?.released !== true) {
+            throw new Error("poll execution lease was not held by its owning session");
+          }
+          client.release();
+        } catch (error) {
+          client.release(error instanceof Error ? error : new Error("poll execution lease release failed"));
+          throw error;
+        }
+      },
+    };
+  }
 
   async observeIssue(
     observation: LinearIssueObservation,

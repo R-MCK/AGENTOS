@@ -59,6 +59,19 @@ describe("PostgresFactoryStore", () => {
     expect((await store.eventsAfter(0)).map((event) => event.sequence)).toEqual([1]);
   });
 
+  it("acquires a non-blocking exclusive session lease for full poll execution", async () => {
+    const first = await store.tryAcquirePollExecutionLease();
+    const concurrent = await store.tryAcquirePollExecutionLease();
+
+    expect(first).not.toBeNull();
+    expect(concurrent).toBeNull();
+    await first?.release();
+
+    const later = await store.tryAcquirePollExecutionLease();
+    expect(later).not.toBeNull();
+    await later?.release();
+  });
+
   it("rolls back an invalid observation without an episode or event", async () => {
     await expect(store.observeIssue(issue({ sourceRevision: "" }))).rejects.toThrow();
 
