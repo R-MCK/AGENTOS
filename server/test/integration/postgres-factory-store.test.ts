@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { admissionSnapshotID, episodeID, isoTimestamp, issueID, shadowDecisionID, shadowEvaluationID } from "../../src/domain/ids.js";
 import { PostgresFactoryStore } from "../../src/store/postgres-factory-store.js";
+import { applyMigrations } from "../../src/store/migrate.js";
 import {
   createIsolatedIntegrationDatabase,
   resetFactoryDatabase,
@@ -272,6 +273,40 @@ describe("PostgresFactoryStore", () => {
     await pool.query("UPDATE shadow_evaluations SET created_at = $1", [first.evaluatedAt]);
 
     expect((await store.latestCompleteShadowEvaluation())?.value.id).toBe(second.id);
+  });
+
+  it("upgrades pre-sequence evaluations in the former stable created-at and ID order", async () => {
+    await pool.query("ALTER TABLE shadow_evaluations DROP CONSTRAINT shadow_evaluation_materialization_sequence_once");
+    await pool.query("ALTER TABLE shadow_evaluations DROP COLUMN materialization_sequence");
+    await pool.query("DROP SEQUENCE shadow_evaluation_materialization_sequence");
+    const digest = "a".repeat(64);
+    await pool.query(
+      `INSERT INTO shadow_evaluations (id, evaluated_at, capacity, payload, payload_digest, created_at)
+       VALUES
+         ('evaluation-later', '2026-08-16T09:01:00.000Z', 1, '{}'::jsonb, $1, '2026-08-16T09:01:00.000Z'),
+         ('evaluation-early-b', '2026-08-16T09:00:00.000Z', 1, '{}'::jsonb, $1, '2026-08-16T09:00:00.000Z'),
+         ('evaluation-early-a', '2026-08-16T09:00:00.000Z', 1, '{}'::jsonb, $1, '2026-08-16T09:00:00.000Z')`,
+      [digest],
+    );
+
+    await applyMigrations(pool);
+    const upgraded = await pool.query<{ id: string; materialization_sequence: string }>(
+      "SELECT id, materialization_sequence::text FROM shadow_evaluations ORDER BY materialization_sequence",
+    );
+    const inserted = await pool.query<{ materialization_sequence: string }>(
+      `INSERT INTO shadow_evaluations (id, evaluated_at, capacity, payload, payload_digest)
+       VALUES ('evaluation-after-upgrade', '2026-08-16T09:02:00.000Z', 1, '{"id":"evaluation-after-upgrade"}'::jsonb, $1)
+       RETURNING materialization_sequence::text`,
+      [digest],
+    );
+
+    expect(upgraded.rows).toEqual([
+      { id: "evaluation-early-a", materialization_sequence: "1" },
+      { id: "evaluation-early-b", materialization_sequence: "2" },
+      { id: "evaluation-later", materialization_sequence: "3" },
+    ]);
+    expect((await store.latestCompleteShadowEvaluation())?.value.id).toBe("evaluation-after-upgrade");
+    expect(inserted.rows[0]?.materialization_sequence).toBe("4");
   });
 });
 

@@ -39,3 +39,11 @@ Completed in the Task 11 implementation/report commits on `codex/filecopia-facto
 4. **GREEN validation:** focused identity `3` tests; guarded PostgreSQL `13` tests; full unit `78` tests; guarded full integration `15` tests; guarded acceptance `1` test; typecheck, build, and diff check passed.
 
 No authority changed. The materialization sequence is persistence-only and is not exposed in HTTP DTOs.
+
+## Fix Round 2 — deterministic upgrade backfill
+
+1. **RED:** an isolated pre-003 schema seeded in insertion order produced sequences `later`, `early-b`, `early-a`; this did not preserve the prior stable `created_at ASC, id ASC` ordering.
+2. **GREEN:** migration `003` now ranks pre-sequence rows with `row_number() OVER (ORDER BY created_at ASC, id ASC)`, writes those ranks atomically, and advances the backing sequence beyond the recovered maximum.
+3. **GREEN validation:** focused guarded PostgreSQL integration `14` tests, relevant identity unit `3` tests, guarded acceptance `1` test, typecheck, build, and diff check passed. The upgrade regression also proves an inserted post-upgrade row receives the next sequence and is latest.
+
+No authority or HTTP behaviour changed.
