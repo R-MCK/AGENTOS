@@ -13,6 +13,7 @@ export type AttemptID = BrandedID<"AttemptID", string>;
 export type AdmissionSnapshotID = BrandedID<"AdmissionSnapshotID", string>;
 export type AdmissionFindingID = BrandedID<"AdmissionFindingID", string>;
 export type ShadowDecisionID = BrandedID<"ShadowDecisionID", string>;
+export type ShadowEvaluationID = BrandedID<"ShadowEvaluationID", string>;
 export type ImplementationReservationID = BrandedID<"ImplementationReservationID", string>;
 export type ControlPlaneEventID = BrandedID<"ControlPlaneEventID", string>;
 
@@ -50,6 +51,10 @@ export function admissionFindingID(value: string): AdmissionFindingID {
 
 export function shadowDecisionID(value: string): ShadowDecisionID {
   return externalStringID<"ShadowDecisionID">(value);
+}
+
+export function shadowEvaluationID(value: string): ShadowEvaluationID {
+  return externalStringID<"ShadowEvaluationID">(value);
 }
 
 export function implementationReservationID(value: string): ImplementationReservationID {

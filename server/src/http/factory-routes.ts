@@ -8,6 +8,7 @@ import type {
   JSONValue,
   ShadowDecision,
 } from "../domain/factory-records.js";
+import { evaluateAdmission } from "../domain/admission-reviewer.js";
 import { admissionKey } from "../domain/factory-lifecycle.js";
 import { admissionSnapshotID, issueID, shadowDecisionID, type ISOTimestamp } from "../domain/ids.js";
 import {
@@ -18,7 +19,6 @@ import {
 } from "../store/factory-store.js";
 
 const MAX_TEXT_LENGTH = 500;
-const MAX_SNAPSHOT_EVENTS = 100;
 
 export type FactoryRoutesOptions = Readonly<{
   store: FactoryStore;
@@ -94,23 +94,20 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
   app.get("/health", async () => ({ status: "ok", mode: "shadow", authority: "read_only" }));
 
   app.get("/v1/factory/snapshot", async (_request, reply) => {
-    const recent = await readRecentEvents(options.store, MAX_SNAPSHOT_EVENTS + 1);
-    const truncated = recent.length > MAX_SNAPSHOT_EVENTS;
-    const events = truncated ? recent.slice(-MAX_SNAPSHOT_EVENTS) : recent;
-    const snapshots = await snapshotsFromEvents(options.store, events);
-    const canonicalDecisions = await decisionsFromEvents(options.store, events);
-    const observations = await observationsForDecisions(options.store, canonicalDecisions);
-    const decisions = canonicalDecisions.flatMap((decision) => {
-      const observation = observations.get(decision.value.issueID);
-      return observation === undefined || !hasRequiredIdentity(observation.value)
-        ? []
-        : [safeDecision(decision, observation.value, snapshots.get(snapshotKey(decision.value.issueID, decision.value.episodeID)))];
-    });
+    const evaluation = await options.store.latestCompleteShadowEvaluation();
+    const canonicalDecisions = evaluation === null
+      ? []
+      : await options.store.shadowDecisionsForEvaluation(evaluation.value.id);
+    const resolved = await Promise.all(canonicalDecisions.map(async (decision) => {
+      const snapshot = await options.store.admissionSnapshot(admissionSnapshotID(decision.value.admissionSnapshotID));
+      if (snapshot === null) return null;
+      const observation = await options.store.issueObservation(issueID(snapshot.value.issueID), snapshot.value.sourceRevision);
+      if (observation === null || !hasRequiredIdentity(observation.value)) return null;
+      return safeDecision(decision, observation.value, snapshot);
+    }));
+    const decisions = resolved.filter((decision): decision is SafeDecision => decision !== null);
     const omittedCandidateIDs = canonicalDecisions
-      .filter((decision) => {
-        const observation = observations.get(decision.value.issueID);
-        return observation === undefined || !hasRequiredIdentity(observation.value);
-      })
+      .filter((_, index) => resolved[index] === null)
       .map((decision) => decision.value.issueID);
     const candidates = decisions.map((decision) => ({
       issueIDDigest: decision.issueIDDigest,
@@ -125,7 +122,7 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
       action: decision.action,
     }));
 
-    const lastSequence = events.at(-1)?.sequence ?? 0;
+    const lastSequence = (await readRecentEvents(options.store, 1)).at(-1)?.sequence ?? 0;
     const response: SnapshotResponse = {
       mode: "shadow",
       authority: "read_only",
@@ -134,7 +131,7 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
       candidates,
       decisions,
       openEpisodes: await options.store.openEpisodeCount(),
-      truncated,
+      truncated: false,
       incomplete: omittedCandidateIDs.length > 0,
       omittedCandidateDigests: omittedCandidateIDs.map(opaqueDigest),
     };
@@ -152,15 +149,16 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
     const decision = await options.store.shadowDecision(id);
     if (decision === null) return reply.code(404).send({ error: "decision_not_found" });
 
-    const observations = await options.store.latestIssueObservations([issueID(decision.value.issueID)]);
-    const observation = observations[0];
-    if (observation === undefined || !hasRequiredIdentity(observation.value)) {
+    const snapshot = await options.store.admissionSnapshot(admissionSnapshotID(decision.value.admissionSnapshotID));
+    if (snapshot === null) return reply.code(503).send({ error: "canonical_snapshot_unavailable", incomplete: true });
+    const observation = await options.store.issueObservation(issueID(snapshot.value.issueID), snapshot.value.sourceRevision);
+    if (observation === null || !hasRequiredIdentity(observation.value)) {
       return reply.code(503).send({ error: "canonical_identity_unavailable", incomplete: true });
     }
     return reply.send({
       mode: "shadow",
       authority: "read_only",
-      decision: safeDecision(decision, observation.value),
+      decision: safeDecision(decision, observation.value, snapshot),
     });
   });
 
@@ -200,30 +198,6 @@ async function readRecentEvents(store: FactoryStore, limit: number): Promise<rea
   return [...events].sort((a, b) => a.sequence - b.sequence);
 }
 
-async function decisionsFromEvents(
-  store: FactoryStore,
-  events: readonly ControlPlaneEvent[],
-): Promise<readonly CanonicalRecord<ShadowDecision>[]> {
-  const IDs = events
-    .filter((event) => event.kind === "shadow_decision_recorded")
-    .map((event) => stringField(event.payload, "decisionID"))
-    .filter((id): id is string => id !== undefined);
-  const uniqueIDs = [...new Set(IDs)];
-  const decisions = await Promise.all(uniqueIDs.map(async (id) => {
-    return store.shadowDecision(shadowDecisionID(id));
-  }));
-  return decisions.filter((decision): decision is CanonicalRecord<ShadowDecision> => decision !== null);
-}
-
-async function observationsForDecisions(
-  store: FactoryStore,
-  decisions: readonly CanonicalRecord<ShadowDecision>[],
-): Promise<ReadonlyMap<string, CanonicalRecord<LinearIssueObservation>>> {
-  const issueIDs = [...new Set(decisions.map((decision) => issueID(decision.value.issueID)))];
-  const observations = await store.latestIssueObservations(issueIDs);
-  return new Map(observations.map((observation) => [observation.value.issueID, observation]));
-}
-
 function safeDecision(
   canonical: CanonicalRecord<ShadowDecision>,
   observation: LinearIssueObservation,
@@ -233,7 +207,7 @@ function safeDecision(
   const findings = decision.findings.map(safeFinding);
   const admissionOutcome = snapshot === undefined
     ? decision.outcome
-    : outcomeFromFindings(snapshot.value.checks);
+    : evaluateAdmission(snapshot.value).outcome;
   return {
     id: truncate(decision.id),
     issueIDDigest: opaqueDigest(decision.issueID),
@@ -258,31 +232,6 @@ function hasRequiredIdentity(observation: LinearIssueObservation): observation i
     && observation.title.trim().length > 0;
 }
 
-async function snapshotsFromEvents(
-  store: FactoryStore,
-  events: readonly ControlPlaneEvent[],
-): Promise<ReadonlyMap<string, CanonicalRecord<AdmissionSnapshot>>> {
-  const IDs = events
-    .filter((event) => event.kind === "admission_snapshot_recorded")
-    .map((event) => stringField(event.payload, "snapshotID"))
-    .filter((id): id is string => id !== undefined);
-  const snapshots = await Promise.all([...new Set(IDs)].map(async (id) => {
-    const snapshot = await store.admissionSnapshot(admissionSnapshotID(id));
-    return snapshot === null ? null : [snapshot.value.issueID + ":" + snapshot.value.episodeID, snapshot] as const;
-  }));
-  return new Map(snapshots.filter((entry): entry is readonly [string, CanonicalRecord<AdmissionSnapshot>] => entry !== null));
-}
-
-function snapshotKey(issueID: string, episodeID: number): string {
-  return `${issueID}:${episodeID}`;
-}
-
-function outcomeFromFindings(findings: readonly AdmissionFinding[]): AdmissionFinding["outcome"] {
-  if (findings.length === 0) return "UNKNOWN";
-  if (findings.some((finding) => finding.outcome === "FAIL")) return "FAIL";
-  if (findings.some((finding) => finding.outcome === "UNKNOWN")) return "UNKNOWN";
-  return "PASS";
-}
 
 function safeFinding(finding: AdmissionFinding): SafeFinding {
   return {

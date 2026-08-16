@@ -7,6 +7,7 @@ import type {
   JSONValue,
   LinearIssueObservation,
   ShadowDecision,
+  ShadowEvaluation,
 } from "../domain/factory-records.js";
 import {
   controlPlaneEventID,
@@ -14,6 +15,7 @@ import {
   type AdmissionSnapshotID,
   type LinearIssueID,
   type ShadowDecisionID,
+  type ShadowEvaluationID,
 } from "../domain/ids.js";
 import { trackEpisode, type EpisodeTransition, type PollResult } from "../factory/episode-tracker.js";
 import {
@@ -130,20 +132,92 @@ export class PostgresFactoryStore implements FactoryStore {
     return this.readCanonical("admission_snapshots", id);
   }
 
-  async recordShadowDecision(decision: ShadowDecision): Promise<CanonicalRecord<ShadowDecision>> {
-    return this.recordCanonical(
-      "shadow_decisions",
-      decision,
-      "shadow_decision_recorded",
-      "shadow_decision",
-      decision.id,
-      decision.createdAt,
-      { decisionID: decision.id, issueID: decision.issueID, episodeID: decision.episodeID },
+  async recordShadowEvaluation(
+    evaluation: ShadowEvaluation,
+    decisions: readonly ShadowDecision[],
+  ): Promise<CanonicalRecord<ShadowEvaluation>> {
+    if (decisions.length !== evaluation.admissionSnapshotIDs.length) {
+      throw new Error("a complete shadow evaluation must contain exactly one decision for every admission snapshot");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await this.assertEvaluationSnapshotsExist(client, evaluation.admissionSnapshotIDs);
+      const inserted = await client.query<PayloadRow<ShadowEvaluation>>(
+        `INSERT INTO shadow_evaluations (id, evaluated_at, capacity, payload, payload_digest)
+         VALUES ($1, $2, $3, $4::jsonb, $5)
+         ON CONFLICT (id) DO NOTHING
+         RETURNING payload, payload_digest`,
+        [evaluation.id, evaluation.evaluatedAt, evaluation.capacity, JSON.stringify(evaluation), evaluationDigest(evaluation)],
+      );
+      const canonical = inserted.rowCount === 1
+        ? canonicalFromRow(inserted.rows[0]!)
+        : await this.requireMatchingCanonical<ShadowEvaluation>(client, "shadow_evaluations", evaluation.id, evaluationDigest(evaluation));
+      if (inserted.rowCount === 1) {
+        await this.appendEvent(client, "shadow_evaluation_recorded", "shadow_evaluation", evaluation.id, {
+          evaluationID: evaluation.id,
+          capacity: evaluation.capacity,
+        });
+      }
+      for (const [position, decision] of decisions.entries()) {
+        this.assertDecisionMatchesEvaluation(evaluation, decision, position);
+        const result = await client.query<PayloadRow<ShadowDecision>>(
+          `INSERT INTO shadow_decisions
+            (id, evaluation_id, admission_snapshot_id, evaluation_position, issue_id, episode_id, created_at, payload, payload_digest)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
+           ON CONFLICT (id) DO NOTHING
+           RETURNING payload, payload_digest`,
+          [decision.id, decision.evaluationID, decision.admissionSnapshotID, position, decision.issueID, decision.episodeID, decision.createdAt, JSON.stringify(decision), digest(decision)],
+        );
+        if (result.rowCount === 0) {
+          await this.requireMatchingCanonical<ShadowDecision>(client, "shadow_decisions", decision.id, digest(decision));
+        } else {
+          await this.appendEvent(client, "shadow_decision_recorded", "shadow_decision", decision.id, {
+            evaluationID: decision.evaluationID,
+            decisionID: decision.id,
+            snapshotID: decision.admissionSnapshotID,
+            issueID: decision.issueID,
+            episodeID: decision.episodeID,
+          });
+        }
+      }
+      await client.query("COMMIT");
+      return canonical;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null> {
+    const result = await this.pool.query<PayloadRow<ShadowEvaluation>>(
+      "SELECT payload, payload_digest FROM shadow_evaluations ORDER BY evaluated_at DESC, id DESC LIMIT 1",
     );
+    const row = result.rows[0];
+    return row === undefined ? null : canonicalFromRow(row);
+  }
+
+  async shadowDecisionsForEvaluation(evaluationID: ShadowEvaluationID): Promise<readonly CanonicalRecord<ShadowDecision>[]> {
+    const result = await this.pool.query<PayloadRow<ShadowDecision>>(
+      "SELECT payload, payload_digest FROM shadow_decisions WHERE evaluation_id = $1 ORDER BY evaluation_position ASC",
+      [evaluationID],
+    );
+    return result.rows.map(canonicalFromRow);
   }
 
   async shadowDecision(id: ShadowDecisionID): Promise<CanonicalRecord<ShadowDecision> | null> {
     return this.readCanonical("shadow_decisions", id);
+  }
+
+  async issueObservation(issueID: LinearIssueID, sourceRevision: string): Promise<CanonicalRecord<LinearIssueObservation> | null> {
+    const result = await this.pool.query<PayloadRow<LinearIssueObservation>>(
+      "SELECT payload, payload_digest FROM linear_issue_observations WHERE issue_id = $1 AND source_revision = $2",
+      [issueID, sourceRevision],
+    );
+    const row = result.rows[0];
+    return row === undefined ? null : canonicalFromRow(row);
   }
 
   async latestIssueObservations(issueIDs: readonly LinearIssueID[]): Promise<readonly CanonicalRecord<LinearIssueObservation>[]> {
@@ -223,7 +297,7 @@ export class PostgresFactoryStore implements FactoryStore {
         return canonicalFromRow(canonical);
       }
 
-      const canonical = await this.readCanonicalWithClient<T>(client, table, record.id);
+      const canonical = await this.requireMatchingCanonical<T>(client, table, record.id, digest(record));
       await client.query("COMMIT");
       if (canonical === null) throw new Error(`canonical ${table} record was not found after conflict`);
       return canonical;
@@ -244,12 +318,41 @@ export class PostgresFactoryStore implements FactoryStore {
 
   private async readCanonicalWithClient<T>(
     client: Pool | PoolClient,
-    table: "admission_snapshots" | "shadow_decisions",
+    table: "admission_snapshots" | "shadow_decisions" | "shadow_evaluations",
     id: string,
   ): Promise<CanonicalRecord<T> | null> {
     const result = await client.query<PayloadRow<T>>(`SELECT payload, payload_digest FROM ${table} WHERE id = $1`, [id]);
     const row = result.rows[0];
     return row === undefined ? null : canonicalFromRow(row);
+  }
+
+  private async requireMatchingCanonical<T>(
+    client: Pool | PoolClient,
+    table: "admission_snapshots" | "shadow_decisions" | "shadow_evaluations",
+    id: string,
+    expectedDigest: string,
+  ): Promise<CanonicalRecord<T>> {
+    const canonical = await this.readCanonicalWithClient<T>(client, table, id);
+    if (canonical === null) throw new Error(`canonical ${table} record was not found after conflict`);
+    if (canonical.payloadDigest !== expectedDigest) {
+      throw new Error(`canonical ${table} ID conflict has a different payload digest`);
+    }
+    return canonical;
+  }
+
+  private async assertEvaluationSnapshotsExist(client: PoolClient, snapshotIDs: readonly string[]): Promise<void> {
+    if (new Set(snapshotIDs).size !== snapshotIDs.length) throw new Error("shadow evaluation admission snapshots must be unique");
+    const result = await client.query<{ id: string }>(
+      "SELECT id FROM admission_snapshots WHERE id = ANY($1::text[])",
+      [snapshotIDs],
+    );
+    if (result.rowCount !== snapshotIDs.length) throw new Error("shadow evaluation references a missing admission snapshot");
+  }
+
+  private assertDecisionMatchesEvaluation(evaluation: ShadowEvaluation, decision: ShadowDecision, position: number): void {
+    if (decision.evaluationID !== evaluation.id || evaluation.admissionSnapshotIDs[position] !== decision.admissionSnapshotID) {
+      throw new Error("shadow decision does not match its evaluation's exact ordered admission snapshot");
+    }
   }
 
   private async observationFor(
@@ -396,6 +499,14 @@ export class PostgresFactoryStore implements FactoryStore {
 
 function digest(value: unknown): string {
   return canonicalEvidenceDigest(value);
+}
+
+function evaluationDigest(evaluation: ShadowEvaluation): string {
+  return canonicalEvidenceDigest({
+    capacity: evaluation.capacity,
+    admissionSnapshotIDs: evaluation.admissionSnapshotIDs,
+    activeReservationsDigest: evaluation.activeReservationsDigest,
+  });
 }
 
 function canonicalFromRow<T>(row: PayloadRow<T>): CanonicalRecord<T> {

@@ -9,6 +9,7 @@ import type {
   ISOTimestamp,
   LinearIssueID,
   ShadowDecisionID,
+  ShadowEvaluationID,
 } from "./ids.js";
 
 export type FactoryRunState =
@@ -97,6 +98,8 @@ export type AdmissionSnapshot = Readonly<{
 
 export type ShadowDecision = Readonly<{
   id: ShadowDecisionID;
+  evaluationID: ShadowEvaluationID;
+  admissionSnapshotID: AdmissionSnapshotID;
   issueID: LinearIssueID;
   episodeID: EligibilityEpisodeID;
   runID?: FactoryRunID;
@@ -107,6 +110,15 @@ export type ShadowDecision = Readonly<{
   evidenceDigest: string;
   findings: readonly AdmissionFinding[];
   reason?: string;
+}>;
+
+/** One complete, ordered, fixed-capacity shadow scheduling evaluation. */
+export type ShadowEvaluation = Readonly<{
+  id: ShadowEvaluationID;
+  evaluatedAt: ISOTimestamp;
+  capacity: number;
+  admissionSnapshotIDs: readonly AdmissionSnapshotID[];
+  activeReservationsDigest: string;
 }>;
 
 export type ImplementationReservation = Readonly<{

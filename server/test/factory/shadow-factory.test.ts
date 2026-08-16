@@ -8,6 +8,7 @@ import type {
   EligibilityEpisode,
   LinearIssueObservation,
   ShadowDecision,
+  ShadowEvaluation,
 } from "../../src/domain/factory-records.js";
 import {
   admissionSnapshotID,
@@ -18,6 +19,7 @@ import {
   shadowDecisionID,
   type AdmissionSnapshotID,
   type ShadowDecisionID,
+  type ShadowEvaluationID,
 } from "../../src/domain/ids.js";
 import type { EpisodeTransition, PollResult } from "../../src/factory/episode-tracker.js";
 import type { CanonicalRecord, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
@@ -101,6 +103,34 @@ describe("FileCopia shadow factory", () => {
 
     expect(store.snapshots).toHaveLength(1);
     expect(store.decisions).toHaveLength(1);
+  });
+
+  it("keeps prior rows historical when frozen facts change under the same Linear revision", async () => {
+    const linear = new FakeLinearReadAdapter([issue()]);
+    const store = new MemoryFactoryStore();
+    const facts = new MutableAdmissionFactsProvider();
+
+    await factory(linear, store, facts).evaluateOnce();
+    facts.baseSHA = "base-sha-2";
+    await factory(linear, store, facts).evaluateOnce();
+
+    expect(store.snapshots).toHaveLength(2);
+    expect(store.evaluations).toHaveLength(2);
+    expect(store.decisions).toHaveLength(2);
+  });
+
+  it("creates a distinct evaluation when capacity or ordered competition changes", async () => {
+    const linear = new FakeLinearReadAdapter([issue(), issue({ issueID: issueID("issue-2"), identifier: "FIL-2", priority: 3 })]);
+    const store = new MemoryFactoryStore();
+    const facts = new FixedAdmissionFactsProvider();
+
+    await factory(linear, store, facts, 1).evaluateOnce();
+    await factory(linear, store, facts, 2).evaluateOnce();
+    linear.nextResult = { complete: true, issues: [issue()] };
+    await factory(linear, store, facts, 2).evaluateOnce();
+
+    expect(store.evaluations).toHaveLength(3);
+    expect(new Set(store.decisions.map((decision) => decision.evaluationID)).size).toBe(3);
   });
 
   it("keeps collision-shaped admission tuples distinct while each replay remains stable", async () => {
@@ -202,13 +232,14 @@ function factory(
   linear: LinearReadAdapterContract,
   store: FactoryStore,
   admissionFacts: AdmissionFactsProvider,
+  capacity = 3,
 ): ShadowFactory {
   return new ShadowFactory({
     linear,
     store,
     admissionFacts,
     now: () => CLOCK,
-    capacity: 3,
+    capacity,
   });
 }
 
@@ -245,6 +276,14 @@ class FreshIDAdmissionFactsProvider extends FixedAdmissionFactsProvider {
   }
 }
 
+class MutableAdmissionFactsProvider extends FixedAdmissionFactsProvider {
+  baseSHA = "base-sha-1";
+
+  override async freeze(candidate: LinearIssueObservation): Promise<AdmissionSnapshot> {
+    return { ...(await super.freeze(candidate)), baseSHA: this.baseSHA };
+  }
+}
+
 class CollisionAdmissionFactsProvider extends FixedAdmissionFactsProvider {
   override async freeze(candidate: LinearIssueObservation): Promise<AdmissionSnapshot> {
     const snapshot = await super.freeze(candidate);
@@ -260,6 +299,7 @@ class MemoryFactoryStore implements FactoryStore {
   readonly observations = new Map<string, CanonicalRecord<LinearIssueObservation>>();
   readonly snapshotRecords = new Map<AdmissionSnapshotID, CanonicalRecord<AdmissionSnapshot>>();
   readonly decisionRecords = new Map<ShadowDecisionID, CanonicalRecord<ShadowDecision>>();
+  readonly evaluationRecords = new Map<ShadowEvaluationID, CanonicalRecord<ShadowEvaluation>>();
   episodeOpenEvents = 0;
 
   get snapshots(): readonly AdmissionSnapshot[] {
@@ -268,6 +308,10 @@ class MemoryFactoryStore implements FactoryStore {
 
   get decisions(): readonly ShadowDecision[] {
     return [...this.decisionRecords.values()].map((record) => record.value);
+  }
+
+  get evaluations(): readonly ShadowEvaluation[] {
+    return [...this.evaluationRecords.values()].map((record) => record.value);
   }
 
   async observeIssue(observation: LinearIssueObservation, poll: PollResult = { complete: true }): Promise<ObserveIssueResult> {
@@ -323,16 +367,29 @@ class MemoryFactoryStore implements FactoryStore {
     return this.snapshotRecords.get(id) ?? null;
   }
 
-  async recordShadowDecision(decision: ShadowDecision): Promise<CanonicalRecord<ShadowDecision>> {
-    const current = this.decisionRecords.get(decision.id);
+  async recordShadowEvaluation(evaluation: ShadowEvaluation, decisions: readonly ShadowDecision[]): Promise<CanonicalRecord<ShadowEvaluation>> {
+    const current = this.evaluationRecords.get(evaluation.id);
     if (current !== undefined) return current;
-    const record = canonical(decision);
-    this.decisionRecords.set(decision.id, record);
+    const record = canonical(evaluation);
+    this.evaluationRecords.set(evaluation.id, record);
+    for (const decision of decisions) this.decisionRecords.set(decision.id, canonical(decision));
     return record;
+  }
+
+  async latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null> {
+    return [...this.evaluationRecords.values()].at(-1) ?? null;
+  }
+
+  async shadowDecisionsForEvaluation(evaluationID: ShadowEvaluationID): Promise<readonly CanonicalRecord<ShadowDecision>[]> {
+    return [...this.decisionRecords.values()].filter((decision) => decision.value.evaluationID === evaluationID);
   }
 
   async shadowDecision(id: ShadowDecisionID): Promise<CanonicalRecord<ShadowDecision> | null> {
     return this.decisionRecords.get(id) ?? null;
+  }
+
+  async issueObservation(issueID: LinearIssueID, sourceRevision: string): Promise<CanonicalRecord<LinearIssueObservation> | null> {
+    return this.observations.get(`${issueID}:${sourceRevision}`) ?? null;
   }
 
   async latestIssueObservations(issueIDs: readonly LinearIssueID[]): Promise<readonly CanonicalRecord<LinearIssueObservation>[]> {

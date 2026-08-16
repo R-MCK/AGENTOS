@@ -1,5 +1,4 @@
 import type { LinearReadAdapterContract } from "../adapters/linear-read-adapter.js";
-import { canonicalEvidenceDigest } from "../domain/admission-reviewer.js";
 import {
   FILECOPIA_PROJECT_ID,
   FILECOPIA_TEAM_ID,
@@ -11,8 +10,15 @@ import type {
   EvidenceOutcome,
   LinearIssueObservation,
   ShadowDecision,
+  ShadowEvaluation,
 } from "../domain/factory-records.js";
-import { admissionSnapshotID, shadowDecisionID, type ISOTimestamp } from "../domain/ids.js";
+import { type ISOTimestamp } from "../domain/ids.js";
+import {
+  canonicalAdmissionSnapshotID,
+  canonicalReservationsDigest,
+  canonicalShadowDecisionID,
+  canonicalShadowEvaluationID,
+} from "../domain/shadow-evaluation-identity.js";
 import { buildShadowSchedule } from "../domain/shadow-scheduler.js";
 import type { FactoryStore } from "../store/factory-store.js";
 import type { AdmissionFactsProvider } from "./admission-facts-provider.js";
@@ -91,14 +97,28 @@ export class ShadowFactory {
       activeReservations: [],
       capacity: this.options.capacity,
     });
-    const identifiers = new Map(candidates.map((candidate) => [candidate.observation.issueID, candidate.observation.identifier]));
-    const decisions: SafeShadowDecisionSummary[] = [];
-    for (const scheduled of schedule.decisions) {
+    const evaluation: ShadowEvaluation = {
+      id: canonicalShadowEvaluationID({
+        capacity: this.options.capacity,
+        admissionSnapshotIDs: snapshots.map((snapshot) => snapshot.id),
+        activeReservations: [],
+      }),
+      // The timestamp is a deterministic part of the already-frozen source
+      // facts, rather than a fresh clock read that would make a replay conflict.
+      evaluatedAt: evaluationTime(snapshots, this.options.now),
+      capacity: this.options.capacity,
+      admissionSnapshotIDs: snapshots.map((snapshot) => snapshot.id),
+      activeReservationsDigest: canonicalReservationsDigest([]),
+    };
+    const decisions = schedule.decisions.map((scheduled) => {
+      const snapshotID = snapshotIDFor(snapshots, scheduled.issueID, scheduled.episodeID);
       const decision: ShadowDecision = {
-        id: shadowDecisionID(`shadow:${snapshotIDFor(snapshots, scheduled.issueID, scheduled.episodeID)}`),
+        id: canonicalShadowDecisionID(evaluation.id, snapshotID),
+        evaluationID: evaluation.id,
+        admissionSnapshotID: snapshotID,
         issueID: scheduled.issueID,
         episodeID: scheduled.episodeID,
-        createdAt: this.options.now(),
+        createdAt: evaluation.evaluatedAt,
         outcome: scheduled.outcome,
         action: scheduled.action,
         hypotheticalSlot: scheduled.hypotheticalSlot,
@@ -106,11 +126,12 @@ export class ShadowFactory {
         findings: scheduled.findings,
         ...(scheduled.reason === null ? {} : { reason: scheduled.reason }),
       };
-      const canonical = await this.options.store.recordShadowDecision(decision);
-      decisions.push(safeDecision(canonical.value, identifiers.get(scheduled.issueID)));
-    }
+      return decision;
+    });
+    await this.options.store.recordShadowEvaluation(evaluation, decisions);
+    const identifiers = new Map(candidates.map((candidate) => [candidate.observation.issueID, candidate.observation.identifier]));
 
-    return summary(this.options.now(), true, poll.issues.length, decisions);
+    return summary(evaluation.evaluatedAt, true, poll.issues.length, decisions.map((decision) => safeDecision(decision, identifiers.get(decision.issueID))));
   }
 
   private async observePoll(
@@ -140,16 +161,10 @@ export class ShadowFactory {
       // Admission providers supply facts, not canonical identity. Keeping the
       // identity under factory control makes replay idempotent even if a
       // provider allocates a fresh transient snapshot ID for each read.
-      id: canonicalAdmissionSnapshotID(candidate),
+      id: canonicalAdmissionSnapshotID(snapshot),
+      frozenAt: candidate.observation.observedAt,
     })).value;
   }
-}
-
-function canonicalAdmissionSnapshotID(candidate: ObservedCandidate): ReturnType<typeof admissionSnapshotID> {
-  return admissionSnapshotID(`admission:${canonicalEvidenceDigest({
-    admissionKey: candidate.admissionKey,
-    sourceRevision: candidate.observation.sourceRevision,
-  })}`);
 }
 
 function compareObservationIDs(a: LinearIssueObservation, b: LinearIssueObservation): number {
@@ -183,10 +198,15 @@ function snapshotIDFor(
   snapshots: readonly AdmissionSnapshot[],
   issueID: string,
   episodeID: number,
-): string {
+): AdmissionSnapshot["id"] {
   const snapshot = snapshots.find((candidate) => candidate.issueID === issueID && candidate.episodeID === episodeID);
   if (snapshot === undefined) throw new Error("scheduled snapshot was not found");
   return snapshot.id;
+}
+
+function evaluationTime(snapshots: readonly AdmissionSnapshot[], fallback: () => ISOTimestamp): ISOTimestamp {
+  const latest = snapshots.map((snapshot) => snapshot.frozenAt).sort().at(-1);
+  return latest ?? fallback();
 }
 
 function safeDecision(

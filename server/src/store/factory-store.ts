@@ -4,8 +4,9 @@ import type {
   EligibilityEpisode,
   LinearIssueObservation,
   ShadowDecision,
+  ShadowEvaluation,
 } from "../domain/factory-records.js";
-import type { AdmissionSnapshotID, LinearIssueID, ShadowDecisionID } from "../domain/ids.js";
+import type { AdmissionSnapshotID, LinearIssueID, ShadowDecisionID, ShadowEvaluationID } from "../domain/ids.js";
 import type { EpisodeTransition, PollResult } from "../factory/episode-tracker.js";
 
 export type ObserveIssueResult = Readonly<{
@@ -33,8 +34,11 @@ export interface FactoryStore {
   openEpisodeCount(): Promise<number>;
   recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>>;
   admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null>;
-  recordShadowDecision(decision: ShadowDecision): Promise<CanonicalRecord<ShadowDecision>>;
+  recordShadowEvaluation(evaluation: ShadowEvaluation, decisions: readonly ShadowDecision[]): Promise<CanonicalRecord<ShadowEvaluation>>;
+  latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null>;
+  shadowDecisionsForEvaluation(evaluationID: ShadowEvaluationID): Promise<readonly CanonicalRecord<ShadowDecision>[]>;
   shadowDecision(id: ShadowDecisionID): Promise<CanonicalRecord<ShadowDecision> | null>;
+  issueObservation(issueID: LinearIssueID, sourceRevision: string): Promise<CanonicalRecord<LinearIssueObservation> | null>;
   latestIssueObservations(issueIDs: readonly LinearIssueID[]): Promise<readonly CanonicalRecord<LinearIssueObservation>[]>;
   eventsAfter(sequence: number, limit?: number): Promise<readonly ControlPlaneEvent[]>;
   recentEvents(limit?: number): Promise<readonly ControlPlaneEvent[]>;

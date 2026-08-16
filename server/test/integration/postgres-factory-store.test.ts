@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
-import { episodeID, isoTimestamp, issueID, shadowDecisionID } from "../../src/domain/ids.js";
+import { episodeID, isoTimestamp, issueID, shadowDecisionID, shadowEvaluationID } from "../../src/domain/ids.js";
 import { PostgresFactoryStore } from "../../src/store/postgres-factory-store.js";
 import {
   createIsolatedIntegrationDatabase,
@@ -29,7 +29,7 @@ afterAll(async () => {
 });
 
 describe("PostgresFactoryStore", () => {
-  it("migrates exactly the five planned public tables", async () => {
+  it("migrates the canonical factory tables including complete shadow evaluations", async () => {
     const result = await pool.query<{ table_name: string }>(`
       SELECT table_name
       FROM information_schema.tables
@@ -43,6 +43,7 @@ describe("PostgresFactoryStore", () => {
       "eligibility_episodes",
       "linear_issue_observations",
       "shadow_decisions",
+      "shadow_evaluations",
     ]);
   });
 
@@ -168,6 +169,8 @@ describe("PostgresFactoryStore", () => {
     await store.recordAdmissionSnapshot(second);
     const decision = {
       id: shadowDecisionID("decision-1"),
+      evaluationID: shadowEvaluationID("evaluation-1"),
+      admissionSnapshotID: first.id,
       issueID: first.issueID,
       episodeID: first.episodeID,
       createdAt: isoTimestamp("2026-08-16T09:02:00.000Z"),
@@ -177,10 +180,21 @@ describe("PostgresFactoryStore", () => {
       evidenceDigest: "evidence-digest-1",
       findings: [],
     } as const;
-    expect(await store.recordShadowDecision(decision)).toEqual(canonicalRecord(decision));
+    const evaluation = {
+      id: decision.evaluationID,
+      evaluatedAt: decision.createdAt,
+      capacity: 2,
+      admissionSnapshotIDs: [first.id, second.id],
+      activeReservationsDigest: "a".repeat(64),
+    } as const;
+    const secondDecision = { ...decision, id: shadowDecisionID("decision-2"), admissionSnapshotID: second.id, issueID: second.issueID, episodeID: second.episodeID };
+    expect(await store.recordShadowEvaluation(evaluation, [decision, secondDecision])).toMatchObject({
+      value: evaluation,
+      payloadDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
     expect(await store.shadowDecision(decision.id)).toEqual(canonicalRecord(decision));
 
-    expect((await store.eventsAfter(2)).map((event) => event.sequence)).toEqual([3, 4, 5]);
+    expect((await store.shadowDecisionsForEvaluation(evaluation.id)).map((record) => record.value.id)).toEqual([decision.id, secondDecision.id]);
   });
 
   it("reads the latest canonical issue observation and applies event bounds", async () => {
@@ -196,6 +210,37 @@ describe("PostgresFactoryStore", () => {
     expect(observations[0]?.value.title).toBe("latest title");
     expect(await store.eventsAfter(0, 1)).toHaveLength(1);
     expect(await store.recentEvents(1)).toHaveLength(1);
+  });
+
+  it("fails closed when a canonical identifier is reused with a different payload digest", async () => {
+    await store.observeIssue(issue());
+    const snapshot = admissionSnapshot();
+    await store.recordAdmissionSnapshot(snapshot);
+
+    await expect(store.recordAdmissionSnapshot({ ...snapshot, baseSHA: "different-base" })).rejects.toThrow(/different payload digest/);
+
+    const evaluation = {
+      id: shadowEvaluationID("evaluation-conflict"),
+      evaluatedAt: snapshot.frozenAt,
+      capacity: 1,
+      admissionSnapshotIDs: [snapshot.id],
+      activeReservationsDigest: "a".repeat(64),
+    } as const;
+    const decision = {
+      id: shadowDecisionID("decision-conflict"),
+      evaluationID: evaluation.id,
+      admissionSnapshotID: snapshot.id,
+      issueID: snapshot.issueID,
+      episodeID: snapshot.episodeID,
+      createdAt: snapshot.frozenAt,
+      outcome: "PASS" as const,
+      action: "would_dispatch" as const,
+      hypotheticalSlot: 1,
+      evidenceDigest: "evidence",
+      findings: [],
+    } as const;
+    await store.recordShadowEvaluation(evaluation, [decision]);
+    await expect(store.recordShadowEvaluation({ ...evaluation, capacity: 2 }, [decision])).rejects.toThrow(/different payload digest/);
   });
 });
 

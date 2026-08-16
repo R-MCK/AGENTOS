@@ -2,19 +2,22 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { createApp } from "../../src/http/app.js";
 import type { CanonicalRecord, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
-import type { AdmissionSnapshot, ControlPlaneEvent, EligibilityEpisode, LinearIssueObservation, ShadowDecision } from "../../src/domain/factory-records.js";
-import type { AdmissionSnapshotID, LinearIssueID, ShadowDecisionID } from "../../src/domain/ids.js";
+import type { AdmissionSnapshot, ControlPlaneEvent, EligibilityEpisode, LinearIssueObservation, ShadowDecision, ShadowEvaluation } from "../../src/domain/factory-records.js";
+import type { AdmissionSnapshotID, LinearIssueID, ShadowDecisionID, ShadowEvaluationID } from "../../src/domain/ids.js";
 import { admissionSnapshot, issue } from "../support/factory-fixtures.js";
-import { admissionSnapshotID, episodeID, shadowDecisionID, isoTimestamp } from "../../src/domain/ids.js";
+import { admissionSnapshotID, episodeID, shadowDecisionID, shadowEvaluationID, isoTimestamp } from "../../src/domain/ids.js";
 import type { PollResult } from "../../src/factory/episode-tracker.js";
 
 describe("read-only factory HTTP API", () => {
   it("serves a shadow snapshot and only read routes", async () => {
     const store = new MemoryFactoryStore();
-    store.addObservation(issue({ title: "Canonical title" }));
-    store.addSnapshot(admissionSnapshot({ id: admissionSnapshotID("snapshot-1"), episodeID: episodeID(1) }));
-    store.addDecision({
+    store.addObservation(issue({ title: "Canonical title", sourceRevision: "revision-1" }));
+    const snapshot = admissionSnapshot({ id: admissionSnapshotID("snapshot-1"), episodeID: episodeID(1) });
+    store.addSnapshot(snapshot);
+    const decision: ShadowDecision = {
       id: shadowDecisionID("decision-1"),
+      evaluationID: shadowEvaluationID("evaluation-1"),
+      admissionSnapshotID: snapshot.id,
       issueID: issue().issueID,
       episodeID: 1 as never,
       createdAt: isoTimestamp("2026-08-16T10:00:00.000Z"),
@@ -23,7 +26,9 @@ describe("read-only factory HTTP API", () => {
       hypotheticalSlot: 1,
       evidenceDigest: "evidence-digest",
       findings: [{ name: "ownership", outcome: "PASS" }],
-    });
+    };
+    store.addDecision(decision);
+    store.addEvaluation(evaluation(decision.evaluationID, [snapshot.id]), [decision]);
     store.events.push(event(1, "shadow_decision_recorded", {
       decisionID: "decision-1",
       issueID: "issue-1",
@@ -44,7 +49,7 @@ describe("read-only factory HTTP API", () => {
     expect(response.json()).not.toHaveProperty("description");
     expect(response.json()).not.toHaveProperty("environmentVariables");
     expect(response.json()).not.toHaveProperty("worktree");
-    expect(store.recentEventLimits).toEqual([101]);
+    expect(store.recentEventLimits).toEqual([1]);
     expect(store.openEpisodeCountCalls).toBe(1);
     expect(store.openEpisodesCalls).toBe(0);
 
@@ -79,6 +84,8 @@ describe("read-only factory HTTP API", () => {
     const store = new MemoryFactoryStore();
     const decision: ShadowDecision = {
       id: shadowDecisionID("decision-direct"),
+      evaluationID: shadowEvaluationID("evaluation-direct"),
+      admissionSnapshotID: admissionSnapshotID("snapshot-direct"),
       issueID: issue().issueID,
       episodeID: episodeID(1),
       createdAt: isoTimestamp("2026-08-16T10:00:00.000Z"),
@@ -89,6 +96,7 @@ describe("read-only factory HTTP API", () => {
       findings: [],
     };
     store.addDecision(decision);
+    store.addSnapshot(admissionSnapshot({ id: decision.admissionSnapshotID, sourceRevision: "rev-1" }));
     store.addObservation(issue({ title: "Canonical title" }));
     const app = createApp({ store });
 
@@ -99,6 +107,7 @@ describe("read-only factory HTTP API", () => {
 
     const missingStore = new MemoryFactoryStore();
     missingStore.addDecision(decision);
+    missingStore.addSnapshot(admissionSnapshot({ id: decision.admissionSnapshotID, sourceRevision: "rev-1" }));
     missingStore.addObservation(issue({ title: undefined }));
     const missingApp = createApp({ store: missingStore });
     const missing = await missingApp.inject({ method: "GET", url: "/v1/factory/decisions/decision-direct" });
@@ -106,6 +115,44 @@ describe("read-only factory HTTP API", () => {
     expect(missing.json()).toMatchObject({ error: "canonical_identity_unavailable", incomplete: true });
     await app.close();
     await missingApp.close();
+  });
+
+  it("materializes only the latest complete evaluation with its exact snapshot and domain admission outcome", async () => {
+    const store = new MemoryFactoryStore();
+    const oldSnapshot = admissionSnapshot({ id: admissionSnapshotID("snapshot-old"), sourceRevision: "old", checks: [{ name: "policy", outcome: "PASS" }] });
+    const currentSnapshot = admissionSnapshot({
+      id: admissionSnapshotID("snapshot-current"),
+      sourceRevision: "current",
+      requiredEvidence: ["security"],
+      checks: [{ name: "policy", outcome: "PASS" }],
+    });
+    const oldDecision: ShadowDecision = {
+      id: shadowDecisionID("decision-old"), evaluationID: shadowEvaluationID("evaluation-old"), admissionSnapshotID: oldSnapshot.id,
+      issueID: oldSnapshot.issueID, episodeID: oldSnapshot.episodeID, createdAt: oldSnapshot.frozenAt,
+      outcome: "PASS", action: "would_dispatch", hypotheticalSlot: 1, evidenceDigest: "old", findings: [],
+    };
+    const currentDecision: ShadowDecision = {
+      id: shadowDecisionID("decision-current"), evaluationID: shadowEvaluationID("evaluation-current"), admissionSnapshotID: currentSnapshot.id,
+      issueID: currentSnapshot.issueID, episodeID: currentSnapshot.episodeID, createdAt: currentSnapshot.frozenAt,
+      outcome: "UNKNOWN", action: "needs_attention", hypotheticalSlot: null, evidenceDigest: "current", findings: [],
+    };
+    store.addSnapshot(oldSnapshot);
+    store.addSnapshot(currentSnapshot);
+    store.addObservation(issue({ title: "Old title", sourceRevision: "old" }));
+    store.addObservation(issue({ title: "Current title", sourceRevision: "current" }));
+    store.addEvaluation(evaluation(oldDecision.evaluationID, [oldSnapshot.id]), [oldDecision]);
+    store.addEvaluation(evaluation(currentDecision.evaluationID, [currentSnapshot.id]), [currentDecision]);
+    for (let index = 1; index <= 125; index += 1) store.events.push(event(index, "historical", {}));
+    const app = createApp({ store });
+
+    const response = await app.inject({ method: "GET", url: "/v1/factory/snapshot" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().decisions).toHaveLength(1);
+    expect(response.json().decisions[0]).toMatchObject({ id: "decision-current", title: "Current title", admissionOutcome: "UNKNOWN" });
+    expect(response.json().truncated).toBe(false);
+    expect(store.recentEventLimits).toEqual([1]);
+    await app.close();
   });
 
   it("redacts event payloads and rejects unsafe cursors", async () => {
@@ -141,6 +188,8 @@ describe("read-only factory HTTP API", () => {
     });
     const decision: ShadowDecision = {
       id: longDecisionID as ShadowDecisionID,
+      evaluationID: shadowEvaluationID("evaluation-long"),
+      admissionSnapshotID: snapshot.id,
       issueID: longIssueID as LinearIssueID,
       episodeID: episodeID(1),
       createdAt: isoTimestamp("2026-08-16T10:00:00.000Z"),
@@ -150,9 +199,10 @@ describe("read-only factory HTTP API", () => {
       evidenceDigest: "e".repeat(4_096),
       findings: [],
     };
-    store.addObservation(issue({ issueID: longIssueID as LinearIssueID, identifier: "FIL-LONG", title: "Safe title" }));
+    store.addObservation(issue({ issueID: longIssueID as LinearIssueID, identifier: "FIL-LONG", title: "Safe title", sourceRevision: "revision-1" }));
     store.addSnapshot(snapshot);
     store.addDecision(decision);
+    store.addEvaluation(evaluation(decision.evaluationID, [snapshot.id]), [decision]);
     store.events.push(
       event(1, "shadow_decision_recorded", { decisionID: longDecisionID, issueID: longIssueID, episodeID: 1 }),
       event(2, "admission_snapshot_recorded", { snapshotID: snapshot.id, issueID: longIssueID, episodeID: 1 }),
@@ -193,7 +243,7 @@ function event(sequence: number, kind: string, payload: Record<string, unknown>)
   return {
     id: `event-${sequence}` as never,
     sequence,
-    occurredAt: isoTimestamp(`2026-08-16T10:00:0${sequence}.000Z`),
+    occurredAt: isoTimestamp(`2026-08-16T10:${String(Math.floor(sequence / 60)).padStart(2, "0")}:${String(sequence % 60).padStart(2, "0")}.000Z`),
     kind,
     aggregateType: "factory",
     aggregateID: "aggregate-1",
@@ -202,10 +252,21 @@ function event(sequence: number, kind: string, payload: Record<string, unknown>)
   };
 }
 
+function evaluation(id: ShadowEvaluationID, admissionSnapshotIDs: readonly AdmissionSnapshotID[]): ShadowEvaluation {
+  return {
+    id,
+    evaluatedAt: isoTimestamp("2026-08-16T10:00:00.000Z"),
+    capacity: 3,
+    admissionSnapshotIDs,
+    activeReservationsDigest: "a".repeat(64),
+  };
+}
+
 class MemoryFactoryStore implements FactoryStore {
   readonly events: ControlPlaneEvent[] = [];
   readonly decisions = new Map<ShadowDecisionID, CanonicalRecord<ShadowDecision>>();
   readonly snapshots = new Map<AdmissionSnapshotID, CanonicalRecord<AdmissionSnapshot>>();
+  readonly evaluations = new Map<ShadowEvaluationID, CanonicalRecord<ShadowEvaluation>>();
   readonly observations = new Map<LinearIssueID, CanonicalRecord<LinearIssueObservation>>();
   eventLimits: number[] = [];
   recentEventLimits: number[] = [];
@@ -221,7 +282,12 @@ class MemoryFactoryStore implements FactoryStore {
   }
 
   addObservation(value: LinearIssueObservation): void {
-    this.observations.set(value.issueID, { value, payloadDigest: "observation-digest" });
+    this.observations.set(`${value.issueID}:${value.sourceRevision}` as LinearIssueID, { value, payloadDigest: "observation-digest" });
+  }
+
+  addEvaluation(value: ShadowEvaluation, decisions: readonly ShadowDecision[]): void {
+    this.evaluations.set(value.id, { value, payloadDigest: "evaluation-digest" });
+    for (const decision of decisions) this.addDecision(decision);
   }
 
   async observeIssue(_observation: ReturnType<typeof issue>, _poll?: PollResult): Promise<ObserveIssueResult> {
@@ -238,12 +304,18 @@ class MemoryFactoryStore implements FactoryStore {
   }
   async recordAdmissionSnapshot(_snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> { throw new Error("not used"); }
   async admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null> { return this.snapshots.get(id) ?? null; }
-  async recordShadowDecision(_decision: ShadowDecision): Promise<CanonicalRecord<ShadowDecision>> { throw new Error("not used"); }
+  async recordShadowEvaluation(_evaluation: ShadowEvaluation, _decisions: readonly ShadowDecision[]): Promise<CanonicalRecord<ShadowEvaluation>> { throw new Error("not used"); }
+  async latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null> { return [...this.evaluations.values()].at(-1) ?? null; }
+  async shadowDecisionsForEvaluation(evaluationID: ShadowEvaluationID): Promise<readonly CanonicalRecord<ShadowDecision>[]> {
+    return [...this.decisions.values()].filter((decision) => decision.value.evaluationID === evaluationID);
+  }
   async shadowDecision(id: ShadowDecisionID): Promise<CanonicalRecord<ShadowDecision> | null> { return this.decisions.get(id) ?? null; }
+  async issueObservation(issueID: LinearIssueID, sourceRevision: string): Promise<CanonicalRecord<LinearIssueObservation> | null> {
+    return this.observations.get(`${issueID}:${sourceRevision}` as LinearIssueID) ?? null;
+  }
   async latestIssueObservations(issueIDs: readonly LinearIssueID[]): Promise<readonly CanonicalRecord<LinearIssueObservation>[]> {
     return issueIDs.flatMap((id) => {
-      const observation = this.observations.get(id);
-      return observation === undefined ? [] : [observation];
+      return [...this.observations.values()].filter((observation) => observation.value.issueID === id);
     });
   }
   async eventsAfter(sequence: number, limit = 251): Promise<readonly ControlPlaneEvent[]> {
