@@ -32,13 +32,40 @@ struct WorkMapGestureClassifierTests {
         #expect(router.commitClick(1).isEmpty)
     }
 
-    @Test("Exact injected interval is classified as a double click")
-    func doubleClickExactBoundary() {
+    @Test("Exact injected interval is classified as two single clicks")
+    func exactBoundaryIsTwoSingles() {
         var router = WorkMapPointerIntentRouter(doubleClickInterval: 0.25)
         _ = router.changed(dx: 0, dy: 0)
         _ = router.ended(at: 1, canFocus: true)
         _ = router.changed(dx: 0, dy: 0)
-        #expect(router.ended(at: 1.25, canFocus: true) == [.pressed(false), .cancelClick(1), .focus])
+        #expect(
+            router.ended(at: 1.25, canFocus: true) == [
+                .pressed(false), .cancelClick(1), .select, .scheduleClick(2, after: 0.25)
+            ]
+        )
+        #expect(router.commitClick(2) == [.select])
+    }
+
+    @Test("Exact-boundary timer-first and pointer-up-first orders converge to two selects")
+    func exactBoundaryOrderingConverges() {
+        var pointerUpFirst = WorkMapPointerIntentRouter(doubleClickInterval: 0.25)
+        _ = pointerUpFirst.changed(dx: 0, dy: 0)
+        _ = pointerUpFirst.ended(at: 1, canFocus: true)
+        _ = pointerUpFirst.changed(dx: 0, dy: 0)
+        let pointerUpActions = pointerUpFirst.ended(at: 1.25, canFocus: true)
+            + pointerUpFirst.commitClick(2)
+
+        var timerFirst = WorkMapPointerIntentRouter(doubleClickInterval: 0.25)
+        _ = timerFirst.changed(dx: 0, dy: 0)
+        _ = timerFirst.ended(at: 1, canFocus: true)
+        let timerActions = timerFirst.commitClick(1)
+        _ = timerFirst.changed(dx: 0, dy: 0)
+        let timerFirstActions = timerActions
+            + timerFirst.ended(at: 1.25, canFocus: true)
+            + timerFirst.commitClick(2)
+
+        #expect(pointerUpActions.filter(\.isTerminalIntent) == [.select, .select])
+        #expect(timerFirstActions.filter(\.isTerminalIntent) == [.select, .select])
     }
 
     @Test("Outside injected interval commits first click before scheduling second")
@@ -92,5 +119,11 @@ struct WorkMapGestureClassifierTests {
         #expect(zoomed.scale == 2.04)
         #expect(WorkMapViewportTransform.zoom(viewport, by: 10, anchoredAt: anchor).scale == 2.5)
         #expect(WorkMapViewportTransform.zoom(viewport, by: 0.01, anchoredAt: anchor).scale == 0.35)
+    }
+}
+
+private extension WorkMapPointerIntentAction {
+    var isTerminalIntent: Bool {
+        self == .select || self == .focus
     }
 }

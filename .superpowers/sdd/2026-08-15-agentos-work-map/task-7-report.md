@@ -134,3 +134,28 @@ Fix-round validation:
 |---|---|---|
 | Double-click classification used 0.25 seconds while single-click delivery waited 0.30 seconds. | One injected interval controls both decisions and production reads the macOS double-click preference. | Matches the user's motor timing preference and removes an inconsistent dead zone. |
 | Two clicks just outside classification could replace the pending first click. | The router commits the first click before scheduling the second whenever the interval has elapsed. | Preserves every deliberate action without misclassifying two singles as one. |
+
+## Fix Round 3
+
+The exclusive double-click boundary is now strict: only `elapsed < interval` focuses. A second release exactly at the configured interval, or later, produces two selections. This removes the deadline race where the timer and pointer-up callback could otherwise choose different outcomes at the same instant.
+
+Deterministic reducer tests cover both main-actor orders at the exact boundary:
+
+- Pointer-up first commits the pending first selection, then schedules and commits the second.
+- Timer first commits the first selection, then pointer-up schedules and commits the second.
+
+Both orders converge to exactly `[select, select]` with no `focus`. Just-inside remains one focus and just-outside remains two selections.
+
+Fix-round validation:
+
+- Red: the new exact-boundary and ordering tests failed because the inclusive comparison emitted `focus`.
+- Green focused: 10 gesture/viewport tests passed.
+- Green full: 76 tests across 12 suites passed with 0 failures.
+- `./script/build_and_run.sh --verify`: PASS; bundle built and launched.
+- `git diff --check`: PASS.
+
+### Fix Round 3 Apple and Emil self-review
+
+| Before | After | Why |
+|---|---|---|
+| Exact-deadline input could become focus or two selections depending callback ordering. | The double-click window is strict; exact and later input always becomes two selections. | Makes the same physical timing produce the same result, independent of scheduler order. |

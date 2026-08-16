@@ -87,7 +87,7 @@ struct WorkMapPointerIntentRouter: Sendable {
             if let pendingClick {
                 let elapsed = timestamp - pendingClick.endedAt
                 self.pendingClick = nil
-                if elapsed >= 0, elapsed <= doubleClickInterval {
+                if elapsed >= 0, elapsed < doubleClickInterval {
                     return actions + [.cancelClick(pendingClick.id), .focus]
                 }
                 actions += [.cancelClick(pendingClick.id), .select]
