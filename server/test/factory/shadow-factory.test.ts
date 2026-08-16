@@ -14,6 +14,7 @@ import {
   episodeID,
   isoTimestamp,
   issueID,
+  type LinearIssueID,
   shadowDecisionID,
   type AdmissionSnapshotID,
   type ShadowDecisionID,
@@ -330,7 +331,15 @@ class MemoryFactoryStore implements FactoryStore {
     return this.decisionRecords.get(id) ?? null;
   }
 
-  async eventsAfter(_sequence: number): Promise<readonly ControlPlaneEvent[]> {
+  async latestIssueObservations(issueIDs: readonly LinearIssueID[]): Promise<readonly CanonicalRecord<LinearIssueObservation>[]> {
+    return issueIDs.flatMap((id) => [...this.observations.values()].filter((observation) => observation.value.issueID === id));
+  }
+
+  async eventsAfter(_sequence: number, _limit = 251): Promise<readonly ControlPlaneEvent[]> {
+    return [];
+  }
+
+  async recentEvents(_limit = 251): Promise<readonly ControlPlaneEvent[]> {
     return [];
   }
 }

@@ -180,6 +180,21 @@ describe("PostgresFactoryStore", () => {
 
     expect((await store.eventsAfter(2)).map((event) => event.sequence)).toEqual([3, 4, 5]);
   });
+
+  it("reads the latest canonical issue observation and applies event bounds", async () => {
+    await store.observeIssue(issue({ title: "older title" }));
+    await store.observeIssue(issue({
+      title: "latest title",
+      sourceRevision: "rev-latest",
+      observedAt: isoTimestamp("2026-08-16T09:01:00.000Z"),
+    }));
+
+    const observations = await store.latestIssueObservations([issue().issueID]);
+    expect(observations).toHaveLength(1);
+    expect(observations[0]?.value.title).toBe("latest title");
+    expect(await store.eventsAfter(0, 1)).toHaveLength(1);
+    expect(await store.recentEvents(1)).toHaveLength(1);
+  });
 });
 
 function canonicalRecord<T>(value: T): Readonly<{ value: T; payloadDigest: string }> {

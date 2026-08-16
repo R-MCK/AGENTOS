@@ -3,14 +3,20 @@ import type {
   AdmissionFinding,
   AdmissionSnapshot,
   ControlPlaneEvent,
+  LinearIssueObservation,
   JSONValue,
   ShadowDecision,
 } from "../domain/factory-records.js";
-import { admissionSnapshotID, shadowDecisionID, type ISOTimestamp } from "../domain/ids.js";
-import type { CanonicalRecord, FactoryStore } from "../store/factory-store.js";
+import { admissionSnapshotID, issueID, shadowDecisionID, type ISOTimestamp } from "../domain/ids.js";
+import {
+  DEFAULT_EVENT_PAGE_SIZE,
+  MAX_EVENT_PAGE_SIZE,
+  type CanonicalRecord,
+  type FactoryStore,
+} from "../store/factory-store.js";
 
-const MAX_EVENTS_PER_RESPONSE = 250;
 const MAX_TEXT_LENGTH = 500;
+const MAX_SNAPSHOT_EVENTS = 100;
 
 export type FactoryRoutesOptions = Readonly<{
   store: FactoryStore;
@@ -27,8 +33,8 @@ export type SafeFinding = Readonly<{
 export type SafeDecision = Readonly<{
   id: string;
   issueID: string;
-  identifier?: string;
-  title?: string;
+  identifier: string;
+  title: string;
   episodeID: number;
   outcome: ShadowDecision["outcome"];
   action: ShadowDecision["action"];
@@ -41,8 +47,8 @@ export type SafeDecision = Readonly<{
 
 type SafeCandidate = Readonly<{
   issueID: string;
-  identifier?: string;
-  title?: string;
+  identifier: string;
+  title: string;
   episodeID: number;
   admissionOutcome: ShadowDecision["outcome"];
   overlapFindings: readonly SafeFinding[];
@@ -60,6 +66,9 @@ type SnapshotResponse = Readonly<{
   candidates: readonly SafeCandidate[];
   decisions: readonly SafeDecision[];
   openEpisodes: number;
+  truncated: boolean;
+  incomplete: boolean;
+  omittedCandidateIDs: readonly string[];
 }>;
 
 type SafeEvent = Readonly<{
@@ -79,14 +88,28 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
   app.get("/health", async () => ({ status: "ok", mode: "shadow", authority: "read_only" }));
 
   app.get("/v1/factory/snapshot", async (_request, reply) => {
-    const events = await readOrderedEvents(options.store, 0);
-    const metadata = metadataByIssue(events);
+    const recent = await readRecentEvents(options.store, MAX_SNAPSHOT_EVENTS + 1);
+    const truncated = recent.length > MAX_SNAPSHOT_EVENTS;
+    const events = truncated ? recent.slice(-MAX_SNAPSHOT_EVENTS) : recent;
     const snapshots = await snapshotsFromEvents(options.store, events);
-    const decisions = await decisionsFromEvents(options.store, events, metadata, snapshots);
+    const canonicalDecisions = await decisionsFromEvents(options.store, events);
+    const observations = await observationsForDecisions(options.store, canonicalDecisions);
+    const decisions = canonicalDecisions.flatMap((decision) => {
+      const observation = observations.get(decision.value.issueID);
+      return observation === undefined || !hasRequiredIdentity(observation.value)
+        ? []
+        : [safeDecision(decision, observation.value, snapshots.get(snapshotKey(decision.value.issueID, decision.value.episodeID)))];
+    });
+    const omittedCandidateIDs = canonicalDecisions
+      .filter((decision) => {
+        const observation = observations.get(decision.value.issueID);
+        return observation === undefined || !hasRequiredIdentity(observation.value);
+      })
+      .map((decision) => decision.value.issueID);
     const candidates = decisions.map((decision) => ({
       issueID: decision.issueID,
-      ...(decision.identifier === undefined ? {} : { identifier: decision.identifier }),
-      ...(decision.title === undefined ? {} : { title: decision.title }),
+      identifier: decision.identifier,
+      title: decision.title,
       episodeID: decision.episodeID,
       admissionOutcome: decision.admissionOutcome,
       overlapFindings: decision.overlapFindings,
@@ -105,6 +128,9 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
       candidates,
       decisions,
       openEpisodes: (await options.store.openEpisodes()).length,
+      truncated,
+      incomplete: omittedCandidateIDs.length > 0,
+      omittedCandidateIDs,
     };
     return reply.send(response);
   });
@@ -120,67 +146,82 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
     const decision = await options.store.shadowDecision(id);
     if (decision === null) return reply.code(404).send({ error: "decision_not_found" });
 
-    const events = await readOrderedEvents(options.store, 0);
-    const metadata = metadataByIssue(events);
-    const snapshots = await snapshotsFromEvents(options.store, events);
+    const observations = await options.store.latestIssueObservations([issueID(decision.value.issueID)]);
+    const observation = observations[0];
+    if (observation === undefined || !hasRequiredIdentity(observation.value)) {
+      return reply.code(503).send({ error: "canonical_identity_unavailable", incomplete: true });
+    }
     return reply.send({
       mode: "shadow",
       authority: "read_only",
-      decision: safeDecision(decision, metadata.get(decision.value.issueID), snapshots.get(snapshotKey(decision.value.issueID, decision.value.episodeID))),
+      decision: safeDecision(decision, observation.value),
     });
   });
 
-  app.get<{ Querystring: { after?: string } }>("/v1/events", async (request, reply) => {
+  app.get<{ Querystring: { after?: string; limit?: string } }>("/v1/events", async (request, reply) => {
     const parsed = parseAfter(request.query.after);
     if (parsed === null) return reply.code(400).send({ error: "after_must_be_non_negative_integer" });
+    const pageSize = parsePageSize(request.query.limit);
+    if (pageSize === null) return reply.code(400).send({ error: "limit_must_be_between_1_and_250" });
 
-    const events = await readOrderedEvents(options.store, parsed);
-    const returned = events.slice(0, MAX_EVENTS_PER_RESPONSE).map(safeEvent);
-    const first = returned[0]?.sequence;
-    const gapDetected = first !== undefined && first > parsed + 1;
+    const events = await readOrderedEvents(options.store, parsed, pageSize + 1);
+    const hasMore = events.length > pageSize;
+    const returnedEvents = events.slice(0, pageSize);
+    const returned = returnedEvents.map(safeEvent);
+    const gapDetected = hasSequenceGap(returnedEvents, parsed);
     const nextAfter = returned.at(-1)?.sequence ?? parsed;
     return reply.send({
       events: returned,
       after: parsed,
       nextAfter,
-      hasMore: events.length > returned.length,
+      hasMore,
+      truncated: hasMore,
       gapDetected,
       reconnectRequired: gapDetected,
     });
   });
 }
 
-async function readOrderedEvents(store: FactoryStore, after: number): Promise<readonly ControlPlaneEvent[]> {
-  const events = await store.eventsAfter(after);
+async function readOrderedEvents(store: FactoryStore, after: number, limit: number): Promise<readonly ControlPlaneEvent[]> {
+  const events = await store.eventsAfter(after, limit);
   return [...events]
     .filter((event) => event.sequence > after)
     .sort((a, b) => a.sequence - b.sequence);
 }
 
+async function readRecentEvents(store: FactoryStore, limit: number): Promise<readonly ControlPlaneEvent[]> {
+  const events = await store.recentEvents(limit);
+  return [...events].sort((a, b) => a.sequence - b.sequence);
+}
+
 async function decisionsFromEvents(
   store: FactoryStore,
   events: readonly ControlPlaneEvent[],
-  metadata: ReadonlyMap<string, IssueMetadata>,
-  snapshots: ReadonlyMap<string, CanonicalRecord<AdmissionSnapshot>>,
-): Promise<readonly SafeDecision[]> {
+): Promise<readonly CanonicalRecord<ShadowDecision>[]> {
   const IDs = events
     .filter((event) => event.kind === "shadow_decision_recorded")
     .map((event) => stringField(event.payload, "decisionID"))
     .filter((id): id is string => id !== undefined);
   const uniqueIDs = [...new Set(IDs)];
   const decisions = await Promise.all(uniqueIDs.map(async (id) => {
-    const canonical = await store.shadowDecision(shadowDecisionID(id));
-    return canonical === null
-      ? null
-      : safeDecision(canonical, metadata.get(canonical.value.issueID), snapshots.get(snapshotKey(canonical.value.issueID, canonical.value.episodeID)));
+    return store.shadowDecision(shadowDecisionID(id));
   }));
-  return decisions.filter((decision): decision is SafeDecision => decision !== null);
+  return decisions.filter((decision): decision is CanonicalRecord<ShadowDecision> => decision !== null);
+}
+
+async function observationsForDecisions(
+  store: FactoryStore,
+  decisions: readonly CanonicalRecord<ShadowDecision>[],
+): Promise<ReadonlyMap<string, CanonicalRecord<LinearIssueObservation>>> {
+  const issueIDs = [...new Set(decisions.map((decision) => issueID(decision.value.issueID)))];
+  const observations = await store.latestIssueObservations(issueIDs);
+  return new Map(observations.map((observation) => [observation.value.issueID, observation]));
 }
 
 function safeDecision(
   canonical: CanonicalRecord<ShadowDecision>,
-  metadata: IssueMetadata | undefined,
-  snapshot: CanonicalRecord<AdmissionSnapshot> | undefined,
+  observation: LinearIssueObservation,
+  snapshot: CanonicalRecord<AdmissionSnapshot> | undefined = undefined,
 ): SafeDecision {
   const decision = canonical.value;
   const findings = decision.findings.map(safeFinding);
@@ -190,8 +231,8 @@ function safeDecision(
   return {
     id: decision.id,
     issueID: decision.issueID,
-    ...(metadata?.identifier === undefined ? {} : { identifier: metadata.identifier }),
-    ...(metadata?.title === undefined ? {} : { title: metadata.title }),
+    identifier: truncate(observation.identifier),
+    title: truncate(observation.title as string),
     episodeID: decision.episodeID,
     outcome: decision.outcome,
     action: decision.action,
@@ -201,6 +242,12 @@ function safeDecision(
     overlapFindings: findings.filter((finding) => finding.name.includes("overlap") || finding.name.includes("dependency") || finding.name.includes("branch")),
     findings,
   };
+}
+
+function hasRequiredIdentity(observation: LinearIssueObservation): observation is LinearIssueObservation & { identifier: string; title: string } {
+  return observation.identifier.trim().length > 0
+    && typeof observation.title === "string"
+    && observation.title.trim().length > 0;
 }
 
 async function snapshotsFromEvents(
@@ -277,24 +324,6 @@ function safePayload(payload: JSONValue): Record<string, unknown> {
   return result;
 }
 
-type IssueMetadata = Readonly<{ identifier?: string; title?: string }>;
-
-function metadataByIssue(events: readonly ControlPlaneEvent[]): ReadonlyMap<string, IssueMetadata> {
-  const metadata = new Map<string, IssueMetadata>();
-  for (const event of events) {
-    const issueID = stringField(event.payload, "issueID");
-    if (issueID === undefined) continue;
-    const identifier = stringField(event.payload, "identifier");
-    const title = stringField(event.payload, "title");
-    if (identifier === undefined && title === undefined) continue;
-    metadata.set(issueID, {
-      ...(identifier === undefined ? {} : { identifier: truncate(identifier) }),
-      ...(title === undefined ? {} : { title: truncate(title) }),
-    });
-  }
-  return metadata;
-}
-
 function stringField(payload: JSONValue, key: string): string | undefined {
   if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return undefined;
   const value = (payload as { readonly [key: string]: JSONValue })[key];
@@ -306,6 +335,22 @@ function parseAfter(value: string | undefined): number | null {
   if (!/^\d+$/.test(value)) return null;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function parsePageSize(value: string | undefined): number | null {
+  if (value === undefined || value === "") return DEFAULT_EVENT_PAGE_SIZE;
+  if (!/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= MAX_EVENT_PAGE_SIZE ? parsed : null;
+}
+
+function hasSequenceGap(events: readonly ControlPlaneEvent[], after: number): boolean {
+  let expected = after + 1;
+  for (const event of events) {
+    if (event.sequence !== expected) return true;
+    expected = event.sequence + 1;
+  }
+  return false;
 }
 
 function truncate(value: string): string {

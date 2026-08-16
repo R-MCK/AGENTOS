@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../src/http/app.js";
 import type { CanonicalRecord, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
-import type { AdmissionSnapshot, ControlPlaneEvent, EligibilityEpisode, ShadowDecision } from "../../src/domain/factory-records.js";
-import type { AdmissionSnapshotID, ShadowDecisionID } from "../../src/domain/ids.js";
+import type { AdmissionSnapshot, ControlPlaneEvent, EligibilityEpisode, LinearIssueObservation, ShadowDecision } from "../../src/domain/factory-records.js";
+import type { AdmissionSnapshotID, LinearIssueID, ShadowDecisionID } from "../../src/domain/ids.js";
 import { admissionSnapshot, issue } from "../support/factory-fixtures.js";
 import { admissionSnapshotID, episodeID, shadowDecisionID, isoTimestamp } from "../../src/domain/ids.js";
 import type { PollResult } from "../../src/factory/episode-tracker.js";
@@ -10,6 +10,7 @@ import type { PollResult } from "../../src/factory/episode-tracker.js";
 describe("read-only factory HTTP API", () => {
   it("serves a shadow snapshot and only read routes", async () => {
     const store = new MemoryFactoryStore();
+    store.addObservation(issue({ title: "Canonical title" }));
     store.addSnapshot(admissionSnapshot({ id: admissionSnapshotID("snapshot-1"), episodeID: episodeID(1) }));
     store.addDecision({
       id: shadowDecisionID("decision-1"),
@@ -33,10 +34,11 @@ describe("read-only factory HTTP API", () => {
     const response = await app.inject({ method: "GET", url: "/v1/factory/snapshot" });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ mode: "shadow", authority: "read_only", lastSequence: 2 });
-    expect(response.json().candidates[0]).toMatchObject({ identifier: "FIL-1", title: "Safe title", hypotheticalSlot: 1 });
+    expect(response.json().candidates[0]).toMatchObject({ identifier: "FIL-1", title: "Canonical title", hypotheticalSlot: 1 });
     expect(response.json()).not.toHaveProperty("description");
     expect(response.json()).not.toHaveProperty("environmentVariables");
     expect(response.json()).not.toHaveProperty("worktree");
+    expect(store.recentEventLimits).toEqual([101]);
 
     const routes = app.printRoutes();
     expect(routes).not.toMatch(/(POST|PUT|PATCH|DELETE).*\/v1\/factory/);
@@ -55,11 +57,47 @@ describe("read-only factory HTTP API", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json().events.every((item: { sequence: number }) => item.sequence > 1)).toBe(true);
     expect(response.json().events.map((item: { sequence: number }) => item.sequence)).toEqual([2, 4]);
-    expect(response.json()).toMatchObject({ gapDetected: false, reconnectRequired: false, nextAfter: 4 });
+    expect(response.json()).toMatchObject({ gapDetected: true, reconnectRequired: true, nextAfter: 4 });
 
     const gap = await app.inject({ method: "GET", url: "/v1/events?after=2" });
     expect(gap.json()).toMatchObject({ gapDetected: true, reconnectRequired: true });
+    const bounded = await app.inject({ method: "GET", url: "/v1/events?after=1&limit=1" });
+    expect(bounded.json()).toMatchObject({ hasMore: true, truncated: true });
+    expect(store.eventLimits.at(-1)).toBe(2);
     await app.close();
+  });
+
+  it("uses direct decision reads and fails closed when canonical identity is incomplete", async () => {
+    const store = new MemoryFactoryStore();
+    const decision: ShadowDecision = {
+      id: shadowDecisionID("decision-direct"),
+      issueID: issue().issueID,
+      episodeID: episodeID(1),
+      createdAt: isoTimestamp("2026-08-16T10:00:00.000Z"),
+      outcome: "PASS",
+      action: "would_dispatch",
+      hypotheticalSlot: 1,
+      evidenceDigest: "evidence-digest",
+      findings: [],
+    };
+    store.addDecision(decision);
+    store.addObservation(issue({ title: "Canonical title" }));
+    const app = createApp({ store });
+
+    const direct = await app.inject({ method: "GET", url: "/v1/factory/decisions/decision-direct" });
+    expect(direct.statusCode).toBe(200);
+    expect(direct.json().decision).toMatchObject({ identifier: "FIL-1", title: "Canonical title" });
+    expect(store.eventLimits).toEqual([]);
+
+    const missingStore = new MemoryFactoryStore();
+    missingStore.addDecision(decision);
+    missingStore.addObservation(issue({ title: undefined }));
+    const missingApp = createApp({ store: missingStore });
+    const missing = await missingApp.inject({ method: "GET", url: "/v1/factory/decisions/decision-direct" });
+    expect(missing.statusCode).toBe(503);
+    expect(missing.json()).toMatchObject({ error: "canonical_identity_unavailable", incomplete: true });
+    await app.close();
+    await missingApp.close();
   });
 
   it("redacts event payloads and rejects unsafe cursors", async () => {
@@ -99,6 +137,9 @@ class MemoryFactoryStore implements FactoryStore {
   readonly events: ControlPlaneEvent[] = [];
   readonly decisions = new Map<ShadowDecisionID, CanonicalRecord<ShadowDecision>>();
   readonly snapshots = new Map<AdmissionSnapshotID, CanonicalRecord<AdmissionSnapshot>>();
+  readonly observations = new Map<LinearIssueID, CanonicalRecord<LinearIssueObservation>>();
+  eventLimits: number[] = [];
+  recentEventLimits: number[] = [];
 
   addDecision(value: ShadowDecision): void {
     this.decisions.set(value.id, { value, payloadDigest: "decision-digest" });
@@ -106,6 +147,10 @@ class MemoryFactoryStore implements FactoryStore {
 
   addSnapshot(value: AdmissionSnapshot): void {
     this.snapshots.set(value.id, { value, payloadDigest: "snapshot-digest" });
+  }
+
+  addObservation(value: LinearIssueObservation): void {
+    this.observations.set(value.issueID, { value, payloadDigest: "observation-digest" });
   }
 
   async observeIssue(_observation: ReturnType<typeof issue>, _poll?: PollResult): Promise<ObserveIssueResult> {
@@ -117,5 +162,18 @@ class MemoryFactoryStore implements FactoryStore {
   async admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null> { return this.snapshots.get(id) ?? null; }
   async recordShadowDecision(_decision: ShadowDecision): Promise<CanonicalRecord<ShadowDecision>> { throw new Error("not used"); }
   async shadowDecision(id: ShadowDecisionID): Promise<CanonicalRecord<ShadowDecision> | null> { return this.decisions.get(id) ?? null; }
-  async eventsAfter(sequence: number): Promise<readonly ControlPlaneEvent[]> { return this.events.filter((event) => event.sequence > sequence); }
+  async latestIssueObservations(issueIDs: readonly LinearIssueID[]): Promise<readonly CanonicalRecord<LinearIssueObservation>[]> {
+    return issueIDs.flatMap((id) => {
+      const observation = this.observations.get(id);
+      return observation === undefined ? [] : [observation];
+    });
+  }
+  async eventsAfter(sequence: number, limit = 251): Promise<readonly ControlPlaneEvent[]> {
+    this.eventLimits.push(limit);
+    return this.events.filter((event) => event.sequence > sequence).slice(0, limit);
+  }
+  async recentEvents(limit = 251): Promise<readonly ControlPlaneEvent[]> {
+    this.recentEventLimits.push(limit);
+    return this.events.slice(-limit);
+  }
 }

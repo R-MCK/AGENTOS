@@ -78,3 +78,49 @@ unbounded response body was added.
    upgraded without adding mutation routes.
 4. Thinkbox capture was attempted but the configured Google Drive vault denied
    the write (`Operation not permitted`); no alternative notes store was used.
+
+## Fix Round 1 evidence
+
+Addressed the three Important review findings:
+
+1. **Canonical identity/title.** `FactoryStore` now exposes the typed
+   `latestIssueObservations` read. PostgreSQL selects the latest canonical
+   observation per requested issue, and the API requires both canonical
+   `identifier` and `title` for successful snapshot/decision DTOs. Event
+   payload identity/title is no longer used. Missing canonical identity is
+   omitted from snapshots with `incomplete` and `omittedCandidateIDs`, or
+   returns `503 canonical_identity_unavailable` for direct decision lookup.
+2. **Database-level bounds.** `eventsAfter` and `recentEvents` accept validated
+   limits up to 251 (page size plus one). PostgreSQL uses parameterized `LIMIT`
+   clauses. `/v1/events` enforces default page size 100, hard maximum 250,
+   advertises `hasMore`/`truncated`, and requests `pageSize + 1`. Snapshots use
+   a bounded recent 101-event window and retain only the latest 100; decision
+   lookup uses direct canonical reads and never scans event history.
+3. **Gap detection.** The cursor response now checks the first event against
+   `after + 1` and every adjacent sequence. The regression `[2, 4]` after `1`
+   reports both `gapDetected: true` and `reconnectRequired: true`.
+
+### Fix Round 1 verification
+
+- `cd server && npm test -- factory-routes.test.ts shadow-factory.test.ts` —
+  PASS (13 tests).
+- `cd server && npm run typecheck` — PASS.
+- `cd server && npm run build` — PASS.
+- `cd server && npm test` — 12 files; 66 tests PASS and the same 5 existing
+  Temporal workflow tests fail before execution with
+  `Failed to start ephemeral server: Operation not permitted (os error 1)`.
+- `cd server && npm run test:integration -- postgres-factory-store.test.ts` —
+  blocked by the restricted environment (`connect EPERM 127.0.0.1:55432`), so
+  the 10 PostgreSQL tests were skipped by setup. The new integration coverage
+  is committed but not claimed as executed.
+
+### Fix Round 1 self-review
+
+The focused tests capture store page limits, snapshot recent-window limits,
+direct decision lookup without event reads, required canonical identity/title,
+missing-identity fail-closed behavior, truncation metadata, and full-page gap
+detection. Read-only routing and safe event/finding whitelists remain intact.
+The remaining limitation is that `openEpisodes()` is an existing unbounded
+read; the snapshot only exposes its bounded count and does not serialize the
+episode records. A later store contract can add a bounded count/read model if
+needed.

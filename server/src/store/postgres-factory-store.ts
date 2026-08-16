@@ -12,10 +12,17 @@ import {
   controlPlaneEventID,
   isoTimestamp,
   type AdmissionSnapshotID,
+  type LinearIssueID,
   type ShadowDecisionID,
 } from "../domain/ids.js";
 import { trackEpisode, type EpisodeTransition, type PollResult } from "../factory/episode-tracker.js";
-import type { CanonicalRecord, FactoryStore, ObserveIssueResult } from "./factory-store.js";
+import {
+  MAX_OBSERVATION_ISSUES,
+  MAX_STORE_EVENT_READ,
+  type CanonicalRecord,
+  type FactoryStore,
+  type ObserveIssueResult,
+} from "./factory-store.js";
 
 type PayloadRow<T> = Readonly<{ payload: T; payload_digest: string }>;
 type EventRow = Readonly<{
@@ -127,18 +134,47 @@ export class PostgresFactoryStore implements FactoryStore {
     return this.readCanonical("shadow_decisions", id);
   }
 
-  async eventsAfter(sequence: number): Promise<readonly ControlPlaneEvent[]> {
+  async latestIssueObservations(issueIDs: readonly LinearIssueID[]): Promise<readonly CanonicalRecord<LinearIssueObservation>[]> {
+    if (issueIDs.length > MAX_OBSERVATION_ISSUES) {
+      throw new Error(`observation issue query exceeds ${MAX_OBSERVATION_ISSUES} issues`);
+    }
+    if (issueIDs.length === 0) return [];
+    const result = await this.pool.query<PayloadRow<LinearIssueObservation>>(
+      `SELECT DISTINCT ON (issue_id) payload, payload_digest
+       FROM linear_issue_observations
+       WHERE issue_id = ANY($1::text[])
+       ORDER BY issue_id, observed_at DESC, source_revision DESC`,
+      [issueIDs],
+    );
+    return result.rows.map(canonicalFromRow);
+  }
+
+  async eventsAfter(sequence: number, limit = MAX_STORE_EVENT_READ): Promise<readonly ControlPlaneEvent[]> {
     if (!Number.isSafeInteger(sequence) || sequence < 0) {
       throw new Error("event sequence must be a non-negative safe integer");
     }
+    assertEventReadLimit(limit);
     const result = await this.pool.query<EventRow>(
       `SELECT id, sequence, occurred_at, kind, aggregate_type, aggregate_id, payload, payload_digest
        FROM control_plane_events
        WHERE sequence > $1
-       ORDER BY sequence ASC`,
-      [sequence],
+       ORDER BY sequence ASC
+       LIMIT $2`,
+      [sequence, limit],
     );
     return result.rows.map(eventFromRow);
+  }
+
+  async recentEvents(limit = MAX_STORE_EVENT_READ): Promise<readonly ControlPlaneEvent[]> {
+    assertEventReadLimit(limit);
+    const result = await this.pool.query<EventRow>(
+      `SELECT id, sequence, occurred_at, kind, aggregate_type, aggregate_id, payload, payload_digest
+       FROM control_plane_events
+       ORDER BY sequence DESC
+       LIMIT $1`,
+      [limit],
+    );
+    return result.rows.map(eventFromRow).reverse();
   }
 
   private async recordCanonical<T extends AdmissionSnapshot | ShadowDecision>(
@@ -367,4 +403,10 @@ function eventFromRow(row: EventRow): ControlPlaneEvent {
     payload: row.payload,
     payloadDigest: row.payload_digest,
   };
+}
+
+function assertEventReadLimit(limit: number): void {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_STORE_EVENT_READ) {
+    throw new Error(`event read limit must be between 1 and ${MAX_STORE_EVENT_READ}`);
+  }
 }
