@@ -6,6 +6,7 @@ import {
 } from "../../src/domain/shadow-evaluation-identity.js";
 import { admissionSnapshot } from "../support/factory-fixtures.js";
 import { admissionSnapshotID, isoTimestamp } from "../../src/domain/ids.js";
+import { implementationReservation } from "../support/factory-fixtures.js";
 
 describe("canonical shadow evaluation identity", () => {
   it("includes frozen scheduling facts but excludes provider IDs and volatile timestamps", () => {
@@ -33,5 +34,13 @@ describe("canonical shadow evaluation identity", () => {
     expect(changedCompetition).not.toBe(first);
     expect(canonicalShadowDecisionID(first, admissionSnapshotID("snapshot-a"))).toBe(canonicalShadowDecisionID(replay, admissionSnapshotID("snapshot-a")));
     expect(canonicalShadowDecisionID(changedCapacity, admissionSnapshotID("snapshot-a"))).not.toBe(canonicalShadowDecisionID(first, admissionSnapshotID("snapshot-a")));
+  });
+
+  it("canonicalizes active reservations as a set", () => {
+    const first = implementationReservation({ id: "reservation-a" as never, branch: "codex/FIL-1" });
+    const second = implementationReservation({ id: "reservation-b" as never, branch: "codex/FIL-2" });
+
+    expect(canonicalShadowEvaluationID({ capacity: 2, admissionSnapshotIDs: ["snapshot-a"], activeReservations: [first, second] }))
+      .toBe(canonicalShadowEvaluationID({ capacity: 2, admissionSnapshotIDs: ["snapshot-a"], activeReservations: [second, first] }));
   });
 });

@@ -148,11 +148,11 @@ export class PostgresFactoryStore implements FactoryStore {
          VALUES ($1, $2, $3, $4::jsonb, $5)
          ON CONFLICT (id) DO NOTHING
          RETURNING payload, payload_digest`,
-        [evaluation.id, evaluation.evaluatedAt, evaluation.capacity, JSON.stringify(evaluation), evaluationDigest(evaluation)],
+        [evaluation.id, evaluation.evaluatedAt, evaluation.capacity, JSON.stringify(evaluation), digest(evaluation)],
       );
       const canonical = inserted.rowCount === 1
         ? canonicalFromRow(inserted.rows[0]!)
-        : await this.requireMatchingCanonical<ShadowEvaluation>(client, "shadow_evaluations", evaluation.id, evaluationDigest(evaluation));
+        : await this.requireMatchingCanonical<ShadowEvaluation>(client, "shadow_evaluations", evaluation.id, digest(evaluation));
       if (inserted.rowCount === 1) {
         await this.appendEvent(client, "shadow_evaluation_recorded", "shadow_evaluation", evaluation.id, {
           evaluationID: evaluation.id,
@@ -193,7 +193,7 @@ export class PostgresFactoryStore implements FactoryStore {
 
   async latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null> {
     const result = await this.pool.query<PayloadRow<ShadowEvaluation>>(
-      "SELECT payload, payload_digest FROM shadow_evaluations ORDER BY created_at DESC, id DESC LIMIT 1",
+      "SELECT payload, payload_digest FROM shadow_evaluations ORDER BY materialization_sequence DESC LIMIT 1",
     );
     const row = result.rows[0];
     return row === undefined ? null : canonicalFromRow(row);
@@ -499,14 +499,6 @@ export class PostgresFactoryStore implements FactoryStore {
 
 function digest(value: unknown): string {
   return canonicalEvidenceDigest(value);
-}
-
-function evaluationDigest(evaluation: ShadowEvaluation): string {
-  return canonicalEvidenceDigest({
-    capacity: evaluation.capacity,
-    admissionSnapshotIDs: evaluation.admissionSnapshotIDs,
-    activeReservationsDigest: evaluation.activeReservationsDigest,
-  });
 }
 
 function canonicalFromRow<T>(row: PayloadRow<T>): CanonicalRecord<T> {

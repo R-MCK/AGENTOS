@@ -243,16 +243,33 @@ describe("PostgresFactoryStore", () => {
     await expect(store.recordShadowEvaluation({ ...evaluation, capacity: 2 }, [decision])).rejects.toThrow(/different payload digest/);
   });
 
+  it("rejects an empty evaluation replay when its exact persisted timestamp differs", async () => {
+    const evaluation = {
+      id: shadowEvaluationID("evaluation-empty-conflict"),
+      evaluatedAt: isoTimestamp("2026-08-16T09:00:00.000Z"),
+      capacity: 1,
+      admissionSnapshotIDs: [],
+      activeReservationsDigest: "a".repeat(64),
+    } as const;
+    await store.recordShadowEvaluation(evaluation, []);
+
+    await expect(store.recordShadowEvaluation({
+      ...evaluation,
+      evaluatedAt: isoTimestamp("2026-08-16T09:01:00.000Z"),
+    }, [])).rejects.toThrow(/different payload digest/);
+  });
+
   it("returns the most recently materialized complete evaluation when frozen facts share a source timestamp", async () => {
     await store.observeIssue(issue());
     const firstSnapshot = admissionSnapshot({ id: admissionSnapshotID("snapshot-latest-one") });
     const secondSnapshot = admissionSnapshot({ id: admissionSnapshotID("snapshot-latest-two"), baseSHA: "later-frozen-fact" });
     await store.recordAdmissionSnapshot(firstSnapshot);
     await store.recordAdmissionSnapshot(secondSnapshot);
-    const first = evaluationFor(firstSnapshot, "evaluation-latest-one");
-    const second = evaluationFor(secondSnapshot, "evaluation-latest-two");
+    const first = evaluationFor(firstSnapshot, "evaluation-latest-z");
+    const second = evaluationFor(secondSnapshot, "evaluation-latest-a");
     await store.recordShadowEvaluation(first, [decisionFor(first, firstSnapshot, "decision-latest-one")]);
     await store.recordShadowEvaluation(second, [decisionFor(second, secondSnapshot, "decision-latest-two")]);
+    await pool.query("UPDATE shadow_evaluations SET created_at = $1", [first.evaluatedAt]);
 
     expect((await store.latestCompleteShadowEvaluation())?.value.id).toBe(second.id);
   });

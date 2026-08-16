@@ -41,7 +41,7 @@ export function canonicalShadowEvaluationDigest(input: Readonly<{
   return canonicalEvidenceDigest({
     capacity: input.capacity,
     admissionSnapshotIDs: input.admissionSnapshotIDs,
-    activeReservations: input.activeReservations.map(schedulingReservation),
+    activeReservations: canonicalReservations(input.activeReservations),
   });
 }
 
@@ -53,7 +53,13 @@ export function canonicalShadowDecisionID(
 }
 
 export function canonicalReservationsDigest(reservations: readonly ImplementationReservation[]): string {
-  return canonicalEvidenceDigest(reservations.map(schedulingReservation));
+  return canonicalEvidenceDigest(canonicalReservations(reservations));
+}
+
+function canonicalReservations(reservations: readonly ImplementationReservation[]): readonly unknown[] {
+  return reservations
+    .map(schedulingReservation)
+    .sort((left, right) => canonicalEvidenceDigest(left).localeCompare(canonicalEvidenceDigest(right)));
 }
 
 function schedulingReservation(reservation: ImplementationReservation): unknown {

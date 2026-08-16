@@ -30,3 +30,12 @@ Completed in the Task 11 implementation/report commits on `codex/filecopia-facto
 - The review added a regression for changed frozen facts sharing one source timestamp; current selection uses durable materialization order rather than a hash tie-breaker.
 - Migration adds non-null links and intentionally fails closed if a pre-Task-11 database contains unlinked legacy decisions. This foundation has only isolated test databases; a separately approved production migration would need an explicit historical-backfill policy rather than fabricating links.
 - Cross-run active reservations remain deliberately deferred; their digest is modeled as an empty read-only input in this foundation and must be supplied by later approved execution work.
+
+## Fix Round 1 — exact evaluation payload and durable materialization order
+
+1. **RED:** the new identity regression showed reordered active reservations produced different evaluation IDs. The guarded PostgreSQL regressions showed an empty evaluation with the same ID but a changed `evaluatedAt` was silently replayed, and a same-timestamp latest query chose the lexically higher ID.
+2. **GREEN:** active reservations are canonicalised as a set before evaluation identity/digest generation. `shadow_evaluations.payload_digest` is now the canonical digest of the exact stored payload, including `evaluatedAt`, so the empty-batch changed-timestamp replay fails closed.
+3. **GREEN:** migration `003_shadow_evaluation_materialization_order.sql` adds a monotonic, unique materialization sequence. Latest evaluation selection orders solely by that sequence; the regression forces equal `created_at` values and proves the later materialization wins.
+4. **GREEN validation:** focused identity `3` tests; guarded PostgreSQL `13` tests; full unit `78` tests; guarded full integration `15` tests; guarded acceptance `1` test; typecheck, build, and diff check passed.
+
+No authority changed. The materialization sequence is persistence-only and is not exposed in HTTP DTOs.
