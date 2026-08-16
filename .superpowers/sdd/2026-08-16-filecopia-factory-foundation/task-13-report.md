@@ -52,7 +52,7 @@ local-service access only.
 ## Explicitly NOT RUN
 
 - `npm ci` (existing pinned dependencies were present).
-- **Historical pre-Fix-Round-1 state:** unqualified `npm run migrate` was not
+- **Historical pre-Task-13 / pre-Fix-Round-1 evidence:** unqualified `npm run migrate` was not
   run because it then defaulted to non-disposable `agentos`. The current CLI
   instead rejects a missing `DATABASE_URL` before connection.
 - Any migration/reset against the local `agentos` database; all migration tests
