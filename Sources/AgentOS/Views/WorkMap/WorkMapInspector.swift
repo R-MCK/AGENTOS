@@ -139,27 +139,16 @@ enum WorkMapInspectorContent: Equatable, Sendable {
 
     private static func safeMetadataRows(from metadata: [String: String]) -> [WorkMapMetadataRow] {
         var rows: [WorkMapMetadataRow] = []
-        appendStableReference(metadata["repository"], prefix: "repo", label: "Repository", repository: true, to: &rows)
-        appendStableReference(metadata["task"], prefix: "task", label: "Task", to: &rows)
-        appendStableReference(metadata["ticket"], prefix: "ticket", label: "Ticket", to: &rows)
-        appendStableReference(metadata["issue"], prefix: "issue", label: "Issue", to: &rows)
-        appendStableReference(metadata["runner"], prefix: "runner", label: "Runner", to: &rows)
-        appendMappedCode(metadata["agent"], label: "Agent", values: [
-            "builder": "Builder", "coordinator": "Coordinator", "reviewer": "Reviewer"
-        ], to: &rows)
-        appendMappedCode(metadata["gateType"], label: "Gate type", values: [
-            "human_approval": "Human approval", "policy": "Policy", "security": "Security", "test": "Test"
-        ], to: &rows)
-        appendMappedCode(metadata["artifactType"], label: "Artifact type", values: [
-            "build_report": "Build report", "change_set": "Change set", "pull_request": "Pull request",
-            "restricted_report": "Restricted report", "test_report": "Test report"
-        ], to: &rows)
-        appendMappedCode(metadata["model"], label: "Model", values: [
-            "gpt-5": "GPT-5", "gpt-5-codex": "GPT-5 Codex"
-        ], to: &rows)
-        appendMappedCode(metadata["authority"], label: "Authority", values: [
-            "operator": "Operator", "release_owner": "Release owner", "security_owner": "Security owner"
-        ], to: &rows)
+        appendMappedCode(metadata["repository"], label: "Repository", values: repositoryLabels, to: &rows)
+        appendMappedCode(metadata["task"], label: "Task", values: taskLabels, to: &rows)
+        appendMappedCode(metadata["ticket"], label: "Ticket", values: ticketLabels, to: &rows)
+        appendMappedCode(metadata["issue"], label: "Issue", values: issueLabels, to: &rows)
+        appendMappedCode(metadata["runner"], label: "Runner", values: runnerLabels, to: &rows)
+        appendMappedCode(metadata["agent"], label: "Agent", values: agentLabels, to: &rows)
+        appendMappedCode(metadata["gateType"], label: "Gate type", values: gateLabels, to: &rows)
+        appendMappedCode(metadata["artifactType"], label: "Artifact type", values: artifactLabels, to: &rows)
+        appendMappedCode(metadata["model"], label: "Model", values: modelLabels, to: &rows)
+        appendMappedCode(metadata["authority"], label: "Authority", values: authorityLabels, to: &rows)
         if let attempt = boundedInteger(metadata["retry"], range: 0...99) {
             rows.append(.init(label: "Attempt", value: String(attempt)))
         }
@@ -235,14 +224,6 @@ enum WorkMapInspectorContent: Equatable, Sendable {
         }
     }
 
-    private static func appendStableReference(
-        _ rawValue: String?, prefix: String, label: String, repository: Bool = false,
-        to rows: inout [WorkMapMetadataRow]
-    ) {
-        guard let rawValue, let value = stableReference(rawValue, prefix: prefix, repository: repository) else { return }
-        rows.append(.init(label: label, value: value))
-    }
-
     private static func appendMappedCode(
         _ rawValue: String?, label: String, values: [String: String], to rows: inout [WorkMapMetadataRow]
     ) {
@@ -260,18 +241,6 @@ enum WorkMapInspectorContent: Equatable, Sendable {
     private static func isSingleLine(_ value: String) -> Bool {
         !value.isEmpty && !value.contains("\n") && !value.contains("\r") &&
             !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
-    }
-
-    private static func stableReference(_ value: String, prefix: String, repository: Bool) -> String? {
-        guard isSingleLine(value), value.hasPrefix(prefix + ":") else { return nil }
-        let suffix = String(value.dropFirst(prefix.count + 1))
-        if repository {
-            let parts = suffix.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-            guard parts.count == 2, parts.allSatisfy(stableSegment) else { return nil }
-        } else {
-            guard stableSegment(suffix) else { return nil }
-        }
-        return suffix
     }
 
     private static func stableSegment(_ value: String) -> Bool {
@@ -297,7 +266,8 @@ enum WorkMapInspectorContent: Equatable, Sendable {
         case .commit:
             guard isCommitID(identifier, fullLength: false) else { return nil }
         case .report:
-            guard stableSegment(identifier) else { return nil }
+            guard let label = reportLabels[identifier] else { return nil }
+            return WorkMapEvidenceReference(kind: kind, identifier: label)
         }
         return WorkMapEvidenceReference(kind: kind, identifier: identifier)
     }
@@ -305,8 +275,33 @@ enum WorkMapInspectorContent: Equatable, Sendable {
     private static func isCommitID(_ value: String, fullLength: Bool) -> Bool {
         let length = value.count
         guard fullLength ? length == 40 : (7...40).contains(length) else { return false }
-        return value.range(of: #"^[0-9a-f]+$"#, options: .regularExpression) != nil
+        return value.range(of: #"^[0-9A-Fa-f]+$"#, options: .regularExpression) != nil
     }
+
+    private static let repositoryLabels = [
+        "repo:ryanmckay/AgentOS": "ryanmckay/AgentOS",
+        "repo:filecopia-com/dms": "filecopia-com/dms",
+        "repo:ryanmckay/Campaign-copilot": "ryanmckay/Campaign-copilot"
+    ]
+    private static let taskLabels = ["task:work-map": "Work Map"]
+    private static let ticketLabels = ["ticket:FIL-468": "FIL-468"]
+    private static let issueLabels = ["issue:277": "277"]
+    private static let runnerLabels = ["runner:mac-mini": "Mac mini"]
+    private static let agentLabels = [
+        "builder": "Builder", "coordinator": "Coordinator", "reviewer": "Reviewer"
+    ]
+    private static let authorityLabels = [
+        "operator": "Operator", "release_owner": "Release owner", "security_owner": "Security owner"
+    ]
+    private static let modelLabels = ["gpt-5": "GPT-5", "gpt-5-codex": "GPT-5 Codex"]
+    private static let gateLabels = [
+        "human_approval": "Human approval", "policy": "Policy", "security": "Security", "test": "Test"
+    ]
+    private static let artifactLabels = [
+        "build_report": "Build report", "change_set": "Change set", "pull_request": "Pull request",
+        "restricted_report": "Restricted report", "test_report": "Test report"
+    ]
+    private static let reportLabels = ["policy-check": "Policy check"]
 }
 
 struct WorkMapInspector: View {

@@ -87,7 +87,9 @@ struct WorkMapInspectorTests {
             id: "selected", kind: .taskRun, projectID: projectID, parentID: nil,
             title: "Selected", subtitle: "Task summary", status: .running, updatedAt: now,
             metadata: [
-                "ticket": "ticket:AGENT-6", "runner": "runner:mac-mini", "retry": "2",
+                "repository": "repo:filecopia-com/dms", "task": "task:work-map",
+                "ticket": "ticket:FIL-468", "issue": "issue:277",
+                "runner": "runner:mac-mini", "retry": "2",
                 "gateType": "policy", "artifactType": "pull_request", "model": "gpt-5-codex",
                 "agent": "builder", "authority": "release_owner", "elapsedSeconds": "125",
                 "activity": "validating", "evidence": "pr:42,commit:abcdef1,report:policy-check",
@@ -109,14 +111,17 @@ struct WorkMapInspectorTests {
             .init(label: "Attempt", value: "2"),
             .init(label: "Authority", value: "Release owner"),
             .init(label: "Gate type", value: "Policy"),
+            .init(label: "Issue", value: "277"),
             .init(label: "Model", value: "GPT-5 Codex"),
-            .init(label: "Runner", value: "mac-mini"),
-            .init(label: "Ticket", value: "AGENT-6")
+            .init(label: "Repository", value: "filecopia-com/dms"),
+            .init(label: "Runner", value: "Mac mini"),
+            .init(label: "Task", value: "Work Map"),
+            .init(label: "Ticket", value: "FIL-468")
         ])
         #expect(presentation.elapsedSeconds == 125)
         #expect(presentation.currentActivity?.text == "Validating")
         #expect(presentation.evidenceReferences.map(\.value) == [
-            "Commit abcdef1", "PR #42", "Report policy-check"
+            "Commit abcdef1", "PR #42", "Report Policy check"
         ])
         #expect(presentation.externalRecord?.label == "GitHub pull request #42")
         #expect(presentation.externalRecord?.url.absoluteString == "https://github.com/openai/agentos/pull/42")
@@ -170,6 +175,105 @@ struct WorkMapInspectorTests {
         #expect(presentation.currentActivity == nil)
         #expect(presentation.evidenceReferences.isEmpty)
         #expect(!String(reflecting: presentation).contains(unsafe))
+    }
+
+    @Test("Tagged credential-shaped and unknown codes are rejected", arguments: [
+        ("repository", "repo:sk-live-abc123"),
+        ("repository", "repo:apikey/session-key"),
+        ("task", "task:sk-live-abc123"),
+        ("task", "task:unknown-code"),
+        ("ticket", "ticket:sk-live-abc123"),
+        ("ticket", "ticket:eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature"),
+        ("issue", "issue:apikey"),
+        ("runner", "runner:session-key"),
+        ("agent", "sk-live-abc123"),
+        ("authority", "unknown_authority"),
+        ("model", "unknown_model"),
+        ("gateType", "unknown_gate"),
+        ("artifactType", "unknown_artifact"),
+        ("activity", "unknown_activity")
+    ])
+    func taggedCredentialCodesAreRejected(field: String, unsafe: String) throws {
+        let selected = WorkMapNode(
+            id: "tagged-unsafe", kind: .taskRun, projectID: projectID, parentID: nil,
+            title: "Safe task", subtitle: "Safe summary", status: .running, updatedAt: now,
+            metadata: [field: unsafe]
+        )
+        let presentation = try standard(WorkMapInspectorContent(
+            node: selected,
+            projection: WorkMapProjection(nodes: [selected], edges: []),
+            projectTitle: "AgentOS"
+        ))
+
+        #expect(presentation.metadataRows.isEmpty)
+        #expect(presentation.currentActivity == nil)
+        #expect(!String(reflecting: presentation).contains(unsafe))
+    }
+
+    @Test("Report references use a closed registry")
+    func reportReferenceRegistry() throws {
+        for unsafe in [
+            "report:sk-live-abc123", "report:apikey", "report:unknown-report",
+            "report:eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature"
+        ] {
+            let selected = WorkMapNode(
+                id: "unsafe-report", kind: .artifact, projectID: projectID, parentID: nil,
+                title: "Report", subtitle: "Safe summary", status: .completed, updatedAt: now,
+                metadata: ["evidence": unsafe]
+            )
+            let presentation = try standard(WorkMapInspectorContent(
+                node: selected,
+                projection: WorkMapProjection(nodes: [selected], edges: []),
+                projectTitle: "AgentOS"
+            ))
+            #expect(presentation.evidenceReferences.isEmpty)
+            #expect(!String(reflecting: presentation).contains(unsafe))
+        }
+    }
+
+    @Test("Preview fixture closed codes render fixed labels")
+    func previewFixtureRegistryCoverage() throws {
+        let snapshot = PreviewWorkMapFixture.snapshot(now: now)
+        let projection = WorkMapProjection(nodes: snapshot.nodes, edges: snapshot.edges)
+        let expectedRows: [WorkMapNodeID: WorkMapMetadataRow] = [
+            "project:agentos": .init(label: "Repository", value: "ryanmckay/AgentOS"),
+            "project:filecopia-dms": .init(label: "Repository", value: "filecopia-com/dms"),
+            "project:campaign-copilot": .init(label: "Repository", value: "ryanmckay/Campaign-copilot"),
+            "task:agentos:work-map": .init(label: "Task", value: "Work Map"),
+            "task:filecopia:upload-admission": .init(label: "Ticket", value: "FIL-468"),
+            "task:campaign:dispatch-hardening": .init(label: "Issue", value: "277"),
+            "attempt:filecopia:builder": .init(label: "Agent", value: "Builder"),
+            "attempt:filecopia:review": .init(label: "Agent", value: "Reviewer"),
+            "gate:filecopia:test": .init(label: "Gate type", value: "Test"),
+            "gate:filecopia:policy": .init(label: "Gate type", value: "Policy"),
+            "artifact:filecopia:pull-request": .init(label: "Artifact type", value: "Pull request"),
+            "runner:mac-mini": .init(label: "Runner", value: "Mac mini"),
+            "input:filecopia:release-owner": .init(label: "Authority", value: "Release owner")
+        ]
+
+        for (nodeID, expectedRow) in expectedRows {
+            let node = try #require(snapshot.nodes.first { $0.id == nodeID })
+            let presentation = try standard(WorkMapInspectorContent(
+                node: node, projection: projection, projectTitle: "Fixture project"
+            ))
+            #expect(presentation.metadataRows.contains(expectedRow))
+        }
+    }
+
+    @Test("PR and mixed-case commit references are structural")
+    func structuralEvidenceReferences() throws {
+        let selected = WorkMapNode(
+            id: "evidence", kind: .artifact, projectID: projectID, parentID: nil,
+            title: "Evidence", subtitle: "Safe summary", status: .completed, updatedAt: now,
+            metadata: ["evidence": "pr:7,commit:AbCdEf1"]
+        )
+        let presentation = try standard(WorkMapInspectorContent(
+            node: selected,
+            projection: WorkMapProjection(nodes: [selected], edges: []),
+            projectTitle: "AgentOS"
+        ))
+
+        #expect(presentation.evidenceReferences.map(\.value) == ["Commit AbCdEf1", "PR #7"])
     }
 
     @Test("Unknown activity and evidence codes are rejected")
