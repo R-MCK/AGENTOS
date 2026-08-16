@@ -1,0 +1,89 @@
+<style>
+  .stage { background:#101419; border:1px solid #303842; border-radius:14px; padding:14px; min-height:400px; }
+  .stage-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .stage-head strong { color:#f0f3f6; font:600 13px -apple-system,BlinkMacSystemFont,sans-serif; }
+  .toolbar { display:flex; gap:7px; }
+  .chip { color:#aeb7c1; background:#20262d; border:1px solid #343d47; border-radius:7px; padding:5px 8px; font:10px -apple-system,BlinkMacSystemFont,sans-serif; }
+  .chip.active { color:#d9f0ff; border-color:#258bd0; background:#162b3a; }
+  .stage svg { width:100%; height:335px; display:block; }
+  .edge { stroke:#58636f; stroke-width:2; fill:none; }
+  .edge-live { stroke:#32a9ff; stroke-width:3; fill:none; }
+  .edge-block { stroke:#f5a340; stroke-width:2.5; fill:none; stroke-dasharray:5 4; }
+  .cluster { fill:#181e24; stroke:#38424d; stroke-width:1.4; }
+  .project { fill:#242b33; stroke:#687481; stroke-width:1.5; }
+  .project-live { fill:#172b39; stroke:#32a9ff; stroke-width:2.3; }
+  .node { fill:#252c34; stroke:#66717d; stroke-width:1.3; }
+  .agent { fill:#172c3d; stroke:#32a9ff; stroke-width:2; }
+  .gate { fill:#30243a; stroke:#c96dff; stroke-width:1.8; }
+  .blocked { fill:#34291d; stroke:#f5a340; stroke-width:1.8; }
+  .done { fill:#1d2722; stroke:#4d9365; stroke-width:1.2; opacity:.58; }
+  .inspector { fill:#1a2027; stroke:#3b4651; stroke-width:1.3; }
+  .stage text { fill:#e8edf2; font:10px -apple-system,BlinkMacSystemFont,sans-serif; }
+  .stage .muted { fill:#97a2ad; font-size:8px; }
+  .stage .label { fill:#9ba6b1; font-size:8px; letter-spacing:.8px; }
+  .callout { margin-top:14px; padding:12px 14px; background:#171c22; border:1px solid #303842; border-radius:10px; color:#aeb7c1; font-size:13px; }
+</style>
+
+<h2>Work Map · two-level interaction design</h2>
+<p class="subtitle">Level 1 answers “what is in play across my projects?” Level 2 answers “who is doing what, through which gate, and what is connected?”</p>
+
+<div class="split">
+  <div class="stage">
+    <div class="stage-head">
+      <strong>Level 1 · Project constellation</strong>
+      <div class="toolbar"><span class="chip active">Live</span><span class="chip">24h</span><span class="chip">All history</span></div>
+    </div>
+    <svg viewBox="0 0 500 335" aria-label="Cross-project constellation">
+      <path class="edge-live" d="M250 165 C190 135 165 104 123 88 M250 165 C322 131 350 98 395 80"/>
+      <path class="edge" d="M250 165 C190 207 166 239 115 253 M250 165 C318 204 350 236 404 251"/>
+      <path class="edge-block" d="M123 88 C215 48 300 49 395 80"/>
+      <circle class="project-live" cx="250" cy="165" r="49"/><text x="229" y="158">AgentOS</text><text x="222" y="173" class="muted">2 active agents</text><text x="225" y="186" class="muted">1 human gate</text>
+      <rect class="project-live" x="66" y="55" width="114" height="66" rx="16"/><text x="91" y="80">FileCopia DMS</text><text x="91" y="95" class="muted">3 tasks · 2 agents</text><text x="91" y="108" class="muted">security gate active</text>
+      <rect class="project" x="339" y="48" width="112" height="65" rx="16"/><text x="359" y="74">Campaign Copilot</text><text x="359" y="89" class="muted">1 task · running</text><text x="359" y="102" class="muted">tests passing</text>
+      <rect class="project" x="63" y="223" width="104" height="58" rx="16"/><text x="91" y="248">Portfolio</text><text x="85" y="264" class="muted">awaiting input</text>
+      <rect class="done" x="350" y="222" width="108" height="58" rx="16"/><text x="377" y="247">Stackroom</text><text x="374" y="263" class="muted">last run 3d ago</text>
+      <circle class="agent" cx="204" cy="121" r="13"/><text x="199" y="125" class="muted">A</text>
+      <circle class="gate" cx="314" cy="126" r="13"/><text x="309" y="130" class="muted">G</text>
+      <text x="18" y="317" class="muted">Click project → enter its structured graph · drag projects to explore relationships</text>
+    </svg>
+  </div>
+
+  <div class="stage">
+    <div class="stage-head">
+      <strong>Level 2 · Focused project graph</strong>
+      <div class="toolbar"><span class="chip active">Live</span><span class="chip">Status</span><span class="chip">Agents</span><span class="chip">Gates</span></div>
+    </div>
+    <svg viewBox="0 0 500 335" aria-label="Focused project workflow graph">
+      <rect class="cluster" x="8" y="35" width="93" height="275" rx="12"/><text x="20" y="54" class="label">TASK RUNS</text>
+      <rect class="project-live" x="20" y="70" width="69" height="38" rx="9"/><text x="32" y="88">FIL-468</text><text x="32" y="100" class="muted">running</text>
+      <rect class="done" x="20" y="121" width="69" height="33" rx="9"/><text x="32" y="141">FIL-436</text>
+      <rect class="node" x="20" y="168" width="69" height="33" rx="9"/><text x="32" y="188">FIL-440</text>
+      <rect class="node" x="20" y="229" width="69" height="23" rx="8"/><text x="37" y="244" class="muted">+ 18 history</text>
+
+      <text x="119" y="54" class="label">AGENTS + SUBAGENTS</text>
+      <path class="edge-live" d="M89 89 C121 89 125 91 151 91 M213 91 C237 91 240 68 266 68 M213 91 C239 91 240 127 266 127"/>
+      <path class="edge-block" d="M318 127 C338 127 338 168 360 168"/>
+      <path class="edge-live" d="M318 68 H360"/>
+      <rect class="agent" x="151" y="67" width="62" height="48" rx="12"/><text x="166" y="86">Builder</text><text x="167" y="100" class="muted">working</text>
+      <circle class="agent" cx="242" cy="102" r="16"/><text x="234" y="105" class="muted">sub</text>
+      <rect class="gate" x="266" y="48" width="52" height="39" rx="10"/><text x="279" y="66">Tests</text><text x="278" y="78" class="muted">active</text>
+      <rect class="blocked" x="266" y="107" width="52" height="39" rx="10"/><text x="277" y="125">Policy</text><text x="275" y="137" class="muted">blocked</text>
+      <rect class="node" x="360" y="51" width="47" height="34" rx="9"/><text x="374" y="72">PR</text>
+      <rect class="blocked" x="360" y="150" width="47" height="36" rx="9"/><text x="370" y="166">Input</text><text x="369" y="178" class="muted">Ryan</text>
+
+      <rect class="inspector" x="416" y="35" width="76" height="275" rx="11"/><text x="428" y="56" class="label">INSPECTOR</text><text x="428" y="82">Builder</text><text x="428" y="99" class="muted">Codex</text><text x="428" y="116" class="muted">Attempt 2</text><text x="428" y="133" class="muted">12m elapsed</text><text x="428" y="164" class="muted">Working on</text><text x="428" y="180" class="muted">atomic upload</text><text x="428" y="193" class="muted">admission</text><text x="428" y="226" class="muted">◉ Follow</text><text x="428" y="244" class="muted">⌖ Focus</text><text x="428" y="262" class="muted">⌘ Pin</text>
+      <text x="118" y="303" class="muted">Drag freely · connected nodes yield · edges remain attached · pin optional</text>
+    </svg>
+  </div>
+</div>
+
+<div class="callout"><strong>Interaction contract:</strong> single-click selects and opens the stable inspector; double-click focuses and expands the local subgraph; dragging is 1:1 and physics-aware; pinning preserves a useful position; Reset Layout restores the canonical structure. Full history remains queryable but filters determine what is drawn.</div>
+
+<div class="options" style="margin-top:16px">
+  <div class="option" data-choice="approve-experience" onclick="toggleSelect(this)">
+    <div class="letter">✓</div><div class="content"><h3>Approve this experience model</h3><p>Continue to graph entities, relationship types, and live-state rules.</p></div>
+  </div>
+  <div class="option" data-choice="revise-experience" onclick="toggleSelect(this)">
+    <div class="letter">↺</div><div class="content"><h3>Revise it</h3><p>Tell me what should feel or behave differently.</p></div>
+  </div>
+</div>

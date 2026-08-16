@@ -1,0 +1,17 @@
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/App/AgentOSApp.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/AppSection.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/ControlPlaneRecords.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/TaskRecord.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/MetricCard.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/StatusPill.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/SurfaceCard.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ContentView.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/DashboardView.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/InboxView.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/NewTaskSheet.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ProjectsView.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/RunnersView.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/SidebarView.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskDetailView.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskWorkspaceView.swift

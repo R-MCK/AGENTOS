@@ -1,0 +1,12 @@
+{
+  "": {
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/primary.swiftdeps"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.derived/runner.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/runner.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/runner.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/runner~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/runner.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/runner.dia"
+  }
+}

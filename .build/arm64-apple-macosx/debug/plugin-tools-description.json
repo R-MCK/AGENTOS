@@ -1,0 +1,998 @@
+{
+  "builtTestProducts" : [
+    {
+      "binaryPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.xctest/Contents/MacOS/AgentOSPackageTests",
+      "packagePath" : "/Users/ryanmckay/Documents/Projects/AgentOS",
+      "productName" : "AgentOSPackageTests"
+    }
+  ],
+  "copyCommands" : {
+
+  },
+  "explicitTargetDependencyImportCheckingMode" : {
+    "none" : {
+
+    }
+  },
+  "generatedSourceTargetSet" : [
+
+  ],
+  "pluginDescriptions" : [
+
+  ],
+  "swiftCommands" : {
+    "C.AgentOS-arm64-apple-macosx-debug.module" : {
+      "executable" : "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc",
+      "fileList" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/sources",
+      "importPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules",
+      "inputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/App/AgentOSApp.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/AppSection.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/ControlPlaneRecords.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/TaskRecord.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/MetricCard.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/StatusPill.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/SurfaceCard.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ContentView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/DashboardView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/InboxView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/NewTaskSheet.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ProjectsView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/RunnersView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/SidebarView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskDetailView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskWorkspaceView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/sources"
+        }
+      ],
+      "isLibrary" : false,
+      "moduleName" : "AgentOS",
+      "moduleOutputPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules/AgentOS.swiftmodule",
+      "objects" : [
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSApp.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AppSection.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ControlPlaneRecords.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ContentView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/DashboardView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/InboxView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/NewTaskSheet.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/RunnersView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SidebarView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskDetailView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.swift.o"
+      ],
+      "otherArguments" : [
+        "-target",
+        "arm64-apple-macosx14.0",
+        "-incremental",
+        "-enable-batch-mode",
+        "-serialize-diagnostics",
+        "-index-store-path",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/index/store",
+        "-Onone",
+        "-enable-testing",
+        "-j18",
+        "-DSWIFT_PACKAGE",
+        "-DDEBUG",
+        "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE",
+        "-module-cache-path",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/ModuleCache",
+        "-parseable-output",
+        "-Xfrontend",
+        "-entry-point-function-name",
+        "-Xfrontend",
+        "AgentOS_main",
+        "-swift-version",
+        "6",
+        "-plugin-path",
+        "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
+        "-sdk",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+        "-F",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+        "-I",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+        "-L",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+        "-g",
+        "-Xcc",
+        "-isysroot",
+        "-Xcc",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+        "-Xcc",
+        "-F",
+        "-Xcc",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+        "-Xcc",
+        "-fPIC",
+        "-Xcc",
+        "-g",
+        "-package-name",
+        "agentos"
+      ],
+      "outputFileMapPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/output-file-map.json",
+      "outputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSApp.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AppSection.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ControlPlaneRecords.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ContentView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/DashboardView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/InboxView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/NewTaskSheet.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/RunnersView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SidebarView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskDetailView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules/AgentOS.swiftmodule"
+        }
+      ],
+      "prepareForIndexing" : false,
+      "sources" : [
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/App/AgentOSApp.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/AppSection.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/ControlPlaneRecords.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/TaskRecord.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/MetricCard.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/StatusPill.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/SurfaceCard.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ContentView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/DashboardView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/InboxView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/NewTaskSheet.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ProjectsView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/RunnersView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/SidebarView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskDetailView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskWorkspaceView.swift"
+      ],
+      "tempsPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build",
+      "wholeModuleOptimization" : false
+    },
+    "C.AgentOSPackageTests-arm64-apple-macosx-debug.module" : {
+      "executable" : "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc",
+      "fileList" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/sources",
+      "importPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules",
+      "inputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.derived/runner.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules/AgentOSTests.swiftmodule"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/sources"
+        }
+      ],
+      "isLibrary" : true,
+      "moduleName" : "AgentOSPackageTests",
+      "moduleOutputPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules/AgentOSPackageTests.swiftmodule",
+      "objects" : [
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/runner.swift.o"
+      ],
+      "otherArguments" : [
+        "-target",
+        "arm64-apple-macosx14.0",
+        "-incremental",
+        "-enable-batch-mode",
+        "-serialize-diagnostics",
+        "-index-store-path",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/index/store",
+        "-Onone",
+        "-enable-testing",
+        "-Xfrontend",
+        "-enable-cross-import-overlays",
+        "-j18",
+        "-DSWIFT_PACKAGE",
+        "-DDEBUG",
+        "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE",
+        "-module-cache-path",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/ModuleCache",
+        "-parseable-output",
+        "-parse-as-library",
+        "-emit-objc-header",
+        "-emit-objc-header-path",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/include/AgentOSPackageTests-Swift.h",
+        "-plugin-path",
+        "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
+        "-sdk",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+        "-F",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+        "-I",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+        "-L",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+        "-g",
+        "-Xcc",
+        "-isysroot",
+        "-Xcc",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+        "-Xcc",
+        "-F",
+        "-Xcc",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+        "-Xcc",
+        "-fPIC",
+        "-Xcc",
+        "-g",
+        "-package-name",
+        "agentos"
+      ],
+      "outputFileMapPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/output-file-map.json",
+      "outputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/runner.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules/AgentOSPackageTests.swiftmodule"
+        }
+      ],
+      "prepareForIndexing" : false,
+      "sources" : [
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.derived/runner.swift"
+      ],
+      "tempsPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build",
+      "wholeModuleOptimization" : false
+    },
+    "C.AgentOSTests-arm64-apple-macosx-debug.module" : {
+      "executable" : "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc",
+      "fileList" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/sources",
+      "importPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules",
+      "inputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/AgentOSStoreTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/sources"
+        }
+      ],
+      "isLibrary" : true,
+      "moduleName" : "AgentOSTests",
+      "moduleOutputPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules/AgentOSTests.swiftmodule",
+      "objects" : [
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/AgentOSStoreTests.swift.o"
+      ],
+      "otherArguments" : [
+        "-target",
+        "arm64-apple-macosx14.0",
+        "-incremental",
+        "-enable-batch-mode",
+        "-serialize-diagnostics",
+        "-index-store-path",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/index/store",
+        "-Onone",
+        "-enable-testing",
+        "-Xfrontend",
+        "-enable-cross-import-overlays",
+        "-j18",
+        "-DSWIFT_PACKAGE",
+        "-DDEBUG",
+        "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE",
+        "-module-cache-path",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/ModuleCache",
+        "-parseable-output",
+        "-parse-as-library",
+        "-swift-version",
+        "6",
+        "-plugin-path",
+        "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
+        "-sdk",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+        "-F",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+        "-I",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+        "-L",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+        "-g",
+        "-Xcc",
+        "-isysroot",
+        "-Xcc",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+        "-Xcc",
+        "-F",
+        "-Xcc",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+        "-Xcc",
+        "-fPIC",
+        "-Xcc",
+        "-g",
+        "-package-name",
+        "agentos"
+      ],
+      "outputFileMapPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/output-file-map.json",
+      "outputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/AgentOSStoreTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules/AgentOSTests.swiftmodule"
+        }
+      ],
+      "prepareForIndexing" : false,
+      "sources" : [
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/AgentOSStoreTests.swift"
+      ],
+      "tempsPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build",
+      "wholeModuleOptimization" : false
+    }
+  },
+  "swiftFrontendCommands" : {
+
+  },
+  "swiftTargetScanArgs" : {
+    "AgentOS" : [
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc",
+      "-module-name",
+      "AgentOS",
+      "-package-name",
+      "agentos",
+      "-c",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/App/AgentOSApp.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/AppSection.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/ControlPlaneRecords.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/TaskRecord.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/MetricCard.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/StatusPill.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/SurfaceCard.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ContentView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/DashboardView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/InboxView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/NewTaskSheet.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ProjectsView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/RunnersView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/SidebarView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskDetailView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskWorkspaceView.swift",
+      "-I",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules",
+      "-target",
+      "arm64-apple-macosx14.0",
+      "-incremental",
+      "-enable-batch-mode",
+      "-serialize-diagnostics",
+      "-index-store-path",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/index/store",
+      "-Onone",
+      "-enable-testing",
+      "-j18",
+      "-DSWIFT_PACKAGE",
+      "-DDEBUG",
+      "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE",
+      "-module-cache-path",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/ModuleCache",
+      "-parseable-output",
+      "-Xfrontend",
+      "-entry-point-function-name",
+      "-Xfrontend",
+      "AgentOS_main",
+      "-swift-version",
+      "6",
+      "-plugin-path",
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
+      "-sdk",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+      "-F",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+      "-I",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-L",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-g",
+      "-Xcc",
+      "-isysroot",
+      "-Xcc",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+      "-Xcc",
+      "-F",
+      "-Xcc",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+      "-Xcc",
+      "-fPIC",
+      "-Xcc",
+      "-g",
+      "-package-name",
+      "agentos",
+      "-driver-use-frontend-path",
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"
+    ],
+    "AgentOSPackageTests" : [
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc",
+      "-module-name",
+      "AgentOSPackageTests",
+      "-package-name",
+      "agentos",
+      "-c",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.derived/runner.swift",
+      "-I",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules",
+      "-target",
+      "arm64-apple-macosx14.0",
+      "-incremental",
+      "-enable-batch-mode",
+      "-serialize-diagnostics",
+      "-index-store-path",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/index/store",
+      "-Onone",
+      "-enable-testing",
+      "-Xfrontend",
+      "-enable-cross-import-overlays",
+      "-j18",
+      "-DSWIFT_PACKAGE",
+      "-DDEBUG",
+      "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE",
+      "-module-cache-path",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/ModuleCache",
+      "-parseable-output",
+      "-parse-as-library",
+      "-emit-objc-header",
+      "-emit-objc-header-path",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/include/AgentOSPackageTests-Swift.h",
+      "-plugin-path",
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
+      "-sdk",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+      "-F",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+      "-I",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-L",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-g",
+      "-Xcc",
+      "-isysroot",
+      "-Xcc",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+      "-Xcc",
+      "-F",
+      "-Xcc",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+      "-Xcc",
+      "-fPIC",
+      "-Xcc",
+      "-g",
+      "-package-name",
+      "agentos",
+      "-driver-use-frontend-path",
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"
+    ],
+    "AgentOSTests" : [
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc",
+      "-module-name",
+      "AgentOSTests",
+      "-package-name",
+      "agentos",
+      "-c",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/AgentOSStoreTests.swift",
+      "-I",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules",
+      "-target",
+      "arm64-apple-macosx14.0",
+      "-incremental",
+      "-enable-batch-mode",
+      "-serialize-diagnostics",
+      "-index-store-path",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/index/store",
+      "-Onone",
+      "-enable-testing",
+      "-Xfrontend",
+      "-enable-cross-import-overlays",
+      "-j18",
+      "-DSWIFT_PACKAGE",
+      "-DDEBUG",
+      "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE",
+      "-module-cache-path",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/ModuleCache",
+      "-parseable-output",
+      "-parse-as-library",
+      "-swift-version",
+      "6",
+      "-plugin-path",
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
+      "-sdk",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+      "-F",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+      "-I",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-L",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-g",
+      "-Xcc",
+      "-isysroot",
+      "-Xcc",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+      "-Xcc",
+      "-F",
+      "-Xcc",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+      "-Xcc",
+      "-fPIC",
+      "-Xcc",
+      "-g",
+      "-package-name",
+      "agentos",
+      "-driver-use-frontend-path",
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"
+    ]
+  },
+  "targetDependencyMap" : {
+    "AgentOS" : [
+
+    ],
+    "AgentOSPackageTests" : [
+      "AgentOSTests",
+      "AgentOS"
+    ],
+    "AgentOSTests" : [
+      "AgentOS"
+    ]
+  },
+  "testDiscoveryCommands" : {
+
+  },
+  "testEntryPointCommands" : {
+    "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.derived/runner.swift" : {
+      "inputs" : [
+
+      ],
+      "outputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.derived/runner.swift"
+        }
+      ]
+    }
+  },
+  "traitConfiguration" : {
+    "default" : {
+
+    }
+  },
+  "writeCommands" : {
+    "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS-entitlement.plist" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<entitlement-plist>"
+        },
+        {
+          "kind" : "virtual",
+          "name" : "<com.apple.security.get-task-allow>"
+        }
+      ],
+      "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS-entitlement.plist"
+    },
+    "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/sources" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<sources-file-list>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/App/AgentOSApp.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/AppSection.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/ControlPlaneRecords.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/TaskRecord.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/MetricCard.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/StatusPill.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/SurfaceCard.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ContentView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/DashboardView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/InboxView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/NewTaskSheet.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ProjectsView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/RunnersView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/SidebarView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskDetailView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskWorkspaceView.swift"
+        }
+      ],
+      "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/sources"
+    },
+    "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.product/Objects.LinkFileList" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<link-file-list>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSApp.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AppSection.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ContentView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ControlPlaneRecords.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/DashboardView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/InboxView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/NewTaskSheet.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/RunnersView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SidebarView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskDetailView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.swift.o"
+        }
+      ],
+      "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.product/Objects.LinkFileList"
+    },
+    "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/sources" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<sources-file-list>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.derived/runner.swift"
+        }
+      ],
+      "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/sources"
+    },
+    "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.product/Objects.LinkFileList" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<link-file-list>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSApp.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AppSection.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ContentView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ControlPlaneRecords.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/DashboardView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/InboxView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/NewTaskSheet.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/RunnersView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SidebarView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskDetailView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/runner.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/AgentOSStoreTests.swift.o"
+        }
+      ],
+      "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.product/Objects.LinkFileList"
+    },
+    "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/sources" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<sources-file-list>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/AgentOSStoreTests.swift"
+        }
+      ],
+      "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/sources"
+    },
+    "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt" : {
+      "alwaysOutOfDate" : true,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<swift-get-version>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"
+        }
+      ],
+      "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
+    }
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "": {
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/primary.swiftdeps"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/App/AgentOSApp.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSApp.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSApp.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSApp~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSApp.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSApp.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/AppSection.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AppSection.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AppSection.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AppSection~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AppSection.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AppSection.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/ControlPlaneRecords.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ControlPlaneRecords.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ControlPlaneRecords.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ControlPlaneRecords~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ControlPlaneRecords.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ControlPlaneRecords.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/TaskRecord.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/MetricCard.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/StatusPill.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/SurfaceCard.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ContentView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ContentView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ContentView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ContentView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ContentView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ContentView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/DashboardView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/DashboardView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/DashboardView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/DashboardView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/DashboardView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/DashboardView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/InboxView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/InboxView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/InboxView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/InboxView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/InboxView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/InboxView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/NewTaskSheet.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/NewTaskSheet.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/NewTaskSheet.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/NewTaskSheet~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/NewTaskSheet.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/NewTaskSheet.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/ProjectsView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/RunnersView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/RunnersView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/RunnersView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/RunnersView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/RunnersView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/RunnersView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/SidebarView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SidebarView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SidebarView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SidebarView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SidebarView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SidebarView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskDetailView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskDetailView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskDetailView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskDetailView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskDetailView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskDetailView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskWorkspaceView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.dia"
+  }
+}

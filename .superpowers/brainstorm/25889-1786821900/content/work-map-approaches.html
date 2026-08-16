@@ -1,0 +1,88 @@
+<style>
+  .map-card svg { width: 100%; height: 230px; display: block; background: #12161b; border-radius: 12px; }
+  .map-card .node { fill: #242b33; stroke: #66707c; stroke-width: 1.5; }
+  .map-card .node-live { fill: #162d40; stroke: #39a7ff; stroke-width: 2; }
+  .map-card .node-gate { fill: #32273d; stroke: #c86cff; stroke-width: 1.5; }
+  .map-card .node-done { fill: #1b2722; stroke: #4fa66d; stroke-width: 1.2; opacity: .62; }
+  .map-card .edge { stroke: #59636e; stroke-width: 2; fill: none; }
+  .map-card .edge-live { stroke: #39a7ff; stroke-width: 3; fill: none; }
+  .map-card text { fill: #e7ebef; font: 11px -apple-system, BlinkMacSystemFont, sans-serif; }
+  .map-card .tiny { fill: #9aa4af; font-size: 9px; }
+  .approach-note { margin-top: 8px; color: var(--muted, #8f98a3); font-size: 13px; }
+</style>
+
+<h2>How should the Work Map organise execution?</h2>
+<p class="subtitle">All three support full history, nested agents/subagents, typed connections, and project filtering. Click the spatial model that feels closest.</p>
+
+<div class="cards">
+  <div class="card map-card" data-choice="workflow-lanes" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <svg viewBox="0 0 360 230" aria-label="Workflow lanes mockup">
+        <text x="18" y="23" class="tiny">TASK</text><text x="105" y="23" class="tiny">AGENTS</text><text x="210" y="23" class="tiny">GATES</text><text x="302" y="23" class="tiny">OUTPUT</text>
+        <path class="edge-live" d="M72 66 H112 M176 66 H218 M274 66 H305" />
+        <rect class="node-live" x="16" y="48" rx="9" width="58" height="36"/><text x="28" y="70">FIL-468</text>
+        <rect class="node-live" x="112" y="45" rx="9" width="64" height="42"/><text x="124" y="64">Builder</text><text x="124" y="77" class="tiny">running</text>
+        <rect class="node-gate" x="218" y="46" rx="9" width="58" height="40"/><text x="230" y="64">Tests</text><text x="230" y="77" class="tiny">active</text>
+        <rect class="node" x="305" y="49" rx="9" width="40" height="34"/><text x="316" y="70">PR</text>
+        <path class="edge" d="M72 135 H112 M176 135 H218 M274 135 H305" />
+        <rect class="node-done" x="16" y="117" rx="9" width="58" height="36"/><text x="28" y="139">FIL-436</text>
+        <rect class="node-done" x="112" y="114" rx="9" width="64" height="42"/><text x="124" y="133">Review</text><text x="124" y="146" class="tiny">done</text>
+        <rect class="node-done" x="218" y="115" rx="9" width="58" height="40"/><text x="229" y="139">Security</text>
+        <rect class="node-done" x="305" y="118" rx="9" width="40" height="34"/><text x="316" y="139">PR</text>
+        <text x="18" y="201" class="tiny">Time and state read left → right</text>
+      </svg>
+    </div>
+    <div class="card-body">
+      <h3>A · Workflow lanes</h3>
+      <p>n8n-like task lanes with predictable stage columns.</p>
+      <p class="approach-note">Strongest for tracing progress; weakest for discovering cross-task and cross-agent relationships.</p>
+    </div>
+  </div>
+
+  <div class="card map-card" data-choice="free-constellation" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <svg viewBox="0 0 360 230" aria-label="Free constellation mockup">
+        <path class="edge" d="M178 105 L75 55 M178 105 L291 52 M178 105 L75 172 M178 105 L292 174 M75 55 L46 116 M291 52 L325 108 M75 172 L147 196 M292 174 L220 199" />
+        <path class="edge-live" d="M178 105 L245 126 M245 126 L292 174" />
+        <circle class="node-live" cx="178" cy="105" r="34"/><text x="154" y="103">AgentOS</text><text x="158" y="118" class="tiny">3 active</text>
+        <circle class="node" cx="75" cy="55" r="27"/><text x="56" y="58">Task A</text>
+        <circle class="node-gate" cx="291" cy="52" r="25"/><text x="275" y="55">Gate</text>
+        <circle class="node-done" cx="75" cy="172" r="27"/><text x="55" y="175">Task B</text>
+        <circle class="node-live" cx="292" cy="174" r="29"/><text x="275" y="171">Agent</text><text x="274" y="184" class="tiny">running</text>
+        <circle class="node-live" cx="245" cy="126" r="18"/><text x="232" y="129" class="tiny">sub</text>
+        <circle class="node" cx="46" cy="116" r="17"/><circle class="node" cx="325" cy="108" r="17"/><circle class="node-done" cx="147" cy="196" r="15"/><circle class="node-done" cx="220" cy="199" r="15"/>
+      </svg>
+    </div>
+    <div class="card-body">
+      <h3>B · Free constellation</h3>
+      <p>Obsidian-like graph with every relationship visible spatially.</p>
+      <p class="approach-note">Strongest for exploration; full history can become tangled and positions may shift between visits.</p>
+    </div>
+  </div>
+
+  <div class="card map-card" data-choice="structured-constellation" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <svg viewBox="0 0 360 230" aria-label="Structured constellation mockup">
+        <rect x="10" y="12" width="340" height="206" rx="13" fill="#151a20" stroke="#343c46"/>
+        <text x="24" y="34" class="tiny">FILECOPIA DMS · FOCUSED PROJECT</text>
+        <rect x="22" y="49" width="88" height="147" rx="12" fill="#1a2027" stroke="#3b444f"/>
+        <text x="34" y="70">Task runs</text>
+        <rect class="node-live" x="32" y="82" rx="8" width="68" height="34"/><text x="45" y="103">FIL-468</text>
+        <rect class="node-done" x="32" y="127" rx="8" width="68" height="30"/><text x="45" y="146">FIL-436</text>
+        <rect class="node" x="32" y="167" rx="8" width="68" height="20"/><text x="49" y="181" class="tiny">+ 12 older</text>
+        <path class="edge-live" d="M100 99 C132 99 127 78 151 78 M100 99 C132 99 127 127 151 127 M207 78 H245 M207 127 H245 M295 102 H323" />
+        <rect class="node-live" x="151" y="58" rx="10" width="56" height="40"/><text x="161" y="76">Builder</text><text x="164" y="89" class="tiny">running</text>
+        <rect class="node-live" x="151" y="108" rx="10" width="56" height="40"/><text x="162" y="126">Review</text><text x="166" y="139" class="tiny">queued</text>
+        <rect class="node-gate" x="245" y="61" rx="10" width="50" height="34"/><text x="257" y="82">Tests</text>
+        <rect class="node-gate" x="245" y="111" rx="10" width="50" height="34"/><text x="254" y="132">Policy</text>
+        <rect class="node" x="323" y="86" rx="8" width="23" height="34"/><text x="328" y="107" class="tiny">PR</text>
+        <text x="145" y="182" class="tiny">Stable task anchors · expandable agent clusters</text>
+      </svg>
+    </div>
+    <div class="card-body">
+      <h3>C · Structured constellation</h3>
+      <p>Stable task anchors with expandable agent clusters and directional gates.</p>
+      <p class="approach-note">Recommended: keeps n8n clarity while preserving Obsidian-style relationship discovery.</p>
+    </div>
+  </div>
+</div>

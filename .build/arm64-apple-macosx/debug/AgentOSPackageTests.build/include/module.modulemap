@@ -1,0 +1,3 @@
+module AgentOSPackageTests {
+    header "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/include/AgentOSPackageTests-Swift.h"
+}

@@ -1,0 +1,70 @@
+<style>
+  .arch { background:#101419; border:1px solid #303842; border-radius:14px; padding:18px; }
+  .arch svg { width:100%; height:420px; display:block; }
+  .box { fill:#1d242b; stroke:#4a5662; stroke-width:1.4; }
+  .box-blue { fill:#172c3b; stroke:#32a9ff; stroke-width:1.8; }
+  .box-purple { fill:#30243a; stroke:#bd68ed; stroke-width:1.6; }
+  .box-green { fill:#1b2922; stroke:#52a46d; stroke-width:1.5; }
+  .line { stroke:#65717d; stroke-width:2; fill:none; marker-end:url(#arrow); }
+  .line-blue { stroke:#32a9ff; stroke-width:2.5; fill:none; marker-end:url(#arrowBlue); }
+  .arch text { fill:#edf1f5; font:11px -apple-system,BlinkMacSystemFont,sans-serif; }
+  .arch .small { fill:#9aa5af; font-size:9px; }
+  .arch .label { fill:#9aa5af; font-size:9px; letter-spacing:.8px; }
+  .principles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
+  .principle { background:#171c22; border:1px solid #303842; border-radius:10px; padding:12px; }
+  .principle strong { display:block; margin-bottom:4px; }
+  .principle span { color:#9fa9b4; font-size:13px; }
+</style>
+
+<h2>Work Map · rendering and component architecture</h2>
+<p class="subtitle">Canonical execution state stays outside the graph. The client derives a deterministic, accessible visual projection with local interaction state.</p>
+
+<div class="arch">
+  <svg viewBox="0 0 940 420" aria-label="Work Map component and data flow architecture">
+    <defs>
+      <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#65717d"/></marker>
+      <marker id="arrowBlue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#32a9ff"/></marker>
+    </defs>
+    <text x="20" y="25" class="label">SERVER TRUTH</text>
+    <rect class="box-green" x="20" y="40" rx="12" width="180" height="68"/><text x="42" y="66">AgentOS API + audit events</text><text x="42" y="84" class="small">snapshot · ordered sequence</text><text x="42" y="98" class="small">typed nodes + relationships</text>
+    <path class="line-blue" d="M200 74 H252"/>
+
+    <text x="252" y="25" class="label">CLIENT DATA BOUNDARY</text>
+    <rect class="box-blue" x="252" y="40" rx="12" width="190" height="68"/><text x="273" y="66">WorkMapRepository</text><text x="273" y="84" class="small">snapshot + event reducer</text><text x="273" y="98" class="small">stale/reconnect state</text>
+    <path class="line" d="M347 108 V145"/>
+
+    <rect class="box" x="252" y="145" rx="12" width="190" height="70"/><text x="273" y="170">GraphProjection</text><text x="273" y="188" class="small">filters · time range · clustering</text><text x="273" y="202" class="small">stable IDs · render budget</text>
+    <path class="line" d="M442 180 H500"/>
+
+    <text x="500" y="132" class="label">LAYOUT + INTERACTION</text>
+    <rect class="box-purple" x="500" y="145" rx="12" width="190" height="70"/><text x="521" y="170">StructuredLayoutEngine</text><text x="521" y="188" class="small">stable task anchors</text><text x="521" y="202" class="small">physics clusters · pinned positions</text>
+    <path class="line" d="M595 215 V252"/>
+
+    <rect class="box" x="500" y="252" rx="12" width="190" height="70"/><text x="521" y="277">WorkMapInteractionState</text><text x="521" y="295" class="small">selection · focus · pan/zoom</text><text x="521" y="309" class="small">drag velocity · pin · reset</text>
+
+    <path class="line-blue" d="M690 180 H742 V255"/>
+    <path class="line" d="M690 287 H742"/>
+    <text x="742" y="132" class="label">SWIFTUI PRESENTATION</text>
+    <rect class="box-blue" x="742" y="145" rx="12" width="178" height="70"/><text x="763" y="170">WorkGraphCanvas</text><text x="763" y="188" class="small">Canvas: grid + typed edges</text><text x="763" y="202" class="small">Views: accessible nodes</text>
+    <rect class="box" x="742" y="245" rx="12" width="178" height="70"/><text x="763" y="270">WorkMapInspector</text><text x="763" y="288" class="small">selected node detail</text><text x="763" y="302" class="small">follow · focus · pin</text>
+
+    <path class="line" d="M110 108 V350 H252"/>
+    <rect class="box" x="252" y="344" rx="12" width="190" height="58"/><text x="273" y="369">Presentation preferences</text><text x="273" y="387" class="small">local pins · filters · viewport</text>
+    <path class="line" d="M442 373 H595 V322"/>
+
+    <text x="20" y="152" class="label">TWO SCENE MODES</text>
+    <rect class="box" x="20" y="167" rx="11" width="180" height="59"/><text x="42" y="191">ProjectConstellationView</text><text x="42" y="208" class="small">cross-project orientation</text>
+    <rect class="box" x="20" y="243" rx="11" width="180" height="59"/><text x="42" y="267">ProjectWorkGraphView</text><text x="42" y="284" class="small">focused execution graph</text>
+  </svg>
+</div>
+
+<div class="principles">
+  <div class="principle"><strong>Full history, bounded drawing</strong><span>History remains queryable. Older runs collapse into stable aggregate nodes until filters or zoom reveal them.</span></div>
+  <div class="principle"><strong>Physical but predictable</strong><span>Dragged clusters yield with critically damped springs. Task anchors and pinned nodes do not drift.</span></div>
+  <div class="principle"><strong>Canvas plus real controls</strong><span>Edges render efficiently in Canvas; nodes remain SwiftUI views for keyboard focus, context menus, and VoiceOver.</span></div>
+</div>
+
+<div class="options" style="margin-top:16px">
+  <div class="option" data-choice="approve-architecture" onclick="toggleSelect(this)"><div class="letter">✓</div><div class="content"><h3>Approve this architecture</h3><p>Continue to failure behaviour, accessibility, and acceptance tests.</p></div></div>
+  <div class="option" data-choice="revise-architecture" onclick="toggleSelect(this)"><div class="letter">↺</div><div class="content"><h3>Revise it</h3><p>Tell me which boundary or interaction should change.</p></div></div>
+</div>
