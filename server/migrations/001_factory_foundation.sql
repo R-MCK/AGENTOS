@@ -1,8 +1,3 @@
-CREATE TABLE IF NOT EXISTS schema_migrations (
-  name TEXT PRIMARY KEY,
-  applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
 CREATE TABLE IF NOT EXISTS linear_issue_observations (
   issue_id TEXT NOT NULL CHECK (issue_id <> ''),
   source_revision TEXT NOT NULL CHECK (source_revision <> ''),

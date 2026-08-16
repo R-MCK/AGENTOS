@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { isoTimestamp, issueID, shadowDecisionID } from "../../src/domain/ids.js";
+import { episodeID, isoTimestamp, issueID, shadowDecisionID } from "../../src/domain/ids.js";
 import { PostgresFactoryStore } from "../../src/store/postgres-factory-store.js";
 import { createIntegrationPool, resetFactoryDatabase } from "../support/postgres.js";
 import { admissionSnapshot, issue } from "../support/factory-fixtures.js";
@@ -20,6 +21,23 @@ afterAll(async () => {
 });
 
 describe("PostgresFactoryStore", () => {
+  it("migrates exactly the five planned public tables", async () => {
+    const result = await pool.query<{ table_name: string }>(`
+      SELECT table_name
+      FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+      ORDER BY table_name
+    `);
+
+    expect(result.rows.map((row) => row.table_name)).toEqual([
+      "admission_snapshots",
+      "control_plane_events",
+      "eligibility_episodes",
+      "linear_issue_observations",
+      "shadow_decisions",
+    ]);
+  });
+
   it("atomically records one episode transition and ordered event", async () => {
     const observation = issue();
     const [a, b] = await Promise.all([
@@ -27,7 +45,7 @@ describe("PostgresFactoryStore", () => {
       store.observeIssue(observation),
     ]);
 
-    expect(new Set([a.episode?.id, b.episode?.id]).size).toBe(1);
+    expect(new Set([a.episode?.value.id, b.episode?.value.id]).size).toBe(1);
     expect((await store.eventsAfter(0)).map((event) => event.sequence)).toEqual([1]);
   });
 
@@ -42,7 +60,7 @@ describe("PostgresFactoryStore", () => {
     const first = await store.observeIssue(issue({ title: "canonical title" }));
     const replay = await store.observeIssue(issue({ title: "ignored replay title" }));
 
-    expect(replay.observation.title).toBe("canonical title");
+    expect(replay.observation.value.title).toBe("canonical title");
     expect(replay.episode).toEqual(first.episode);
     expect(await store.eventsAfter(0)).toHaveLength(1);
   });
@@ -58,7 +76,7 @@ describe("PostgresFactoryStore", () => {
       { complete: false },
     );
 
-    expect(result.episode?.endedAt).toBeNull();
+    expect(result.episode?.value.endedAt).toBeNull();
     expect(await store.openEpisodes()).toHaveLength(1);
     expect(await store.eventsAfter(0)).toHaveLength(1);
   });
@@ -76,7 +94,7 @@ describe("PostgresFactoryStore", () => {
       observedAt: isoTimestamp("2026-08-16T09:02:00.000Z"),
     }));
 
-    expect(reopened.episode?.id).toBe(2);
+    expect(reopened.episode?.value.id).toBe(2);
     expect((await store.eventsAfter(0)).map((event) => event.kind)).toEqual([
       "eligibility_episode_opened",
       "eligibility_episode_closed",
@@ -84,14 +102,32 @@ describe("PostgresFactoryStore", () => {
     ]);
   });
 
-  it("preserves JSON payloads and their SHA-256 digests", async () => {
+  it("returns verifiable observation and episode payload digests", async () => {
+    const observation = issue();
+    const expectedEpisode = {
+      id: episodeID(1),
+      issueID: observation.issueID,
+      sourceRevision: observation.sourceRevision,
+      startedAt: observation.observedAt,
+      endedAt: null,
+      admissionKey: `linear:${observation.issueID}:1`,
+    } as const;
+
+    const result = await store.observeIssue(observation);
+
+    expect(result.observation).toEqual(canonicalRecord(observation));
+    expect(result.episode).toEqual(canonicalRecord(expectedEpisode));
+    expect(await store.openEpisodes()).toEqual([canonicalRecord(expectedEpisode)]);
+  });
+
+  it("returns verifiable admission snapshot JSON payload digests", async () => {
     const snapshot = admissionSnapshot({
       predictedChangedFiles: ["server/src/store/factory-store.ts"],
       checks: [{ name: "ownership", outcome: "PASS", evidence: [{ nested: ["one", 2, true] }] }],
     });
 
     await store.observeIssue(issue());
-    await store.recordAdmissionSnapshot(snapshot);
+    expect(await store.recordAdmissionSnapshot(snapshot)).toEqual(canonicalRecord(snapshot));
     const [event] = await store.eventsAfter(1);
 
     expect(event?.payload).toEqual({
@@ -99,8 +135,8 @@ describe("PostgresFactoryStore", () => {
       issueID: snapshot.issueID,
       snapshotID: snapshot.id,
     });
-    expect(event?.payloadDigest).toMatch(/^[a-f0-9]{64}$/);
-    expect(await store.admissionSnapshot(snapshot.id)).toEqual(snapshot);
+    expect(event?.payloadDigest).toEqual(canonicalDigest(event?.payload));
+    expect(await store.admissionSnapshot(snapshot.id)).toEqual(canonicalRecord(snapshot));
   });
 
   it("returns event records strictly after the requested sequence in order", async () => {
@@ -120,7 +156,7 @@ describe("PostgresFactoryStore", () => {
     }));
     await store.recordAdmissionSnapshot(first);
     await store.recordAdmissionSnapshot(second);
-    await store.recordShadowDecision({
+    const decision = {
       id: shadowDecisionID("decision-1"),
       issueID: first.issueID,
       episodeID: first.episodeID,
@@ -130,8 +166,29 @@ describe("PostgresFactoryStore", () => {
       hypotheticalSlot: 1,
       evidenceDigest: "evidence-digest-1",
       findings: [],
-    });
+    } as const;
+    expect(await store.recordShadowDecision(decision)).toEqual(canonicalRecord(decision));
+    expect(await store.shadowDecision(decision.id)).toEqual(canonicalRecord(decision));
 
     expect((await store.eventsAfter(2)).map((event) => event.sequence)).toEqual([3, 4, 5]);
   });
 });
+
+function canonicalRecord<T>(value: T): Readonly<{ value: T; payloadDigest: string }> {
+  return { value, payloadDigest: canonicalDigest(value) };
+}
+
+function canonicalDigest(value: unknown): string {
+  return createHash("sha256").update(canonicalJSON(value)).digest("hex");
+}
+
+function canonicalJSON(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonicalJSON).join(",")}]`;
+
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${canonicalJSON(record[key])}`)
+    .join(",")}}`;
+}

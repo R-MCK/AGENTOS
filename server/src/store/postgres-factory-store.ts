@@ -10,15 +10,14 @@ import type {
 } from "../domain/factory-records.js";
 import {
   controlPlaneEventID,
-  episodeID,
   isoTimestamp,
   type AdmissionSnapshotID,
   type ShadowDecisionID,
 } from "../domain/ids.js";
 import { trackEpisode, type EpisodeTransition, type PollResult } from "../factory/episode-tracker.js";
-import type { FactoryStore, ObserveIssueResult } from "./factory-store.js";
+import type { CanonicalRecord, FactoryStore, ObserveIssueResult } from "./factory-store.js";
 
-type PayloadRow<T> = Readonly<{ payload: T }>;
+type PayloadRow<T> = Readonly<{ payload: T; payload_digest: string }>;
 type EventRow = Readonly<{
   id: string;
   sequence: string;
@@ -50,7 +49,7 @@ export class PostgresFactoryStore implements FactoryStore {
           (issue_id, source_revision, observed_at, payload, payload_digest)
          VALUES ($1, $2, $3, $4::jsonb, $5)
          ON CONFLICT (issue_id, source_revision) DO NOTHING
-         RETURNING payload`,
+         RETURNING payload, payload_digest`,
         [
           observation.issueID,
           observation.sourceRevision,
@@ -69,16 +68,18 @@ export class PostgresFactoryStore implements FactoryStore {
           episode,
           transition: episode === null
             ? { kind: "none", reason: "ineligible" }
-            : { kind: "continue", episode },
+            : { kind: "continue", episode: episode.value },
         };
       }
 
       const active = await this.currentEpisodeForUpdate(client, observation.issueID);
       const previous = active ?? await this.latestEpisodeForUpdate(client, observation.issueID);
-      const transition = trackEpisode(observation, previous, poll);
+      const transition = trackEpisode(observation, previous?.value ?? null, poll);
       const episode = await this.applyEpisodeTransition(client, observation, previous, transition);
       await client.query("COMMIT");
-      return { observation, episode, transition };
+      const canonicalObservation = inserted.rows[0];
+      if (canonicalObservation === undefined) throw new Error("canonical observation was not returned after insert");
+      return { observation: canonicalFromRow(canonicalObservation), episode, transition };
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
@@ -87,14 +88,14 @@ export class PostgresFactoryStore implements FactoryStore {
     }
   }
 
-  async openEpisodes(): Promise<readonly EligibilityEpisode[]> {
+  async openEpisodes(): Promise<readonly CanonicalRecord<EligibilityEpisode>[]> {
     const result = await this.pool.query<PayloadRow<EligibilityEpisode>>(
-      "SELECT payload FROM eligibility_episodes WHERE ended_at IS NULL ORDER BY issue_id, id",
+      "SELECT payload, payload_digest FROM eligibility_episodes WHERE ended_at IS NULL ORDER BY issue_id, id",
     );
-    return result.rows.map((row) => row.payload);
+    return result.rows.map(canonicalFromRow);
   }
 
-  async recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<AdmissionSnapshot> {
+  async recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> {
     return this.recordCanonical(
       "admission_snapshots",
       snapshot,
@@ -106,11 +107,11 @@ export class PostgresFactoryStore implements FactoryStore {
     );
   }
 
-  async admissionSnapshot(id: AdmissionSnapshotID): Promise<AdmissionSnapshot | null> {
+  async admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null> {
     return this.readCanonical("admission_snapshots", id);
   }
 
-  async recordShadowDecision(decision: ShadowDecision): Promise<ShadowDecision> {
+  async recordShadowDecision(decision: ShadowDecision): Promise<CanonicalRecord<ShadowDecision>> {
     return this.recordCanonical(
       "shadow_decisions",
       decision,
@@ -122,7 +123,7 @@ export class PostgresFactoryStore implements FactoryStore {
     );
   }
 
-  async shadowDecision(id: ShadowDecisionID): Promise<ShadowDecision | null> {
+  async shadowDecision(id: ShadowDecisionID): Promise<CanonicalRecord<ShadowDecision> | null> {
     return this.readCanonical("shadow_decisions", id);
   }
 
@@ -148,7 +149,7 @@ export class PostgresFactoryStore implements FactoryStore {
     aggregateID: string,
     occurredAt: string,
     eventPayload: JSONValue,
-  ): Promise<T> {
+  ): Promise<CanonicalRecord<T>> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
@@ -156,7 +157,7 @@ export class PostgresFactoryStore implements FactoryStore {
         `INSERT INTO ${table} (id, issue_id, episode_id, ${table === "admission_snapshots" ? "frozen_at" : "created_at"}, payload, payload_digest)
          VALUES ($1, $2, $3, $4, $5::jsonb, $6)
          ON CONFLICT (id) DO NOTHING
-         RETURNING payload`,
+         RETURNING payload, payload_digest`,
         [
           record.id,
           record.issueID,
@@ -169,7 +170,9 @@ export class PostgresFactoryStore implements FactoryStore {
       if (inserted.rowCount === 1) {
         await this.appendEvent(client, eventKind, aggregateType, aggregateID, eventPayload);
         await client.query("COMMIT");
-        return record;
+        const canonical = inserted.rows[0];
+        if (canonical === undefined) throw new Error(`canonical ${table} record was not returned after insert`);
+        return canonicalFromRow(canonical);
       }
 
       const canonical = await this.readCanonicalWithClient<T>(client, table, record.id);
@@ -187,7 +190,7 @@ export class PostgresFactoryStore implements FactoryStore {
   private async readCanonical<T>(
     table: "admission_snapshots" | "shadow_decisions",
     id: string,
-  ): Promise<T | null> {
+  ): Promise<CanonicalRecord<T> | null> {
     return this.readCanonicalWithClient<T>(this.pool, table, id);
   }
 
@@ -195,45 +198,47 @@ export class PostgresFactoryStore implements FactoryStore {
     client: Pool | PoolClient,
     table: "admission_snapshots" | "shadow_decisions",
     id: string,
-  ): Promise<T | null> {
-    const result = await client.query<PayloadRow<T>>(`SELECT payload FROM ${table} WHERE id = $1`, [id]);
-    return result.rows[0]?.payload ?? null;
+  ): Promise<CanonicalRecord<T> | null> {
+    const result = await client.query<PayloadRow<T>>(`SELECT payload, payload_digest FROM ${table} WHERE id = $1`, [id]);
+    const row = result.rows[0];
+    return row === undefined ? null : canonicalFromRow(row);
   }
 
   private async observationFor(
     client: PoolClient,
     issueID: string,
     sourceRevision: string,
-  ): Promise<LinearIssueObservation> {
+  ): Promise<CanonicalRecord<LinearIssueObservation>> {
     const result = await client.query<PayloadRow<LinearIssueObservation>>(
-      "SELECT payload FROM linear_issue_observations WHERE issue_id = $1 AND source_revision = $2",
+      "SELECT payload, payload_digest FROM linear_issue_observations WHERE issue_id = $1 AND source_revision = $2",
       [issueID, sourceRevision],
     );
-    const observation = result.rows[0]?.payload;
-    if (observation === undefined) throw new Error("canonical observation was not found after conflict");
-    return observation;
+    const row = result.rows[0];
+    if (row === undefined) throw new Error("canonical observation was not found after conflict");
+    return canonicalFromRow(row);
   }
 
   private async currentEpisodeForUpdate(
     client: PoolClient,
     issueID: string,
-  ): Promise<EligibilityEpisode | null> {
+  ): Promise<CanonicalRecord<EligibilityEpisode> | null> {
     const result = await client.query<PayloadRow<EligibilityEpisode>>(
-      `SELECT payload
+      `SELECT payload, payload_digest
        FROM eligibility_episodes
        WHERE issue_id = $1 AND ended_at IS NULL
        FOR UPDATE`,
       [issueID],
     );
-    return result.rows[0]?.payload ?? null;
+    const row = result.rows[0];
+    return row === undefined ? null : canonicalFromRow(row);
   }
 
   private async latestEpisodeForUpdate(
     client: PoolClient,
     issueID: string,
-  ): Promise<EligibilityEpisode | null> {
+  ): Promise<CanonicalRecord<EligibilityEpisode> | null> {
     const result = await client.query<PayloadRow<EligibilityEpisode>>(
-      `SELECT payload
+      `SELECT payload, payload_digest
        FROM eligibility_episodes
        WHERE issue_id = $1
        ORDER BY id DESC
@@ -241,27 +246,29 @@ export class PostgresFactoryStore implements FactoryStore {
        FOR UPDATE`,
       [issueID],
     );
-    return result.rows[0]?.payload ?? null;
+    const row = result.rows[0];
+    return row === undefined ? null : canonicalFromRow(row);
   }
 
   private async episodeForUpdate(
     client: PoolClient,
     issueID: string,
     id: number,
-  ): Promise<EligibilityEpisode | null> {
+  ): Promise<CanonicalRecord<EligibilityEpisode> | null> {
     const result = await client.query<PayloadRow<EligibilityEpisode>>(
-      "SELECT payload FROM eligibility_episodes WHERE issue_id = $1 AND id = $2 FOR UPDATE",
+      "SELECT payload, payload_digest FROM eligibility_episodes WHERE issue_id = $1 AND id = $2 FOR UPDATE",
       [issueID, id],
     );
-    return result.rows[0]?.payload ?? null;
+    const row = result.rows[0];
+    return row === undefined ? null : canonicalFromRow(row);
   }
 
   private async applyEpisodeTransition(
     client: PoolClient,
     observation: LinearIssueObservation,
-    previous: EligibilityEpisode | null,
+    previous: CanonicalRecord<EligibilityEpisode> | null,
     transition: EpisodeTransition,
-  ): Promise<EligibilityEpisode | null> {
+  ): Promise<CanonicalRecord<EligibilityEpisode> | null> {
     switch (transition.kind) {
       case "open": {
         const inserted = await client.query<PayloadRow<EligibilityEpisode>>(
@@ -269,7 +276,7 @@ export class PostgresFactoryStore implements FactoryStore {
             (issue_id, id, source_revision, started_at, ended_at, admission_key, payload, payload_digest)
            VALUES ($1, $2, $3, $4, NULL, $5, $6::jsonb, $7)
            ON CONFLICT (issue_id, id) DO NOTHING
-           RETURNING payload`,
+           RETURNING payload, payload_digest`,
           [
             transition.episode.issueID,
             transition.episode.id,
@@ -280,35 +287,38 @@ export class PostgresFactoryStore implements FactoryStore {
             digest(transition.episode),
           ],
         );
-        const episode = inserted.rows[0]?.payload
-          ?? await this.episodeForUpdate(client, observation.issueID, transition.episode.id);
+        const row = inserted.rows[0];
+        const episode = row === undefined
+          ? await this.episodeForUpdate(client, observation.issueID, transition.episode.id)
+          : canonicalFromRow(row);
         if (episode === null) throw new Error("canonical episode was not found after conflict");
         if (inserted.rowCount === 1) {
-          await this.appendEvent(client, "eligibility_episode_opened", "eligibility_episode", `${episode.issueID}:${episode.id}`, {
-            episodeID: episode.id,
-            issueID: episode.issueID,
-            sourceRevision: episode.sourceRevision,
+          await this.appendEvent(client, "eligibility_episode_opened", "eligibility_episode", `${episode.value.issueID}:${episode.value.id}`, {
+            episodeID: episode.value.id,
+            issueID: episode.value.issueID,
+            sourceRevision: episode.value.sourceRevision,
           });
         }
         return episode;
       }
       case "continue":
-        return transition.episode;
+        return previous ?? { value: transition.episode, payloadDigest: digest(transition.episode) };
       case "close": {
         if (previous === null) throw new Error("cannot close an absent eligibility episode");
-        const closed: EligibilityEpisode = { ...previous, endedAt: isoTimestamp(transition.endedAt) };
+        const closed: EligibilityEpisode = { ...previous.value, endedAt: isoTimestamp(transition.endedAt) };
+        const payloadDigest = digest(closed);
         await client.query(
           `UPDATE eligibility_episodes
            SET ended_at = $1, payload = $2::jsonb, payload_digest = $3
            WHERE issue_id = $4 AND id = $5 AND ended_at IS NULL`,
-          [closed.endedAt, JSON.stringify(closed), digest(closed), closed.issueID, closed.id],
+          [closed.endedAt, JSON.stringify(closed), payloadDigest, closed.issueID, closed.id],
         );
         await this.appendEvent(client, "eligibility_episode_closed", "eligibility_episode", `${closed.issueID}:${closed.id}`, {
           episodeID: closed.id,
           issueID: closed.issueID,
           sourceRevision: observation.sourceRevision,
         });
-        return closed;
+        return { value: closed, payloadDigest };
       }
       case "none":
         return previous;
@@ -338,6 +348,10 @@ export class PostgresFactoryStore implements FactoryStore {
 
 function digest(value: unknown): string {
   return canonicalEvidenceDigest(value);
+}
+
+function canonicalFromRow<T>(row: PayloadRow<T>): CanonicalRecord<T> {
+  return { value: row.payload, payloadDigest: row.payload_digest };
 }
 
 function eventFromRow(row: EventRow): ControlPlaneEvent {
