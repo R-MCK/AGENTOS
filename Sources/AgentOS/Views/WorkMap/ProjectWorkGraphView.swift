@@ -3,6 +3,8 @@ import SwiftUI
 struct ProjectWorkGraphView: View {
     let store: WorkMapStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var panOrigin: WorkMapViewport?
     @State private var magnificationOrigin: WorkMapViewport?
     @State private var pointerAnchor = WorkMapPoint(x: 0, y: 0)
@@ -14,9 +16,9 @@ struct ProjectWorkGraphView: View {
 
     private var visibleNodes: [WorkMapNode] {
         let positionedIDs = Set(store.layout.positions.keys)
+        let localIDs = store.locallyVisibleNodeIDs
         return store.projection.nodes
-            .filter { positionedIDs.contains($0.id) }
-            .sorted { $0.id.rawValue < $1.id.rawValue }
+            .filter { positionedIDs.contains($0.id) && (localIDs == nil || localIDs!.contains($0.id)) }
     }
 
     private var visibleEdges: [WorkMapEdge] {
@@ -65,7 +67,10 @@ struct ProjectWorkGraphView: View {
                                 isSelected: store.selectedNodeID == node.id,
                                 isPinned: store.layout.pinnedNodeIDs.contains(node.id),
                                 select: { store.select(node.id) },
-                                focus: nil,
+                                focus: {
+                                    store.select(node.id)
+                                    store.focusSelectedSubgraph()
+                                },
                                 beginDrag: { store.beginDrag(node.id) },
                                 updateDrag: { value in
                                     store.updateDrag(
@@ -184,7 +189,15 @@ struct ProjectWorkGraphView: View {
             }
         }
         .padding(10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(
+            reduceTransparency ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
+        .overlay {
+            if contrast == .increased {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.primary, lineWidth: 1)
+            }
+        }
     }
 
     private var edgeLegend: some View {
@@ -196,7 +209,10 @@ struct ProjectWorkGraphView: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(
+            reduceTransparency ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Edge legend: solid lines are confirmed flow, dot-dash lines are policy or evidence, dashed lines are waits or blocks, faded lines are completed history")
     }

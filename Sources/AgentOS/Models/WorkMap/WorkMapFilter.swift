@@ -32,6 +32,31 @@ struct WorkMapFilter: Hashable, Sendable {
     var kinds: Set<WorkMapNodeKind>
     var projectID: UUID?
     var runnerID: WorkMapNodeID?
+    var taskID: WorkMapNodeID?
+    var agentID: WorkMapNodeID?
+    var gateID: WorkMapNodeID?
+
+    init(
+        timeRange: WorkMapTimeRange,
+        query: String,
+        statuses: Set<WorkMapNodeStatus>,
+        kinds: Set<WorkMapNodeKind>,
+        projectID: UUID?,
+        runnerID: WorkMapNodeID?,
+        taskID: WorkMapNodeID? = nil,
+        agentID: WorkMapNodeID? = nil,
+        gateID: WorkMapNodeID? = nil
+    ) {
+        self.timeRange = timeRange
+        self.query = query
+        self.statuses = statuses
+        self.kinds = kinds
+        self.projectID = projectID
+        self.runnerID = runnerID
+        self.taskID = taskID
+        self.agentID = agentID
+        self.gateID = gateID
+    }
 
     static let `default` = WorkMapFilter(
         timeRange: .live,
@@ -39,7 +64,10 @@ struct WorkMapFilter: Hashable, Sendable {
         statuses: Set(WorkMapNodeStatus.allCases),
         kinds: Set(WorkMapNodeKind.allCases),
         projectID: nil,
-        runnerID: nil
+        runnerID: nil,
+        taskID: nil,
+        agentID: nil,
+        gateID: nil
     )
 }
 

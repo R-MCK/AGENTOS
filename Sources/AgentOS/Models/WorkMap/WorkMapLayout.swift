@@ -52,7 +52,7 @@ extension WorkMapTimeRange: Codable {
 
 extension WorkMapFilter: Codable {
     private enum CodingKeys: String, CodingKey {
-        case timeRange, query, statuses, kinds, projectID, runnerID
+        case timeRange, query, statuses, kinds, projectID, runnerID, taskID, agentID, gateID
     }
 
     init(from decoder: Decoder) throws {
@@ -63,7 +63,10 @@ extension WorkMapFilter: Codable {
             statuses: try container.decode(Set<WorkMapNodeStatus>.self, forKey: .statuses),
             kinds: try container.decode(Set<WorkMapNodeKind>.self, forKey: .kinds),
             projectID: try container.decodeIfPresent(UUID.self, forKey: .projectID),
-            runnerID: try container.decodeIfPresent(WorkMapNodeID.self, forKey: .runnerID)
+            runnerID: try container.decodeIfPresent(WorkMapNodeID.self, forKey: .runnerID),
+            taskID: try container.decodeIfPresent(WorkMapNodeID.self, forKey: .taskID),
+            agentID: try container.decodeIfPresent(WorkMapNodeID.self, forKey: .agentID),
+            gateID: try container.decodeIfPresent(WorkMapNodeID.self, forKey: .gateID)
         )
     }
 
@@ -75,5 +78,8 @@ extension WorkMapFilter: Codable {
         try container.encode(kinds, forKey: .kinds)
         try container.encodeIfPresent(projectID, forKey: .projectID)
         try container.encodeIfPresent(runnerID, forKey: .runnerID)
+        try container.encodeIfPresent(taskID, forKey: .taskID)
+        try container.encodeIfPresent(agentID, forKey: .agentID)
+        try container.encodeIfPresent(gateID, forKey: .gateID)
     }
 }

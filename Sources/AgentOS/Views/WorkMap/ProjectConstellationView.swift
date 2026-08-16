@@ -3,6 +3,8 @@ import SwiftUI
 struct ProjectConstellationView: View {
     let store: WorkMapStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var projectNodes: [WorkMapNode] {
         store.projection.nodes
@@ -90,7 +92,9 @@ struct ProjectConstellationView: View {
                                 } else {
                                     store.pin(project.id)
                                 }
-                            }
+                            },
+                            reduceTransparency: reduceTransparency,
+                            increasedContrast: contrast == .increased
                         )
                         .position(transform.point(position))
                     }
@@ -125,6 +129,8 @@ private struct ProjectClusterButton: View {
     let updateDrag: (DragGesture.Value) -> Void
     let endDrag: (DragGesture.Value) -> Void
     let togglePin: () -> Void
+    let reduceTransparency: Bool
+    let increasedContrast: Bool
     @FocusState private var isKeyboardFocused: Bool
 
     private var summary: ProjectSummary {
@@ -194,12 +200,15 @@ private struct ProjectClusterButton: View {
             height: ProjectCardGeometry.size.height,
             alignment: .topLeading
         )
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(
+            reduceTransparency ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(
                     isSelected || isKeyboardFocused ? Color.accentColor : Color.secondary.opacity(0.22),
-                    lineWidth: isSelected || isKeyboardFocused ? 2 : 1
+                    lineWidth: isSelected || isKeyboardFocused ? 2 : (increasedContrast ? 2 : 1)
                 )
         }
         .overlay {
@@ -243,12 +252,7 @@ private struct ProjectClusterButton: View {
             return .handled
         }
         .help("Click to inspect; double-click to focus")
-        .accessibilityLabel(
-            "Project, \(project.title), \(project.status.displayName), " +
-            "\(summary.activeTasks) active tasks, \(summary.activeAgents) active agents, " +
-            "\(summary.waitingAgents) waiting agents, \(summary.pendingHumans) pending human decisions" +
-            (relationshipSummaries.isEmpty ? "" : ", \(relationshipSummaries.joined(separator: ", "))")
-        )
+        .accessibilityLabel(accessibilitySummary)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {
             select()
@@ -259,6 +263,15 @@ private struct ProjectClusterButton: View {
         .accessibilityAction(named: isPinned ? "Unpin Position" : "Pin Position") {
             togglePin()
         }
+    }
+
+    private var accessibilitySummary: String {
+        let metrics = "\(summary.activeTasks) active tasks, \(summary.activeAgents) active agents, " +
+            "\(summary.waitingAgents) waiting agents, \(summary.pendingHumans) pending human decisions"
+        let relationships = relationshipSummaries.isEmpty
+            ? ""
+            : ", \(relationshipSummaries.joined(separator: ", "))"
+        return "Project, \(project.title), \(project.status.displayName), \(metrics)\(relationships)"
     }
 }
 

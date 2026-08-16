@@ -314,6 +314,7 @@ struct WorkMapInspector: View {
     let focus: () -> Void
     let togglePin: () -> Void
     let resetLayout: () -> Void
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         ScrollView {
@@ -328,7 +329,7 @@ struct WorkMapInspector: View {
             }
             .padding(18)
         }
-        .background(.bar)
+        .background(reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.bar))
         .accessibilityElement(children: .contain)
     }
 

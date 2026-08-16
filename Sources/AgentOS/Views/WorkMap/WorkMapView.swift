@@ -21,11 +21,17 @@ struct WorkMapView: View {
                             projectTitle: projectTitle(for: selectedNode)
                         ),
                         isPinned: store.layout.pinnedNodeIDs.contains(selectedNode.id),
-                        canFollow: false,
-                        canFocus: selectedNode.kind == .project && store.mode == .constellation,
+                        canFollow: true,
+                        canFocus: true,
                         canPin: true,
-                        follow: {},
-                        focus: { store.focusProject(selectedNode.id) },
+                        follow: { store.followSelected() },
+                        focus: {
+                            if selectedNode.kind == .project && store.mode == .constellation {
+                                store.focusProject(selectedNode.id)
+                            } else {
+                                store.focusSelectedSubgraph()
+                            }
+                        },
                         togglePin: {
                             if store.layout.pinnedNodeIDs.contains(selectedNode.id) {
                                 store.unpin(selectedNode.id)
@@ -44,7 +50,22 @@ struct WorkMapView: View {
             await store.load()
         }
         .onExitCommand {
-            store.clearFocus()
+            store.handleEscape()
+        }
+        .onKeyPress { press in
+            guard press.modifiers.subtracting([.capsLock, .numericPad]).isEmpty else { return .ignored }
+            switch press.key {
+            case .upArrow: store.moveSelection(.up)
+            case .downArrow: store.moveSelection(.down)
+            case .leftArrow: store.moveSelection(.left)
+            case .rightArrow: store.moveSelection(.right)
+            case .space: store.focusSelectedSubgraph()
+            case .return:
+                guard let selectedNodeID = store.selectedNodeID else { return .ignored }
+                store.select(selectedNodeID)
+            default: return .ignored
+            }
+            return .handled
         }
         .confirmationDialog(
             "Reset pinned positions?",
@@ -83,12 +104,28 @@ struct WorkMapView: View {
                     Task { await store.load() }
                 }
             }
-        case .loaded:
-            switch store.mode {
-            case .constellation:
-                ProjectConstellationView(store: store)
-            case .project:
-                ProjectWorkGraphView(store: store)
+        case .loaded, .stale, .reconciling, .layoutUnstable:
+            if !store.hasConfiguredProjects {
+                ContentUnavailableView {
+                    Label("Add your first project", systemImage: "folder.badge.plus")
+                } description: {
+                    Text("Configure a project source to begin mapping agents, tasks, gates, and handoffs.")
+                }
+            } else if store.projection.nodes.isEmpty {
+                ContentUnavailableView {
+                    Label("No matching work", systemImage: "line.3.horizontal.decrease.circle")
+                } description: {
+                    Text("The current filters hide every confirmed node.")
+                } actions: {
+                    Button("Clear Filters", action: store.clearFilters)
+                }
+            } else {
+                switch store.mode {
+                case .constellation:
+                    ProjectConstellationView(store: store)
+                case .project:
+                    ProjectWorkGraphView(store: store)
+                }
             }
         }
     }

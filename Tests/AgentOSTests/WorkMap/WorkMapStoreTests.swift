@@ -141,7 +141,7 @@ struct WorkMapStoreTests {
         #expect(!message.contains(secret))
     }
 
-    @Test("Stream failures expose a bounded safe message")
+    @Test("Stream failures preserve the last confirmed state without exposing error text")
     func safeStreamFailure() async {
         let secret = "postgres://admin:password@internal/customer-42"
         let store = WorkMapStore(
@@ -154,12 +154,12 @@ struct WorkMapStoreTests {
             await Task.yield()
         }
 
-        guard case .failed(let message) = store.loadingState else {
-            Issue.record("Expected a failed stream state")
+        guard case .stale(let lastConfirmedAt) = store.loadingState else {
+            Issue.record("Expected a stale loading state")
             return
         }
-        #expect(message == "Local preview updates stopped. Retry to refresh confirmed data.")
-        #expect(!message.contains(secret))
+        #expect(lastConfirmedAt == Date(timeIntervalSince1970: 1_700_000_000))
+        #expect(String(describing: store.loadingState).contains(secret) == false)
     }
 
     @Test("Viewport interactions are presentation-only")

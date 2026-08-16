@@ -13,9 +13,13 @@ enum WorkMapProjectionBuilder {
         now: Date
     ) -> WorkMapProjection {
         let nodesByID = Dictionary(uniqueKeysWithValues: snapshot.nodes.map { ($0.id, $0) })
-        let runnerScopedIDs = scopedNodeIDs(for: filter.runnerID, edges: snapshot.edges)
+        let selectedScopeIDs = scopedNodeIDs(
+            for: [filter.taskID, filter.agentID, filter.runnerID, filter.gateID].compactMap { $0 },
+            nodes: snapshot.nodes,
+            edges: snapshot.edges
+        )
         let directlyVisible = Set(snapshot.nodes.lazy.filter {
-            matches($0, filter: filter, runnerScopedIDs: runnerScopedIDs, now: now)
+            matches($0, filter: filter, selectedScopeIDs: selectedScopeIDs, now: now)
         }.map(\.id))
         let visibleIDs = includingAncestors(of: directlyVisible, nodesByID: nodesByID)
 
@@ -30,13 +34,13 @@ enum WorkMapProjectionBuilder {
     private static func matches(
         _ node: WorkMapNode,
         filter: WorkMapFilter,
-        runnerScopedIDs: Set<WorkMapNodeID>?,
+        selectedScopeIDs: Set<WorkMapNodeID>?,
         now: Date
     ) -> Bool {
         guard filter.projectID == nil || node.projectID == filter.projectID else { return false }
         guard filter.kinds.isEmpty || filter.kinds.contains(node.kind) else { return false }
         guard filter.statuses.isEmpty || filter.statuses.contains(node.status) else { return false }
-        guard runnerScopedIDs == nil || runnerScopedIDs!.contains(node.id) else { return false }
+        guard selectedScopeIDs == nil || selectedScopeIDs!.contains(node.id) else { return false }
         guard matchesTimeRange(node, range: filter.timeRange, now: now) else { return false }
 
         let query = filter.query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -55,18 +59,40 @@ enum WorkMapProjectionBuilder {
         return node.updatedAt >= cutoff
     }
 
-    private static func scopedNodeIDs(for runnerID: WorkMapNodeID?, edges: [WorkMapEdge]) -> Set<WorkMapNodeID>? {
-        guard let runnerID else { return nil }
+    private static func scopedNodeIDs(
+        for selectedIDs: [WorkMapNodeID],
+        nodes: [WorkMapNode],
+        edges: [WorkMapEdge]
+    ) -> Set<WorkMapNodeID>? {
+        guard !selectedIDs.isEmpty else { return nil }
 
-        var scopedIDs: Set<WorkMapNodeID> = [runnerID]
-        var pending = [runnerID]
+        let children = Dictionary(grouping: nodes.compactMap { node in
+            node.parentID.map { ($0, node.id) }
+        }, by: \.0)
+        let scopes = selectedIDs.map {
+            expandedScope(from: $0, children: children, edges: edges)
+        }
+        return scopes.dropFirst().reduce(scopes[0]) { result, scope in
+            result.intersection(scope)
+        }
+    }
 
+    private static func expandedScope(
+        from selectedID: WorkMapNodeID,
+        children: [WorkMapNodeID: [(WorkMapNodeID, WorkMapNodeID)]],
+        edges: [WorkMapEdge]
+    ) -> Set<WorkMapNodeID> {
+        var scopedIDs: Set<WorkMapNodeID> = [selectedID]
+        var pending = [selectedID]
         while let sourceID = pending.popLast() {
+            for child in children[sourceID, default: []].map(\.1)
+                where scopedIDs.insert(child).inserted {
+                pending.append(child)
+            }
             for edge in edges where edge.sourceID == sourceID && scopedIDs.insert(edge.targetID).inserted {
                 pending.append(edge.targetID)
             }
         }
-
         return scopedIDs
     }
 

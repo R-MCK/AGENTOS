@@ -25,6 +25,8 @@ struct WorkMapNodeView: View {
     let endDrag: (DragGesture.Value) -> Void
     let togglePin: () -> Void
     @FocusState private var isKeyboardFocused: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var role: WorkMapNodeRole {
         WorkMapVisualStyle.nodeRole(for: node.status)
@@ -32,12 +34,15 @@ struct WorkMapNodeView: View {
 
     var body: some View {
         nodeContent
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .background(
+            reduceTransparency ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+        )
         .overlay {
             RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .stroke(
                     isSelected || isKeyboardFocused ? Color.accentColor : role.color.opacity(0.38),
-                    lineWidth: isSelected || isKeyboardFocused ? 2.5 : 1.2
+                    lineWidth: isSelected || isKeyboardFocused ? 2.5 : (contrast == .increased ? 2 : 1.2)
                 )
         }
         .shadow(color: .black.opacity(0.08), radius: 6, y: 3)

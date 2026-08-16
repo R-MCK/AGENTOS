@@ -2,6 +2,8 @@ import SwiftUI
 
 struct WorkMapStatusBanner: View {
     let store: WorkMapStore
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         HStack(spacing: 8) {
@@ -21,7 +23,10 @@ struct WorkMapStatusBanner: View {
         .font(.caption)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(.bar)
+        .background(reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.bar))
+        .overlay(alignment: .bottom) {
+            if contrast == .increased { Divider() }
+        }
         .accessibilityElement(children: .combine)
     }
 
@@ -37,9 +42,32 @@ struct WorkMapStatusBanner: View {
         case .loaded:
             Label("Confirmed", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.green)
+        case .stale(let lastConfirmedAt):
+            HStack(spacing: 8) {
+                Label("Stale · \(lastConfirmedAt.formatted(date: .omitted, time: .shortened))", systemImage: "clock.badge.exclamationmark")
+                    .foregroundStyle(.orange)
+                retryButton
+            }
+        case .reconciling:
+            HStack(spacing: 8) {
+                Label("Sequence gap", systemImage: "arrow.triangle.2.circlepath")
+                    .foregroundStyle(.orange)
+                retryButton
+            }
+        case .layoutUnstable:
+            Label("Layout paused", systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
         case .failed:
             Label("Unavailable", systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
         }
+    }
+
+    private var retryButton: some View {
+        Button("Retry") {
+            Task { await store.load() }
+        }
+        .buttonStyle(.borderless)
+        .accessibilityHint("Loads a new confirmed snapshot")
     }
 }
