@@ -65,3 +65,34 @@ unledgered factory schema now fails closed until a separately reviewed backup,
 schema verification, and ledger backfill occur. Provider authority, host
 operation, runner isolation, GitHub/PR, canary, deployment, production
 evidence, and all post-PR/Done authority remain outside Phase 1.
+
+## Fix Round 1
+
+The migration CLI no longer has a default database target. It validates the
+environment before constructing `pg.Pool`: `DATABASE_URL` is mandatory,
+strictly guarded `agentos_test_*` targets proceed directly, and every other
+target requires the exact explicit non-test acknowledgement. No URL or
+credential is included in a guard error.
+
+The store integration suite now installs a temporary trigger that rejects the
+real `control_plane_events` insert after the cursor metadata update. The
+transaction rolls back; after the trigger is removed, retrying the same store
+operation commits event sequence 1 rather than a burned sequence 2.
+
+Plan status is now mechanically reconciled: completed Tasks 1–10 Phase 1
+steps are checked, while all live/deferred authority remains explicitly NOT
+RUN/deferred/UNKNOWN. Final Fix Round 1 validation evidence follows this
+change's complete verification pass.
+
+- `npm test -- --reporter=dot` — PASS, 14 files / 88 tests.
+- `npm run test:integration -- --reporter=dot` — PASS, 4 files / 32 guarded
+  `agentos_test_*` tests.
+- `npm run test:acceptance -- --reporter=dot` — PASS, 1 file / 2 tests.
+- `npm run typecheck` and `npm run build` — PASS.
+- `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` —
+  PASS, 123 tests in 15 suites.
+- `git diff --check` and documentation link/status checks — PASS.
+
+**Still NOT RUN:** `npm ci`; migration against any application database;
+non-test opt-in usage; local `agentos` migration/reset; Linear mutation, worker
+host, runner, PR, merge, deploy, production, capacity activation, and Done.

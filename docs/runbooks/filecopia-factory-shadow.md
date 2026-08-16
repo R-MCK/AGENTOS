@@ -20,10 +20,15 @@ docker compose -f compose.factory.yaml up -d postgres temporal
 docker compose -f compose.factory.yaml ps
 ```
 
-This runbook deliberately does **not** run `npm run migrate`: its unqualified
-default points at the non-disposable local `agentos` database. Never migrate,
-reset, truncate, or point integration tests at that database. A future
-application-database bootstrap needs separate, reviewed authority and a
+This runbook deliberately does **not** run `npm run migrate`. The CLI now
+requires an explicit `DATABASE_URL` before creating a pool: guarded
+`agentos_test_*` targets are permitted directly, while every non-test target
+also requires the exact acknowledgement
+`AGENTOS_FACTORY_MIGRATION_NON_TEST_OPT_IN=I_UNDERSTAND_THIS_IS_A_NON_TEST_DATABASE`.
+Without both required inputs, including when `DATABASE_URL` is absent, it fails
+closed before connecting. Never use that opt-in for local `agentos` in this
+Phase 1 runbook; migration/reset/truncate of that database remains NOT RUN. A
+future application-database bootstrap needs separate, reviewed authority and a
 non-default target.
 
 After that separate authority has prepared a non-production application target,

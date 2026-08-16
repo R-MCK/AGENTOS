@@ -99,9 +99,14 @@ export FACTORY_CAPACITY=3
 export DATABASE_URL=postgresql://agentos:agentos@127.0.0.1:55432/agentos
 export TEMPORAL_ADDRESS=127.0.0.1:57233
 export LINEAR_TEAM_ID=team-filecopia
-npm run migrate
 npm run dev
 ```
+
+`npm run migrate` is intentionally **NOT RUN** in this foundation. It now
+requires an explicit `DATABASE_URL`; non-test databases additionally require
+the exact `AGENTOS_FACTORY_MIGRATION_NON_TEST_OPT_IN` acknowledgement. See the
+[shadow runbook](docs/runbooks/filecopia-factory-shadow.md) for the fail-closed
+gate and deferred authority boundary.
 
 The API binds to `127.0.0.1:3000` by default. `npm run worker` is deliberately
 not a factory launcher: it exits with a safe configuration error rather than

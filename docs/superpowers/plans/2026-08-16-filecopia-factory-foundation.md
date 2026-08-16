@@ -3,10 +3,9 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 > **Status reconciliation (2026-08-16):** Tasks 1–12 are completed and
-> approved at the documented branch head; their original design-time step
-> checkboxes are retained as historical implementation instructions. Task 13
-> closes the final whole-branch remediation below. None of these completed
-> tasks authorizes live activation or any deferred authority.
+> approved at the documented branch head; their completed Phase 1 steps are
+> checked below. Task 13 closes the final whole-branch remediation below. None
+> of these completed tasks authorizes live activation or any deferred authority.
 
 **Goal:** Add the canonical AgentOS server foundation and a strictly read-only FileCopia shadow factory that discovers eligible Linear tickets, evaluates admission and overlap, schedules at most three hypothetical implementations, and exposes durable evidence without mutating Linear, GitHub, repositories, or runners.
 
@@ -90,7 +89,7 @@ No later phase may infer activation authority from completion of this foundation
 - Consumes: environment variables only.
 - Produces: `FactoryConfig` and `loadConfig(env: NodeJS.ProcessEnv): FactoryConfig`.
 
-- [ ] **Step 1: Write the failing configuration tests**
+- [x] **Step 1: Write the failing configuration tests**
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -117,13 +116,13 @@ describe("factory configuration", () => {
 });
 ```
 
-- [ ] **Step 2: Run the test and verify the expected failure**
+- [x] **Step 2: Run the test and verify the expected failure**
 
 Run: `cd server && npm test -- config.test.ts`
 
 Expected: FAIL because `server/package.json` and `loadConfig` do not exist.
 
-- [ ] **Step 3: Add the pinned server toolchain**
+- [x] **Step 3: Add the pinned server toolchain**
 
 Create `server/package.json` with `type: "module"`, `engines.node: "22.22.3"`, and these exact dependencies:
 
@@ -166,7 +165,7 @@ Use these exact scripts, then run `npm install --package-lock-only` to create th
 }
 ```
 
-- [ ] **Step 4: Implement strict shadow-only configuration**
+- [x] **Step 4: Implement strict shadow-only configuration**
 
 ```ts
 const schema = z.object({
@@ -181,7 +180,7 @@ const schema = z.object({
 
 Map environment names into an immutable `FactoryConfig`. Never log `LINEAR_API_KEY`.
 
-- [ ] **Step 5: Run checks and commit**
+- [x] **Step 5: Run checks and commit**
 
 Run:
 
@@ -214,7 +213,7 @@ git commit -m "build: add shadow factory server workspace"
 - Consumes: ISO timestamps and external string identifiers.
 - Produces: branded IDs, `FactoryRunState`, canonical records, `admissionKey(issueID, episodeID)`, and `transitionRun(current, next)`.
 
-- [ ] **Step 1: Write failing lifecycle and key tests**
+- [x] **Step 1: Write failing lifecycle and key tests**
 
 ```ts
 it("builds a stable episode-scoped admission key", () => {
@@ -230,13 +229,13 @@ it("allows a blocked run to return to reviewing after relevant change", () => {
 });
 ```
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 Run: `cd server && npm test -- factory-lifecycle.test.ts`
 
 Expected: FAIL with missing domain modules.
 
-- [ ] **Step 3: Define focused records**
+- [x] **Step 3: Define focused records**
 
 Define `LinearIssueObservation`, `EligibilityEpisode`, `AdmissionSnapshot`, `AdmissionFinding`, `ShadowDecision`, `ImplementationReservation`, `ControlPlaneEvent`, and `EvidenceEnvelope`. Keep these independent of HTTP and PostgreSQL row shapes.
 
@@ -249,11 +248,11 @@ export type FactoryRunState =
 export type EvidenceOutcome = "PASS" | "FAIL" | "UNKNOWN";
 ```
 
-- [ ] **Step 4: Implement an explicit transition table**
+- [x] **Step 4: Implement an explicit transition table**
 
 Use a `Readonly<Record<FactoryRunState, ReadonlySet<FactoryRunState>>>`. Do not infer transitions from enum order. Terminal or human-only transitions must be absent.
 
-- [ ] **Step 5: Run checks and commit**
+- [x] **Step 5: Run checks and commit**
 
 Run: `cd server && npm test -- factory-lifecycle.test.ts && npm run typecheck`
 
@@ -279,7 +278,7 @@ git commit -m "feat: define canonical factory lifecycle"
 - Consumes: `LinearIssueObservation`, previous `EligibilityEpisode | null`, and `PollResult`.
 - Produces: `EligibilityDecision`, `EpisodeTransition`, and `compareEligibleCandidates(a, b)`.
 
-- [ ] **Step 1: Write failing eligibility tests**
+- [x] **Step 1: Write failing eligibility tests**
 
 ```ts
 it("requires exact triaged, no assignee, FileCopia, and non-terminal", () => {
@@ -296,15 +295,15 @@ it("orders priority, eligibility start, then identifier", () => {
 });
 ```
 
-- [ ] **Step 2: Write failing episode tests**
+- [x] **Step 2: Write failing episode tests**
 
 Test false-to-true creates episode `1`, repeated eligible polls reuse it, removal closes it, restoration creates episode `2`, and a failed/truncated poll makes no close decision.
 
-- [ ] **Step 3: Run and verify failure**
+- [x] **Step 3: Run and verify failure**
 
 Run: `cd server && npm test -- eligibility-policy.test.ts episode-tracker.test.ts`
 
-- [ ] **Step 4: Implement pure eligibility and episode transitions**
+- [x] **Step 4: Implement pure eligibility and episode transitions**
 
 `trackEpisode` must return commands rather than write storage:
 
@@ -316,7 +315,7 @@ export type EpisodeTransition =
   | { kind: "none"; reason: "ineligible" | "poll_incomplete" };
 ```
 
-- [ ] **Step 5: Run checks and commit**
+- [x] **Step 5: Run checks and commit**
 
 Run: `cd server && npm test -- eligibility-policy.test.ts episode-tracker.test.ts && npm run typecheck`
 
@@ -343,7 +342,7 @@ git commit -m "feat: evaluate FileCopia eligibility episodes"
 - Consumes: frozen `AdmissionSnapshot[]`, active `ImplementationReservation[]`, and capacity `1...3`.
 - Produces: `AdmissionReviewResult`, `OverlapDecision`, and `ShadowSchedule`.
 
-- [ ] **Step 1: Write failing admission tests**
+- [x] **Step 1: Write failing admission tests**
 
 ```ts
 it("never treats UNKNOWN as pass", () => {
@@ -357,15 +356,15 @@ it("freezes source and policy digests in its result", () => {
 });
 ```
 
-- [ ] **Step 2: Write failing overlap and scheduler tests**
+- [x] **Step 2: Write failing overlap and scheduler tests**
 
 Assert dependency, branch-owner, and normalized path overlap each hold despite free capacity; reviewing/held candidates use no slot; no more than three `would_dispatch` decisions are returned; and ordering is deterministic.
 
-- [ ] **Step 3: Run and verify failure**
+- [x] **Step 3: Run and verify failure**
 
 Run: `cd server && npm test -- admission-reviewer.test.ts overlap-detector.test.ts shadow-scheduler.test.ts`
 
-- [ ] **Step 4: Implement deep pure modules**
+- [x] **Step 4: Implement deep pure modules**
 
 Use one-way types:
 
@@ -377,7 +376,7 @@ export function buildShadowSchedule(input: ShadowScheduleInput): ShadowSchedule;
 
 Normalize repository paths before comparison. A directory reservation conflicts with every descendant. Do not create a catch-all `FactoryService`.
 
-- [ ] **Step 5: Run checks and commit**
+- [x] **Step 5: Run checks and commit**
 
 Run: `cd server && npm test -- admission-reviewer.test.ts overlap-detector.test.ts shadow-scheduler.test.ts && npm run typecheck`
 
@@ -405,7 +404,7 @@ git commit -m "feat: add fail-closed factory scheduling policy"
 - Consumes: canonical observations, episode transitions, admission snapshots, shadow decisions, and events.
 - Produces: `FactoryStore` transactional methods and monotonically ordered `ControlPlaneEvent` records.
 
-- [ ] **Step 1: Write the failing store contract test**
+- [x] **Step 1: Write the failing store contract test**
 
 ```ts
 it("atomically records one episode transition and ordered event", async () => {
@@ -420,7 +419,7 @@ it("atomically records one episode transition and ordered event", async () => {
 
 Also test rollback, duplicate observation idempotency, poll-incomplete non-closure, JSON digest preservation, and `eventsAfter(sequence)` ordering.
 
-- [ ] **Step 2: Add pinned local services**
+- [x] **Step 2: Add pinned local services**
 
 `compose.factory.yaml` must use `postgres:18.4` on host port `55432` and `temporalio/auto-setup:1.29.7` on host port `57233`. Bind both ports to loopback, use a named volume, and start from this exact service contract:
 
@@ -458,7 +457,7 @@ volumes:
 
 These credentials are local development defaults only. Production topology is not part of this plan.
 
-- [ ] **Step 3: Write the migration**
+- [x] **Step 3: Write the migration**
 
 Create tables for `linear_issue_observations`, `eligibility_episodes`, `admission_snapshots`, `shadow_decisions`, and `control_plane_events`. Required constraints include:
 
@@ -471,20 +470,23 @@ CREATE UNIQUE INDEX observation_version_once
 ON linear_issue_observations (issue_id, source_revision);
 ```
 
-Use a database sequence for ordered events and store payloads as `jsonb` plus a SHA-256 digest.
+**Superseded by Task 13:** events use a transactional metadata cursor rather
+than a PostgreSQL sequence; payloads remain `jsonb` with a SHA-256 digest.
 
-- [ ] **Step 4: Implement transactions and migrations**
+- [x] **Step 4: Implement transactions and migrations**
 
 `observeIssue` locks the current episode row with `FOR UPDATE`, applies `EpisodeTransition`, appends its event in the same transaction, and returns the canonical result. Treat unique conflicts as idempotent replays, then read back the winning row.
 
-- [ ] **Step 5: Run integration checks and commit**
+- [x] **Step 5: Run integration checks and commit**
 
 Run:
 
 ```bash
 docker compose -f compose.factory.yaml up -d postgres
 cd server
-npm run migrate
+# Historical command only — NOT RUN under the current CLI gate.
+# npm run migrate requires explicit DATABASE_URL and, for non-test targets,
+# AGENTOS_FACTORY_MIGRATION_NON_TEST_OPT_IN=I_UNDERSTAND_THIS_IS_A_NON_TEST_DATABASE
 npm run test:integration -- postgres-factory-store.test.ts
 npm run typecheck
 ```
@@ -510,7 +512,7 @@ git commit -m "feat: persist canonical factory shadow state"
 - Consumes: configured team ID, cursor, `updatedAt` watermark, and optional API key.
 - Produces: `LinearReadAdapter.listCandidates(request): Promise<LinearPollResult>` and `readIssue(id)`.
 
-- [ ] **Step 1: Write failing adapter tests with a fake `fetch`**
+- [x] **Step 1: Write failing adapter tests with a fake `fetch`**
 
 Verify exact endpoint `https://api.linear.app/graphql`, filtered pagination, `first: 50`, `after`, `pageInfo`, GraphQL `errors` detection even on HTTP 200, rate-limit classification, source revision derivation, and `complete: false` when any page fails.
 
@@ -520,11 +522,11 @@ expect(request.variables).toMatchObject({ first: 50, teamID: "team-filecopia" })
 expect(result.complete).toBe(false);
 ```
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 Run: `cd server && npm test -- linear-graphql-client.test.ts`
 
-- [ ] **Step 3: Implement the read-only contract**
+- [x] **Step 3: Implement the read-only contract**
 
 The exported interface contains no mutation method:
 
@@ -537,7 +539,7 @@ export interface LinearReadAdapter {
 
 Query only required issue, state, label, assignee, priority, relationship, and timestamp fields. Never log the authorization header or issue descriptions.
 
-- [ ] **Step 4: Run checks and commit**
+- [x] **Step 4: Run checks and commit**
 
 Run: `cd server && npm test -- linear-graphql-client.test.ts && npm run typecheck`
 
@@ -561,7 +563,7 @@ git commit -m "feat: read FileCopia candidates from Linear"
 - Consumes: `LinearReadAdapter`, `FactoryStore`, `AdmissionFactsProvider`, fixed clock, and capacity.
 - Produces: `ShadowEvaluationSummary` and persisted `ShadowDecision` events.
 
-- [ ] **Step 1: Write failing end-to-end domain tests**
+- [x] **Step 1: Write failing end-to-end domain tests**
 
 ```ts
 it("evaluates candidates without any mutation capability", async () => {
@@ -580,11 +582,11 @@ it("does not close episodes after an incomplete poll", async () => {
 
 Also test deterministic replay, `UNKNOWN` holds, relevant overlap evidence, and safe summaries that omit raw descriptions.
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 Run: `cd server && npm test -- shadow-factory.test.ts`
 
-- [ ] **Step 3: Implement orchestration without mutation seams**
+- [x] **Step 3: Implement orchestration without mutation seams**
 
 `ShadowFactory` may call only read interfaces and `FactoryStore`. It must not accept `LinearWriteAdapter`, `GitHubAdapter`, or `RunnerGateway` constructor parameters.
 
@@ -596,7 +598,7 @@ export interface AdmissionFactsProvider {
 }
 ```
 
-- [ ] **Step 4: Run checks and commit**
+- [x] **Step 4: Run checks and commit**
 
 Run: `cd server && npm test -- shadow-factory.test.ts && npm run typecheck`
 
@@ -622,7 +624,7 @@ git commit -m "feat: evaluate FileCopia factory in shadow mode"
 - Consumes: `evaluateShadowActivity(): Promise<ShadowEvaluationSummary>`.
 - Produces: `shadowEvaluationWorkflow(input): Promise<ShadowWorkflowResult>` and worker task queue `agentos-filecopia-shadow-v1`.
 
-- [ ] **Step 1: Write failing deterministic workflow tests**
+- [x] **Step 1: Write failing deterministic workflow tests**
 
 Test one evaluation, retryable infrastructure failure, non-retryable policy/configuration failure, stable workflow ID `filecopia-shadow:<scheduled-at>`, and replay without duplicate canonical events.
 
@@ -635,19 +637,19 @@ const handle = await client.workflow.start(shadowEvaluationWorkflow, {
 expect((await handle.result()).mode).toBe("shadow");
 ```
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 Run: `cd server && npm test -- shadow-evaluation.workflow.test.ts`
 
-- [ ] **Step 3: Implement workflow and activity boundaries**
+- [x] **Step 3: Implement workflow and activity boundaries**
 
 The workflow contains only deterministic orchestration. Linear and PostgreSQL calls remain activities. Configure three bounded activity retries for infrastructure failures; mark configuration and policy failures non-retryable. Do not add a schedule yet—manual start is sufficient for this foundation.
 
-- [ ] **Step 4: Prove restart recovery against local Temporal**
+- [x] **Step 4: Prove restart recovery against local Temporal**
 
 Start `postgres` and `temporal`, start the worker, begin one workflow with an injected activity gate, stop the worker, restart it, release the gate, and assert one terminal result plus one canonical decision event.
 
-- [ ] **Step 5: Run checks and commit**
+- [x] **Step 5: Run checks and commit**
 
 Run:
 
@@ -680,7 +682,7 @@ git commit -m "feat: run shadow evaluation through Temporal"
 - Consumes: `FactoryStore` read methods only.
 - Produces: `GET /health`, `GET /v1/factory/snapshot`, `GET /v1/factory/decisions/:id`, and `GET /v1/events?after=<sequence>`.
 
-- [ ] **Step 1: Write failing injected-route tests**
+- [x] **Step 1: Write failing injected-route tests**
 
 ```ts
 const response = await app.inject({ method: "GET", url: "/v1/factory/snapshot" });
@@ -693,15 +695,15 @@ expect(events.json().events.every((event: { sequence: number }) => event.sequenc
 
 Assert that no POST, PUT, PATCH, or DELETE route is registered under `/v1/factory`.
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 Run: `cd server && npm test -- factory-routes.test.ts`
 
-- [ ] **Step 3: Implement safe response DTOs**
+- [x] **Step 3: Implement safe response DTOs**
 
 Return issue identifier and title, but exclude descriptions, tokens, raw adapter errors, environment variables, and internal filesystem paths. A snapshot includes `generatedAt`, `lastSequence`, candidates, admission outcome, overlap findings, hypothetical slot, and evidence digest.
 
-- [ ] **Step 4: Run checks and commit**
+- [x] **Step 4: Run checks and commit**
 
 Run: `cd server && npm test -- factory-routes.test.ts && npm run typecheck && npm run build`
 
@@ -759,10 +761,10 @@ npm run build
 `npm ci` — **NOT RUN**. The exact lockfile dependencies were already present;
 this was not represented as a green verification result.
 
-`npm run migrate` — **NOT RUN**. Its default target is the non-disposable
-`agentos` database, so running it as part of integration acceptance would
-violate the `agentos_test_*` guard. Each PostgreSQL test instead creates,
-migrates, resets, and removes its own guarded disposable database.
+`npm run migrate` — **NOT RUN**. It has no default target and now fails before
+connection without an explicit `DATABASE_URL`; non-test targets also need the
+exact opt-in. Each PostgreSQL test instead creates, migrates, resets, and
+removes its own guarded disposable database.
 
 Expected: the recorded unit, contract, integration, recovery, and acceptance
 commands PASS; the two commands above remain explicitly NOT RUN.
@@ -857,7 +859,21 @@ Completion authorizes writing the separate live-claim implementation plan. It do
 
 Validation evidence and exact NOT RUN commands are recorded in
 `.superpowers/sdd/2026-08-16-filecopia-factory-foundation/task-13-report.md`.
-**NOT RUN:** `npm ci` (dependencies were already present); default-target
-`npm run migrate` (it targets non-disposable `agentos`); any Linear claim or
-mutation, runner start, PR/merge, deployment, production operation, or Done
-transition. These remain outside the approved Phase 1 authority.
+**NOT RUN:** `npm ci` (dependencies were already present); `npm run migrate`
+against any application target (it requires explicit URL plus non-test opt-in);
+any Linear claim or mutation, runner start, PR/merge, deployment, production
+operation, or Done transition. These remain outside the approved Phase 1
+authority.
+
+### Task 13 Fix Round 1 (2026-08-16)
+
+- [x] Require an explicit `DATABASE_URL` before the migration CLI constructs a
+  pool. Only guarded `agentos_test_*` targets proceed directly; every other
+  target additionally requires the exact
+  `AGENTOS_FACTORY_MIGRATION_NON_TEST_OPT_IN=I_UNDERSTAND_THIS_IS_A_NON_TEST_DATABASE`
+  acknowledgement.
+- [x] Add pre-connection CLI tests and a real store append-path rollback
+  regression that forces event insertion failure after cursor allocation.
+- [x] Reconcile completed Phase 1 task checkboxes. Live migration execution,
+  provider mutation, runner, PR, merge, deploy, production, capacity
+  activation, and Done remain NOT RUN/deferred/UNKNOWN.

@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { Pool, type PoolClient } from "pg";
 
 const defaultMigrationsDirectory = join(dirname(fileURLToPath(import.meta.url)), "../../migrations");
+const TEST_DATABASE_NAME = /^agentos_test_[a-z0-9_]+_[a-f0-9]{32}$/;
+const NON_TEST_MIGRATION_OPT_IN = "I_UNDERSTAND_THIS_IS_A_NON_TEST_DATABASE";
 
 export async function applyMigrations(
   pool: Pool,
@@ -104,7 +106,7 @@ function migrationChecksum(source: string): string {
 }
 
 async function main(): Promise<void> {
-  const databaseUrl = process.env.DATABASE_URL ?? "postgresql://agentos:agentos@127.0.0.1:55432/agentos";
+  const databaseUrl = migrationDatabaseUrl(process.env);
   const pool = new Pool({ connectionString: databaseUrl });
   try {
     const applied = await applyMigrations(pool);
@@ -112,6 +114,26 @@ async function main(): Promise<void> {
   } finally {
     await pool.end();
   }
+}
+
+/** Validates the migration target before a pool can connect or mutate anything. */
+export function migrationDatabaseUrl(env: NodeJS.ProcessEnv): string {
+  const databaseUrl = env.DATABASE_URL;
+  if (databaseUrl === undefined || databaseUrl.trim().length === 0) {
+    throw new Error("DATABASE_URL is required for migrations; no default target is permitted");
+  }
+
+  let databaseName: string;
+  try {
+    databaseName = decodeURIComponent(new URL(databaseUrl).pathname.slice(1));
+  } catch {
+    throw new Error("DATABASE_URL must be a valid database URL");
+  }
+  if (TEST_DATABASE_NAME.test(databaseName)) return databaseUrl;
+  if (env.AGENTOS_FACTORY_MIGRATION_NON_TEST_OPT_IN !== NON_TEST_MIGRATION_OPT_IN) {
+    throw new Error("refusing non-test migration target without exact non-test opt-in");
+  }
+  return databaseUrl;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

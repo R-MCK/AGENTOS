@@ -83,6 +83,28 @@ describe("PostgresFactoryStore", () => {
     expect((await store.eventsAfter(1)).map((event) => event.sequence)).toEqual([2]);
   });
 
+  it("does not burn a cursor when the real event insert fails after allocation", async () => {
+    await pool.query(`
+      CREATE FUNCTION reject_control_plane_event_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'forced event insert failure';
+      END;
+      $$;
+      CREATE TRIGGER reject_control_plane_event_insert
+      BEFORE INSERT ON control_plane_events
+      FOR EACH ROW EXECUTE FUNCTION reject_control_plane_event_insert();
+    `);
+    try {
+      await expect(store.observeIssue(issue())).rejects.toThrow(/forced event insert failure/);
+    } finally {
+      await pool.query("DROP TRIGGER IF EXISTS reject_control_plane_event_insert ON control_plane_events");
+      await pool.query("DROP FUNCTION IF EXISTS reject_control_plane_event_insert()");
+    }
+
+    await store.observeIssue(issue());
+    expect((await store.eventsAfter(0)).map((event) => event.sequence)).toEqual([1]);
+  });
+
   it("acquires a non-blocking exclusive session lease for full poll execution", async () => {
     const first = await store.tryAcquirePollExecutionLease();
     const concurrent = await store.tryAcquirePollExecutionLease();
