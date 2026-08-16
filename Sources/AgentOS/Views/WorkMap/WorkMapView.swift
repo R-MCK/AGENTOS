@@ -21,10 +21,11 @@ struct WorkMapView: View {
                             projectTitle: projectTitle(for: selectedNode)
                         ),
                         isPinned: store.layout.pinnedNodeIDs.contains(selectedNode.id),
+                        isFollowing: store.followedNodeID == selectedNode.id,
                         canFollow: true,
                         canFocus: true,
                         canPin: true,
-                        follow: { store.followSelected() },
+                        follow: { store.toggleFollowSelected() },
                         focus: {
                             if selectedNode.kind == .project && store.mode == .constellation {
                                 store.focusProject(selectedNode.id)
@@ -55,10 +56,10 @@ struct WorkMapView: View {
         .onKeyPress { press in
             guard press.modifiers.subtracting([.capsLock, .numericPad]).isEmpty else { return .ignored }
             switch press.key {
-            case .upArrow: store.moveSelection(.up)
-            case .downArrow: store.moveSelection(.down)
-            case .leftArrow: store.moveSelection(.left)
-            case .rightArrow: store.moveSelection(.right)
+            case .upArrow: guard store.moveSelection(.up) else { return .ignored }
+            case .downArrow: guard store.moveSelection(.down) else { return .ignored }
+            case .leftArrow: guard store.moveSelection(.left) else { return .ignored }
+            case .rightArrow: guard store.moveSelection(.right) else { return .ignored }
             case .space: store.focusSelectedSubgraph()
             case .return:
                 guard let selectedNodeID = store.selectedNodeID else { return .ignored }

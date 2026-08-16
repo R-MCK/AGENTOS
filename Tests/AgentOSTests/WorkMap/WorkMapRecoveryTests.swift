@@ -21,6 +21,27 @@ struct WorkMapRecoveryTests {
         #expect(store.confirmedSequence == 42)
     }
 
+    @Test("Applied events advance confirmation time before a terminal stream error")
+    func appliedEventAdvancesConfirmationTime() async {
+        let eventConfirmedAt = Date(timeIntervalSince1970: 1_700_000_123)
+        let event = WorkMapEvent(
+            sequence: 43,
+            mutation: .removeNode("history:portfolio:case-study:1")
+        )
+        let store = WorkMapStore(
+            repository: RecoveryRepository(events: [event], terminalError: .stopped),
+            preferences: ephemeralRecoveryPreferences(),
+            confirmationNow: { eventConfirmedAt }
+        )
+
+        await store.load()
+        await waitUntil { if case .stale = store.loadingState { true } else { false } }
+
+        #expect(store.confirmedSequence == 43)
+        #expect(store.lastConfirmedAt == eventConfirmedAt)
+        #expect(store.loadingState == .stale(lastConfirmedAt: eventConfirmedAt))
+    }
+
     @Test("A sequence gap reconciles without accepting the event")
     func gapFreezesConfirmedState() async {
         let event = WorkMapEvent(
@@ -36,6 +57,8 @@ struct WorkMapRecoveryTests {
         await waitUntil { store.loadingState == .reconciling }
 
         #expect(store.confirmedSequence == 42)
+        #expect(store.lastConfirmedAt == now)
+        #expect(store.loadingState == .reconciling)
         #expect(store.projection.nodes.contains { $0.id == "project:agentos" })
     }
 
@@ -72,6 +95,62 @@ struct WorkMapRecoveryTests {
         #expect(store.canResetLayout)
     }
 
+    @Test("Reduced-motion release becomes the next last-finite recovery point")
+    func reducedMotionUpdatesFiniteCheckpoint() async throws {
+        let store = WorkMapStore(repository: RecoveryRepository(), preferences: ephemeralRecoveryPreferences())
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+        let node = try #require(store.projection.nodes.first {
+            $0.projectID == project.projectID && $0.id != project.id && store.layout.positions[$0.id] != nil
+        })
+
+        store.beginDrag(node.id)
+        store.updateDrag(node.id, translation: .init(x: 20, y: 0))
+        store.endDrag(
+            node.id,
+            translation: .init(x: 20, y: 0),
+            predictedEndTranslation: .init(x: 45, y: 0),
+            reduceMotion: true
+        )
+        let releasedLayout = store.layout
+
+        store.beginDrag(node.id)
+        store.updateDrag(node.id, translation: .init(x: .nan, y: 0))
+
+        #expect(store.loadingState == .layoutUnstable)
+        #expect(store.layout == releasedLayout)
+    }
+
+    @Test("A settling-bound failure pauses then Reset Layout recovers")
+    func settlingBoundFailureRecovers() async throws {
+        let store = WorkMapStore(
+            repository: RecoveryRepository(),
+            preferences: ephemeralRecoveryPreferences(),
+            settlingBound: 0
+        )
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+        let node = try #require(store.projection.nodes.first {
+            $0.projectID == project.projectID && $0.id != project.id && store.layout.positions[$0.id] != nil
+        })
+        store.beginDrag(node.id)
+        store.updateDrag(node.id, translation: .init(x: 20, y: 0))
+        store.endDrag(
+            node.id,
+            translation: .init(x: 20, y: 0),
+            predictedEndTranslation: .init(x: 80, y: 0),
+            reduceMotion: false
+        )
+        await waitUntil { store.loadingState == .layoutUnstable }
+
+        store.requestResetLayout()
+
+        #expect(store.loadingState == .loaded)
+        #expect(store.layout.positions.values.allSatisfy { $0.x.isFinite && $0.y.isFinite })
+    }
+
     @Test("Retrying a snapshot preserves pins that still belong to the graph")
     func retryPreservesCompatiblePins() async throws {
         let preferences = ephemeralRecoveryPreferences()
@@ -103,9 +182,11 @@ struct WorkMapRecoveryTests {
         store.focusSelectedSubgraph()
         store.followSelected()
         #expect(store.isFollowing)
+        #expect(store.followedNode?.id == node.id)
 
         store.handleEscape()
         #expect(!store.isFollowing)
+        #expect(store.followedNode == nil)
         #expect(store.localFocusNodeID == node.id)
         #expect(store.mode == .project(project.id))
 

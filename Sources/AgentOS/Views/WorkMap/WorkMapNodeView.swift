@@ -16,6 +16,7 @@ enum WorkMapNodeGeometry {
 struct WorkMapNodeView: View {
     let node: WorkMapNode
     let projectTitle: String
+    let keyboardFocus: FocusState<WorkMapNodeID?>.Binding
     let isSelected: Bool
     let isPinned: Bool
     let select: () -> Void
@@ -24,13 +25,14 @@ struct WorkMapNodeView: View {
     let updateDrag: (DragGesture.Value) -> Void
     let endDrag: (DragGesture.Value) -> Void
     let togglePin: () -> Void
-    @FocusState private var isKeyboardFocused: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var role: WorkMapNodeRole {
         WorkMapVisualStyle.nodeRole(for: node.status)
     }
+
+    private var isKeyboardFocused: Bool { keyboardFocus.wrappedValue == node.id }
 
     var body: some View {
         nodeContent
@@ -74,7 +76,7 @@ struct WorkMapNodeView: View {
             togglePin()
         }
         .focusable()
-        .focused($isKeyboardFocused)
+        .focused(keyboardFocus, equals: node.id)
         .onKeyPress { press in
             guard let action = ProjectCardKeyboardIntent.action(
                 for: press.key,

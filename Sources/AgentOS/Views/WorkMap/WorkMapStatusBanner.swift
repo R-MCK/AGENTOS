@@ -18,6 +18,17 @@ struct WorkMapStatusBanner: View {
 
             Spacer()
 
+            if let followedNode = store.followedNode {
+                HStack(spacing: 6) {
+                    Label("Following \(followedNode.title)", systemImage: "scope")
+                        .foregroundStyle(.tint)
+                    Button("Stop") { store.stopFollowing() }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Stop following \(followedNode.title)")
+                }
+                .accessibilityElement(children: .contain)
+            }
+
             status
         }
         .font(.caption)
@@ -27,7 +38,7 @@ struct WorkMapStatusBanner: View {
         .overlay(alignment: .bottom) {
             if contrast == .increased { Divider() }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder

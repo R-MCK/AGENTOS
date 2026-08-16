@@ -38,6 +38,16 @@ enum WorkMapKeyboardNavigator {
     }
 }
 
+enum WorkMapFollowPresentation {
+    static func label(isFollowing: Bool) -> String {
+        isFollowing ? "Stop Following" : "Follow"
+    }
+
+    static func accessibilityValue(isFollowing: Bool) -> String {
+        isFollowing ? "Following" : "Not following"
+    }
+}
+
 private struct Candidate {
     let id: WorkMapNodeID
     let directionalDistance: Double

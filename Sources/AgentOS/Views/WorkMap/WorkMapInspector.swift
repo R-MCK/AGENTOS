@@ -307,6 +307,7 @@ enum WorkMapInspectorContent: Equatable, Sendable {
 struct WorkMapInspector: View {
     let content: WorkMapInspectorContent
     let isPinned: Bool
+    let isFollowing: Bool
     let canFollow: Bool
     let canFocus: Bool
     let canPin: Bool
@@ -402,8 +403,15 @@ struct WorkMapInspector: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Presentation").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             HStack {
-                Button("Follow", systemImage: "scope", action: follow).disabled(!canFollow)
-                    .help(canFollow ? "Keep this node centred" : "Follow mode arrives with live navigation")
+                Button(
+                    WorkMapFollowPresentation.label(isFollowing: isFollowing),
+                    systemImage: "scope",
+                    action: follow
+                )
+                .disabled(!canFollow)
+                .tint(isFollowing ? .accentColor : nil)
+                .accessibilityValue(WorkMapFollowPresentation.accessibilityValue(isFollowing: isFollowing))
+                .help(isFollowing ? "Stop keeping this node centred" : "Keep this node centred")
                 Button("Focus", systemImage: "viewfinder", action: focus).disabled(!canFocus)
                     .help(canFocus ? "Focus this node's local graph" : "Local node focus arrives with graph interaction")
             }

@@ -58,6 +58,13 @@ struct WorkMapKeyboardNavigatorTests {
         )
     }
 
+    @Test("Focus presentation visibly distinguishes following")
+    func followPresentation() {
+        #expect(WorkMapFollowPresentation.label(isFollowing: false) == "Follow")
+        #expect(WorkMapFollowPresentation.label(isFollowing: true) == "Stop Following")
+        #expect(WorkMapFollowPresentation.accessibilityValue(isFollowing: true) == "Following")
+    }
+
     private func edge(_ source: WorkMapNodeID, _ target: WorkMapNodeID) -> WorkMapEdge {
         WorkMapEdge(
             id: .init(rawValue: "\(source.rawValue)->\(target.rawValue)"),

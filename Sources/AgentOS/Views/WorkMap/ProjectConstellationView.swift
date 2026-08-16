@@ -5,6 +5,7 @@ struct ProjectConstellationView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @FocusState private var focusedNodeID: WorkMapNodeID?
 
     private var projectNodes: [WorkMapNode] {
         store.projection.nodes
@@ -65,6 +66,7 @@ struct ProjectConstellationView: View {
                         ProjectClusterButton(
                             project: project,
                             nodes: store.projection.nodes.filter { $0.projectID == project.projectID },
+                            keyboardFocus: $focusedNodeID,
                             relationshipSummaries: ProjectRelationshipAccessibility.summaries(
                                 for: project.id,
                                 edges: crossProjectEdges,
@@ -107,6 +109,19 @@ struct ProjectConstellationView: View {
             }
         }
         .background(.background)
+        .onChange(of: focusedNodeID) { _, nodeID in
+            store.establishKeyboardFocus(nodeID)
+        }
+        .onChange(of: store.keyboardFocusedNodeID) { _, nodeID in
+            guard nodeID == nil || projectNodes.contains(where: { $0.id == nodeID }) else { return }
+            focusedNodeID = nodeID
+        }
+        .onAppear {
+            if let nodeID = store.keyboardFocusedNodeID,
+               projectNodes.contains(where: { $0.id == nodeID }) {
+                focusedNodeID = nodeID
+            }
+        }
     }
 
     private func sceneTranslation(_ translation: CGSize) -> WorkMapPoint {
@@ -120,6 +135,7 @@ struct ProjectConstellationView: View {
 private struct ProjectClusterButton: View {
     let project: WorkMapNode
     let nodes: [WorkMapNode]
+    let keyboardFocus: FocusState<WorkMapNodeID?>.Binding
     let relationshipSummaries: [String]
     let isSelected: Bool
     let isPinned: Bool
@@ -131,11 +147,12 @@ private struct ProjectClusterButton: View {
     let togglePin: () -> Void
     let reduceTransparency: Bool
     let increasedContrast: Bool
-    @FocusState private var isKeyboardFocused: Bool
 
     private var summary: ProjectSummary {
         ProjectSummary(project: project, nodes: nodes)
     }
+
+    private var isKeyboardFocused: Bool { keyboardFocus.wrappedValue == project.id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -235,7 +252,7 @@ private struct ProjectClusterButton: View {
             }
         }
         .focusable()
-        .focused($isKeyboardFocused)
+        .focused(keyboardFocus, equals: project.id)
         .onKeyPress { press in
             guard let action = ProjectCardKeyboardIntent.action(
                 for: press.key,

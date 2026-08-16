@@ -33,9 +33,12 @@ final class WorkMapStore {
     private(set) var isResetConfirmationPresented = false
     private(set) var localFocusNodeID: WorkMapNodeID?
     private(set) var followedNodeID: WorkMapNodeID?
+    private(set) var keyboardFocusedNodeID: WorkMapNodeID?
 
     private let repository: any WorkMapRepository
     private let preferences: WorkMapPreferencesStore
+    private let confirmationNow: @MainActor @Sendable () -> Date
+    private let settlingBound: TimeInterval
     private var presentationPreferences: WorkMapPresentationPreferences
     private var reducer: WorkMapSnapshotReducer?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
@@ -46,10 +49,14 @@ final class WorkMapStore {
 
     init(
         repository: any WorkMapRepository,
-        preferences: WorkMapPreferencesStore = .init()
+        preferences: WorkMapPreferencesStore = .init(),
+        confirmationNow: @escaping @MainActor @Sendable () -> Date = { Date() },
+        settlingBound: TimeInterval = WorkMapPhysicsEngine.springResponse * 3
     ) {
         self.repository = repository
         self.preferences = preferences
+        self.confirmationNow = confirmationNow
+        self.settlingBound = max(0, settlingBound)
 
         let savedPreferences = preferences.load()
         presentationPreferences = savedPreferences
@@ -76,6 +83,11 @@ final class WorkMapStore {
     }
 
     var isFollowing: Bool { followedNodeID != nil }
+
+    var followedNode: WorkMapNode? {
+        guard let followedNodeID else { return nil }
+        return projection.nodes.first { $0.id == followedNodeID }
+    }
 
     var hasConfiguredProjects: Bool {
         reducer?.snapshot.nodes.contains { $0.kind == .project } == true
@@ -120,6 +132,18 @@ final class WorkMapStore {
         selectedNodeID = nodeID
     }
 
+    func establishKeyboardFocus(_ nodeID: WorkMapNodeID?) {
+        guard let nodeID else {
+            keyboardFocusedNodeID = nil
+            return
+        }
+        guard layout.positions[nodeID] != nil,
+              projection.nodes.contains(where: { $0.id == nodeID })
+        else { return }
+        keyboardFocusedNodeID = nodeID
+        selectedNodeID = nodeID
+    }
+
     func focusSelectedSubgraph() {
         guard let selectedNodeID, projection.nodes.contains(where: { $0.id == selectedNodeID }) else { return }
         localFocusNodeID = selectedNodeID
@@ -129,6 +153,14 @@ final class WorkMapStore {
         guard let selectedNodeID, layout.positions[selectedNodeID] != nil else { return }
         followedNodeID = selectedNodeID
         recenterFollowedNode()
+    }
+
+    func toggleFollowSelected() {
+        if followedNodeID == selectedNodeID {
+            stopFollowing()
+        } else {
+            followSelected()
+        }
     }
 
     func stopFollowing() {
@@ -145,22 +177,24 @@ final class WorkMapStore {
         }
     }
 
-    func moveSelection(_ direction: WorkMapNavigationDirection) {
+    @discardableResult
+    func moveSelection(_ direction: WorkMapNavigationDirection) -> Bool {
         let navigationPositions: [WorkMapNodeID: WorkMapPoint]
         if let locallyVisibleNodeIDs {
             navigationPositions = layout.positions.filter { locallyVisibleNodeIDs.contains($0.key) }
         } else {
             navigationPositions = layout.positions
         }
-        guard let selectedNodeID,
+        guard let originID = keyboardFocusedNodeID,
               let destination = WorkMapKeyboardNavigator.destination(
-                from: selectedNodeID,
+                from: originID,
                 direction: direction,
                 positions: navigationPositions,
                 edges: physicsEdges
               )
-        else { return }
-        select(destination)
+        else { return false }
+        establishKeyboardFocus(destination)
+        return true
     }
 
     func clearFilters() {
@@ -389,7 +423,12 @@ final class WorkMapStore {
         switch reducer.apply(event) {
         case .applied:
             self.reducer = reducer
-            lastConfirmedAt = reducer.snapshot.generatedAt
+            let observedAt = confirmationNow()
+            if let previous = lastConfirmedAt, observedAt <= previous {
+                lastConfirmedAt = previous.addingTimeInterval(Self.minimumConfirmationAdvance)
+            } else {
+                lastConfirmedAt = observedAt
+            }
             rebuildPresentation(from: reducer.snapshot, confirmedUpdate: true)
             return .applied
         case .duplicate:
@@ -418,6 +457,10 @@ final class WorkMapStore {
         if let followedNodeID,
            !projection.nodes.contains(where: { $0.id == followedNodeID }) {
             self.followedNodeID = nil
+        }
+        if let keyboardFocusedNodeID,
+           !projection.nodes.contains(where: { $0.id == keyboardFocusedNodeID }) {
+            self.keyboardFocusedNodeID = nil
         }
 
         if case .project(let projectNodeID) = mode,
@@ -491,6 +534,7 @@ final class WorkMapStore {
             for nodeID in affectedNodeIDs where targets[nodeID] != nil {
                 layout.positions[nodeID] = targets[nodeID]
             }
+            lastFinitePositions = layout.positions
             return
         }
 
@@ -516,7 +560,7 @@ final class WorkMapStore {
                     }
                     self.layout.positions[nodeID] = point
                 }
-                if elapsed >= WorkMapPhysicsEngine.springResponse * 3 {
+                if elapsed >= self.settlingBound {
                     guard self.settledWithinBound(
                         affectedNodeIDs: affectedNodeIDs,
                         targets: targets
@@ -588,6 +632,7 @@ final class WorkMapStore {
 private extension WorkMapStore {
     static let releaseProjectionFactor = 0.12
     static let settlingTolerance = 1.0
+    static let minimumConfirmationAdvance: TimeInterval = 0.000_001
     static let loadFailureMessage = "Local preview could not be loaded. Try again."
 
     enum EventResult {

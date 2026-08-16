@@ -62,6 +62,45 @@ struct WorkMapStoreTests {
         #expect(store.mode == .constellation)
     }
 
+    @Test("Keyboard focus establishes navigation origin and moves with arrow selection")
+    func keyboardFocusCoordination() async throws {
+        let store = WorkMapStore(
+            repository: PreviewWorkMapRepository(),
+            preferences: ephemeralPreferences()
+        )
+        await store.load()
+        let crossProjectEdges = CrossProjectEdgeExtractor.edges(in: store.projection)
+        let crossProjectEdge = try #require(crossProjectEdges.first)
+        let origin = try #require(store.projection.nodes.first { $0.id == crossProjectEdge.sourceID })
+
+        store.establishKeyboardFocus(origin.id)
+        #expect(store.keyboardFocusedNodeID == origin.id)
+        #expect(store.selectedNodeID == origin.id)
+
+        let directions: [WorkMapNavigationDirection] = [.up, .down, .left, .right]
+        let move = try #require(directions.compactMap { direction in
+            WorkMapKeyboardNavigator.destination(
+                from: origin.id,
+                direction: direction,
+                positions: store.layout.positions,
+                edges: crossProjectEdges.enumerated().map { index, edge in
+                    WorkMapEdge(
+                        id: .init(rawValue: "test:\(index)"),
+                        sourceID: edge.sourceID,
+                        targetID: edge.targetID,
+                        relationship: edge.relationship,
+                        updatedAt: .distantPast
+                    )
+                }
+            ).map { (direction, $0) }
+        }.first)
+
+        store.moveSelection(move.0)
+
+        #expect(store.selectedNodeID == move.1)
+        #expect(store.keyboardFocusedNodeID == move.1)
+    }
+
     @Test("Updating filters rebuilds the visible projection")
     func updatingFilter() async throws {
         let store = WorkMapStore(

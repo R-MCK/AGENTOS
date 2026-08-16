@@ -8,6 +8,7 @@ struct ProjectWorkGraphView: View {
     @State private var panOrigin: WorkMapViewport?
     @State private var magnificationOrigin: WorkMapViewport?
     @State private var pointerAnchor = WorkMapPoint(x: 0, y: 0)
+    @FocusState private var focusedNodeID: WorkMapNodeID?
 
     private var projectNode: WorkMapNode? {
         guard case .project(let projectNodeID) = store.mode else { return nil }
@@ -64,6 +65,7 @@ struct ProjectWorkGraphView: View {
                             WorkMapNodeView(
                                 node: node,
                                 projectTitle: projectTitle,
+                                keyboardFocus: $focusedNodeID,
                                 isSelected: store.selectedNodeID == node.id,
                                 isPinned: store.layout.pinnedNodeIDs.contains(node.id),
                                 select: { store.select(node.id) },
@@ -123,6 +125,19 @@ struct ProjectWorkGraphView: View {
         .background(.background)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(projectTitle) focused work graph")
+        .onChange(of: focusedNodeID) { _, nodeID in
+            store.establishKeyboardFocus(nodeID)
+        }
+        .onChange(of: store.keyboardFocusedNodeID) { _, nodeID in
+            guard nodeID == nil || visibleNodes.contains(where: { $0.id == nodeID }) else { return }
+            focusedNodeID = nodeID
+        }
+        .onAppear {
+            if let nodeID = store.keyboardFocusedNodeID,
+               visibleNodes.contains(where: { $0.id == nodeID }) {
+                focusedNodeID = nodeID
+            }
+        }
     }
 
     private var backgroundPanGesture: some Gesture {
