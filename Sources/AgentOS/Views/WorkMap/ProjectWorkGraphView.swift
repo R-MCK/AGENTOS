@@ -149,6 +149,10 @@ struct ProjectWorkGraphView: View {
 
     private func frameInitialProjectIfNeeded(in size: CGSize) {
         guard let projectNode, framedProjectID != projectNode.id else { return }
+        guard !store.hasSavedViewportForCurrentScene else {
+            framedProjectID = projectNode.id
+            return
+        }
         let viewport = WorkGraphInitialFraming.viewport(
             nodes: visibleNodes,
             positions: store.layout.positions,
@@ -218,6 +222,16 @@ struct ProjectWorkGraphView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(projectTitle)
                     .font(.headline)
+                if let title = store.localFocusTitle {
+                    HStack(spacing: 8) {
+                        Text("Focused on \(title)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tint)
+                        Button("Show Full Project") { store.showFullProject() }
+                            .buttonStyle(.link)
+                            .controlSize(.small)
+                    }
+                }
                 Text("\(visibleNodes.count) nodes · \(visibleEdges.count) confirmed relationships")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -225,7 +239,7 @@ struct ProjectWorkGraphView: View {
         }
         .padding(10)
         .background(
-            reduceTransparency ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+            usesSolidSurface ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
             in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
         .overlay {
@@ -245,9 +259,14 @@ struct ProjectWorkGraphView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(
-            reduceTransparency ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+            usesSolidSurface ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
             in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
+        .overlay {
+            if contrast == .increased {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.primary, lineWidth: 1)
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Edge legend: solid lines are confirmed flow, dot-dash lines are policy or evidence, dashed lines are waits or blocks, faded lines are completed history")
     }
@@ -258,5 +277,12 @@ struct ProjectWorkGraphView: View {
         Label("Policy or evidence · —", systemImage: "checkmark.shield")
         Label("Wait or block – –", systemImage: "hourglass")
         Label("Completed history", systemImage: "clock.arrow.circlepath")
+    }
+
+    private var usesSolidSurface: Bool {
+        WorkMapVisualStyle.surfaceRole(
+            reduceTransparency: reduceTransparency,
+            increasedContrast: contrast == .increased
+        ) == .solidBordered
     }
 }

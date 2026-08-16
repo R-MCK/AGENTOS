@@ -62,6 +62,19 @@ struct WorkMapRecoveryTests {
         #expect(store.projection.nodes.contains { $0.id == "project:agentos" })
     }
 
+    @Test("A sequence gap automatically loads a fresh snapshot and resumes")
+    func automaticGapReconciliation() async {
+        let store = WorkMapStore(
+            repository: GapThenFreshRepository(now: now),
+            preferences: ephemeralRecoveryPreferences()
+        )
+        await store.load()
+        await waitUntil { store.loadingState == .loaded && store.confirmedSequence == 43 }
+        #expect(store.confirmedSequence == 43)
+        #expect(store.lastConfirmedAt == now.addingTimeInterval(10))
+        #expect(store.projection.nodes.contains { $0.id == "project:agentos" })
+    }
+
     @Test("A first snapshot failure has no stale state to show")
     func initialFailure() async {
         let store = WorkMapStore(
@@ -198,6 +211,10 @@ struct WorkMapRecoveryTests {
         store.panViewport(by: .init(x: 8, y: 4))
         #expect(!store.isFollowing)
 
+        store.followSelected()
+        store.zoom(by: 1.1)
+        #expect(!store.isFollowing)
+
         store.handleEscape()
         #expect(store.mode == .constellation)
     }
@@ -244,6 +261,44 @@ private struct RecoveryRepository: WorkMapRepository {
         AsyncThrowingStream { continuation in
             for event in events where event.sequence > sequence { continuation.yield(event) }
             continuation.finish(throwing: terminalError)
+        }
+    }
+}
+
+private actor GapSnapshotScript {
+    let first: WorkMapSnapshot
+    let fresh: WorkMapSnapshot
+    private var loads = 0
+
+    init(now: Date) {
+        first = PreviewWorkMapFixture.snapshot(now: now)
+        fresh = WorkMapSnapshot(
+            sequence: 43,
+            generatedAt: now.addingTimeInterval(10),
+            nodes: first.nodes,
+            edges: first.edges
+        )
+    }
+
+    func next() -> WorkMapSnapshot {
+        defer { loads += 1 }
+        return loads == 0 ? first : fresh
+    }
+}
+
+private struct GapThenFreshRepository: WorkMapRepository {
+    let script: GapSnapshotScript
+
+    init(now: Date) { script = GapSnapshotScript(now: now) }
+
+    func loadSnapshot() async throws -> WorkMapSnapshot { await script.next() }
+
+    func events(after sequence: Int64) -> AsyncThrowingStream<WorkMapEvent, Error> {
+        AsyncThrowingStream { continuation in
+            if sequence == 42 {
+                continuation.yield(.init(sequence: 44, mutation: .removeNode("project:agentos")))
+            }
+            continuation.finish()
         }
     }
 }

@@ -29,6 +29,11 @@ enum WorkMapEdgeEmphasis: Equatable, Sendable {
     case faded
 }
 
+enum WorkMapSurfaceRole: Equatable, Sendable {
+    case material
+    case solidBordered
+}
+
 struct WorkMapEdgeCue: Equatable, Sendable {
     let role: WorkMapEdgeRole
     let pattern: WorkMapEdgePattern
@@ -37,14 +42,16 @@ struct WorkMapEdgeCue: Equatable, Sendable {
 }
 
 enum WorkMapVisualStyle {
+    static func surfaceRole(reduceTransparency: Bool, increasedContrast: Bool) -> WorkMapSurfaceRole {
+        reduceTransparency || increasedContrast ? .solidBordered : .material
+    }
     static func nodeRole(for status: WorkMapNodeStatus) -> WorkMapNodeRole {
         switch status {
         case .running: .active
         case .waiting: .waiting
         case .blocked: .blocked
-        case .passed: .success
+        case .passed, .completed: .success
         case .failed, .cancelled: .failure
-        case .completed: .faded
         case .queued, .unknown: .neutral
         case .restricted: .restricted
         }

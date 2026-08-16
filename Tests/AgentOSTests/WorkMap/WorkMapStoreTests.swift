@@ -241,6 +241,62 @@ struct WorkMapStoreTests {
         #expect(store.viewport.offset != WorkMapViewport.default.offset)
     }
 
+    @Test("Constellation and project viewports recover independently")
+    func sceneViewportsAreIndependent() async throws {
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: ephemeralPreferences())
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        let constellation = WorkMapViewport(offset: .init(x: 71, y: -22), scale: 1.2)
+        let focused = WorkMapViewport(offset: .init(x: -140, y: 88), scale: 1.7)
+        store.setViewport(constellation)
+        store.focusProject(project.id)
+        #expect(store.viewport == .default)
+        store.setViewport(focused)
+        store.clearFocus()
+        #expect(store.viewport == constellation)
+        store.focusProject(project.id)
+        #expect(store.viewport == focused)
+        #expect(!store.layout.positions.isEmpty)
+    }
+
+    @Test("Inspector projection contains only the edges rendered in local focus")
+    func inspectorUsesRenderedRelationships() async throws {
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: ephemeralPreferences())
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+        let edge = try #require(store.projection.edges.first { store.layout.positions[$0.sourceID] != nil && store.layout.positions[$0.targetID] != nil })
+        store.select(edge.sourceID)
+        store.focusSelectedSubgraph()
+        let rendered = store.renderedProjection
+        let selected = try #require(store.selectedNode)
+        let content = WorkMapInspectorContent(node: selected, projection: rendered, projectTitle: project.title)
+        guard case .standard(let presentation) = content else {
+            Issue.record("Expected standard inspector")
+            return
+        }
+        #expect(presentation.incoming.count + presentation.outgoing.count == rendered.edges.count { $0.sourceID == selected.id || $0.targetID == selected.id })
+        #expect(rendered.edges.allSatisfy { edge in rendered.nodes.contains { $0.id == edge.sourceID } && rendered.nodes.contains { $0.id == edge.targetID } })
+    }
+
+    @Test("Confirmed events retain finite exploratory positions for surviving nodes")
+    func confirmedEventsPreserveExploration() async throws {
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: ephemeralPreferences())
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+        let node = try #require(store.projection.nodes.first { $0.id != project.id && store.layout.positions[$0.id] != nil })
+        store.beginDrag(node.id)
+        store.updateDrag(node.id, translation: .init(x: 43, y: -17))
+        let exploratory = try #require(store.layout.positions[node.id])
+        var updated = node
+        updated.status = .waiting
+        updated.updatedAt = updated.updatedAt.addingTimeInterval(1)
+        #expect(store.apply(.init(sequence: 43, mutation: .upsertNode(updated))) == .applied)
+        #expect(store.layout.positions[node.id] == exploratory)
+        #expect(store.confirmedSequence == 43)
+    }
+
     @Test("Pins persist while exploratory positions remain scene-local")
     func pinPersistence() async throws {
         let preferences = ephemeralPreferences()

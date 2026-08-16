@@ -4,6 +4,7 @@ struct WorkMapControls: View {
     let store: WorkMapStore
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @FocusState private var searchFocused: Bool
 
     private let ranges: [(WorkMapTimeRange, String)] = [
         (.live, "Live"), (.hours24, "24h"), (.days7, "7d"), (.days30, "30d"), (.all, "All")
@@ -21,6 +22,7 @@ struct WorkMapControls: View {
                 TextField("Search Work Map", text: binding(\.query))
                     .textFieldStyle(.roundedBorder)
                     .frame(minWidth: 180, idealWidth: 230, maxWidth: 280)
+                    .focused($searchFocused)
 
                 filterMenu
                 Spacer(minLength: 8)
@@ -44,9 +46,14 @@ struct WorkMapControls: View {
         .controlSize(.small)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(reduceTransparency ? Color(nsColor: .windowBackgroundColor) : Color.clear)
-        .overlay(alignment: .bottom) {
-            if contrast == .increased { Divider() }
+        .background(usesSolidSurface ? Color(nsColor: .windowBackgroundColor) : Color.clear)
+        .overlay {
+            if contrast == .increased {
+                Rectangle().stroke(Color.primary, lineWidth: 1)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .workMapCommand)) { note in
+            if note.object as? String == WorkMapCommand.search.rawValue { searchFocused = true }
         }
     }
 
@@ -77,7 +84,18 @@ struct WorkMapControls: View {
             }
             .disabled(!store.canResetLayout)
             .help("Restore the deterministic layout")
+            Button { store.recenterViewport() } label: {
+                Label("Recenter", systemImage: "scope")
+            }
+            .help("Recenter this scene")
         }
+    }
+
+    private var usesSolidSurface: Bool {
+        WorkMapVisualStyle.surfaceRole(
+            reduceTransparency: reduceTransparency,
+            increasedContrast: contrast == .increased
+        ) == .solidBordered
     }
 
     private var projectOptions: [(UUID, String)] {

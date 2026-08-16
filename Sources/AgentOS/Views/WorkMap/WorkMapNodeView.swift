@@ -37,7 +37,7 @@ struct WorkMapNodeView: View {
     var body: some View {
         nodeContent
         .background(
-            reduceTransparency ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+            usesSolidSurface ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
             in: RoundedRectangle(cornerRadius: 13, style: .continuous)
         )
         .overlay {
@@ -147,5 +147,12 @@ struct WorkMapNodeView: View {
         "\(node.title), " +
         "\(WorkMapVisualStyle.statusLabel(for: node.status)), " +
         projectTitle
+    }
+
+    private var usesSolidSurface: Bool {
+        WorkMapVisualStyle.surfaceRole(
+            reduceTransparency: reduceTransparency,
+            increasedContrast: contrast == .increased
+        ) == .solidBordered
     }
 }

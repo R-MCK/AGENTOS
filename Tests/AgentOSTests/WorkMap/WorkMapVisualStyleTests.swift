@@ -4,10 +4,16 @@ import Testing
 
 @Suite("Work Map visual semantics")
 struct WorkMapVisualStyleTests {
+    @Test("Accessibility surface variants use explicit solid bordered roles")
+    func accessibilitySurfaces() {
+        #expect(WorkMapVisualStyle.surfaceRole(reduceTransparency: false, increasedContrast: false) == .material)
+        #expect(WorkMapVisualStyle.surfaceRole(reduceTransparency: true, increasedContrast: false) == .solidBordered)
+        #expect(WorkMapVisualStyle.surfaceRole(reduceTransparency: false, increasedContrast: true) == .solidBordered)
+    }
     @Test("Every status has non-colour semantics")
     func statusSemantics() {
         #expect(WorkMapVisualStyle.nodeRole(for: .running) == .active)
-        #expect(WorkMapVisualStyle.nodeRole(for: .completed) == .faded)
+        #expect(WorkMapVisualStyle.nodeRole(for: .completed) == .success)
         #expect(WorkMapVisualStyle.nodeRole(for: .restricted) == .restricted)
 
         for status in WorkMapNodeStatus.allCases {

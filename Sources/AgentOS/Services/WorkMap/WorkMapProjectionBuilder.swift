@@ -3,6 +3,20 @@ import Foundation
 struct WorkMapProjection: Hashable, Sendable {
     let nodes: [WorkMapNode]
     let edges: [WorkMapEdge]
+    let expansionMembers: [WorkMapNodeID: Set<WorkMapNodeID>]
+    let expansionEdges: [WorkMapNodeID: Set<WorkMapEdgeID>]
+
+    init(
+        nodes: [WorkMapNode],
+        edges: [WorkMapEdge],
+        expansionMembers: [WorkMapNodeID: Set<WorkMapNodeID>] = [:],
+        expansionEdges: [WorkMapNodeID: Set<WorkMapEdgeID>] = [:]
+    ) {
+        self.nodes = nodes
+        self.edges = edges
+        self.expansionMembers = expansionMembers
+        self.expansionEdges = expansionEdges
+    }
 }
 
 enum WorkMapProjectionBuilder {
@@ -10,6 +24,7 @@ enum WorkMapProjectionBuilder {
         snapshot: WorkMapSnapshot,
         filter: WorkMapFilter = .default,
         budget: WorkMapRenderBudget = .default,
+        expansion: WorkMapProjectionExpansion = .none,
         now: Date
     ) -> WorkMapProjection {
         let nodesByID = Dictionary(uniqueKeysWithValues: snapshot.nodes.map { ($0.id, $0) })
@@ -23,11 +38,34 @@ enum WorkMapProjectionBuilder {
         }.map(\.id))
         let visibleIDs = includingAncestors(of: directlyVisible, nodesByID: nodesByID)
 
-        return applyingBudget(
+        let base = applyingBudget(
             to: visibleIDs,
             nodesByID: nodesByID,
             edges: snapshot.edges,
             budget: budget
+        )
+        guard let groupID = expansion.requestedGroupID,
+              let group = base.nodes.first(where: { $0.id == groupID }),
+              group.kind == .historyGroup || group.kind == .overflowGroup
+        else { return base }
+        let memberIDs = base.expansionMembers[groupID, default: []]
+        let edgeIDs = base.expansionEdges[groupID, default: []]
+        guard !memberIDs.isEmpty || !edgeIDs.isEmpty else { return base }
+        let focusedIDs = memberIDs.isEmpty ? visibleIDs : includingAncestors(of: memberIDs, nodesByID: nodesByID)
+        let focusedEdges = snapshot.edges
+            .filter { focusedIDs.contains($0.sourceID) && focusedIDs.contains($0.targetID) }
+            .sorted { lhs, rhs in
+                let lhsHidden = edgeIDs.contains(lhs.id)
+                let rhsHidden = edgeIDs.contains(rhs.id)
+                if lhsHidden != rhsHidden { return lhsHidden }
+                return lhs.id.rawValue < rhs.id.rawValue
+            }
+        return overflowingProjection(
+            from: focusedIDs.compactMap { nodesByID[$0] },
+            edges: focusedEdges,
+            maxNodes: max(0, budget.maxNodes),
+            maxEdges: max(0, budget.maxEdges),
+            includeOverflow: false
         )
     }
 
@@ -46,8 +84,25 @@ enum WorkMapProjectionBuilder {
         let query = filter.query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return true }
 
-        return ([node.title, node.subtitle, node.id.rawValue] + Array(node.metadata.values))
+        return ([node.title, node.subtitle, node.id.rawValue] + safeSearchTerms(from: node.metadata))
             .contains { $0.range(of: query, options: .caseInsensitive) != nil }
+    }
+
+    private static func safeSearchTerms(from metadata: [String: String]) -> [String] {
+        let approved: [String: Set<String>] = [
+            "repository": ["repo:ryanmckay/AgentOS", "repo:filecopia-com/dms", "repo:ryanmckay/Campaign-copilot"],
+            "task": ["task:work-map"],
+            "ticket": ["ticket:FIL-468"],
+            "issue": ["issue:277"],
+            "runner": ["runner:mac-mini"],
+            "agent": ["builder", "coordinator", "reviewer"],
+            "gateType": ["human_approval", "policy", "security", "test"],
+            "artifactType": ["build_report", "change_set", "pull_request", "restricted_report", "test_report"],
+            "model": ["gpt-5", "gpt-5-codex"],
+            "authority": ["operator", "release_owner", "security_owner"],
+            "activity": ["awaiting_authority", "implementing", "queued", "reviewing", "validating"]
+        ]
+        return metadata.compactMap { key, value in approved[key]?.contains(value) == true ? value : nil }
     }
 
     private static func matchesTimeRange(_ node: WorkMapNode, range: WorkMapTimeRange, now: Date) -> Bool {
@@ -122,24 +177,27 @@ enum WorkMapProjectionBuilder {
         let maxEdges = max(0, budget.maxEdges)
         guard maxNodes > 0 else { return WorkMapProjection(nodes: [], edges: []) }
 
+        let children = childIndex(nodesByID: nodesByID)
         let completedRoots = completedTaskRoots(in: visibleIDs, nodesByID: nodesByID)
         var hiddenIDs: Set<WorkMapNodeID> = []
         var hiddenRoots: [WorkMapNode] = []
+        var remainingEdgeIDs = Set(edges.lazy.filter {
+            visibleIDs.contains($0.sourceID) && visibleIDs.contains($0.targetID)
+        }.map(\.id))
+        let edgeIDsByNode = edgeIndex(edges: edges)
 
         for root in completedRoots {
-            guard !fitsBudget(
-                visibleIDs: visibleIDs.subtracting(hiddenIDs),
-                hiddenRoots: hiddenRoots,
-                nodesByID: nodesByID,
-                edges: edges,
-                budget: budget
-            ) else { break }
+            let groupCount = Set(hiddenRoots.map(\.projectID)).count
+            guard visibleIDs.count - hiddenIDs.count + groupCount > maxNodes || remainingEdgeIDs.count > maxEdges else { break }
 
-            let subgraphIDs = descendants(of: root.id, within: visibleIDs, nodesByID: nodesByID)
+            let subgraphIDs = descendants(of: root.id, within: visibleIDs, children: children)
             guard hiddenIDs.isDisjoint(with: subgraphIDs) else { continue }
 
             hiddenIDs.formUnion(subgraphIDs)
             hiddenRoots.append(root)
+            for nodeID in subgraphIDs {
+                remainingEdgeIDs.subtract(edgeIDsByNode[nodeID, default: []])
+            }
         }
 
         let historyGroups = historyGroups(for: hiddenRoots, hiddenIDs: hiddenIDs, nodesByID: nodesByID)
@@ -152,7 +210,14 @@ enum WorkMapProjectionBuilder {
         guard allNodes.count > maxNodes || allEdges.count > maxEdges else {
             return WorkMapProjection(
                 nodes: allNodes.sorted { $0.id.rawValue < $1.id.rawValue },
-                edges: allEdges
+                edges: allEdges,
+                expansionMembers: Dictionary(uniqueKeysWithValues: historyGroups.map { group in
+                    (group.id, hiddenIDs.filter { nodesByID[$0]?.projectID == group.projectID })
+                }),
+                expansionEdges: Dictionary(uniqueKeysWithValues: historyGroups.map { group in
+                    let members = hiddenIDs.filter { nodesByID[$0]?.projectID == group.projectID }
+                    return (group.id, Set(edges.lazy.filter { members.contains($0.sourceID) || members.contains($0.targetID) }.map(\.id)))
+                })
             )
         }
 
@@ -160,7 +225,8 @@ enum WorkMapProjectionBuilder {
             from: allNodes,
             edges: allEdges,
             maxNodes: maxNodes,
-            maxEdges: maxEdges
+            maxEdges: maxEdges,
+            includeOverflow: true
         )
     }
 
@@ -168,10 +234,12 @@ enum WorkMapProjectionBuilder {
         from nodes: [WorkMapNode],
         edges: [WorkMapEdge],
         maxNodes: Int,
-        maxEdges: Int
+        maxEdges: Int,
+        includeOverflow: Bool
     ) -> WorkMapProjection {
+        guard maxNodes > 0 else { return WorkMapProjection(nodes: [], edges: []) }
         let nodesByID = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0) })
-        let contentCapacity = maxNodes - 1
+        let contentCapacity = max(0, maxNodes - (includeOverflow ? 1 : 0))
         var retainedIDs: Set<WorkMapNodeID> = []
 
         for candidate in nodes.sorted(by: overflowPriority) {
@@ -187,6 +255,12 @@ enum WorkMapProjectionBuilder {
             .prefix(maxEdges)
         let hiddenNodeIDs = Set(nodes.map(\.id)).subtracting(retainedIDs)
         let hiddenEdgeIDs = Set(edges.map(\.id)).subtracting(retainedEdges.map(\.id))
+        guard includeOverflow, !hiddenNodeIDs.isEmpty || !hiddenEdgeIDs.isEmpty else {
+            return WorkMapProjection(
+                nodes: retainedNodes.sorted { $0.id.rawValue < $1.id.rawValue },
+                edges: Array(retainedEdges)
+            )
+        }
         let overflow = overflowGroup(
             scopeNodes: nodes,
             hiddenNodeIDs: hiddenNodeIDs,
@@ -197,7 +271,9 @@ enum WorkMapProjectionBuilder {
 
         return WorkMapProjection(
             nodes: (retainedNodes + [overflow]).sorted { $0.id.rawValue < $1.id.rawValue },
-            edges: Array(retainedEdges)
+            edges: Array(retainedEdges),
+            expansionMembers: [overflow.id: hiddenNodeIDs],
+            expansionEdges: [overflow.id: hiddenEdgeIDs]
         )
     }
 
@@ -268,19 +344,6 @@ enum WorkMapProjectionBuilder {
         )
     }
 
-    private static func fitsBudget(
-        visibleIDs: Set<WorkMapNodeID>,
-        hiddenRoots: [WorkMapNode],
-        nodesByID: [WorkMapNodeID: WorkMapNode],
-        edges: [WorkMapEdge],
-        budget: WorkMapRenderBudget
-    ) -> Bool {
-        let groupCount = Set(hiddenRoots.map(\.projectID)).count
-        let nodeCount = visibleIDs.count + groupCount
-        let edgeCount = edges.lazy.filter { visibleIDs.contains($0.sourceID) && visibleIDs.contains($0.targetID) }.count
-        return nodeCount <= max(0, budget.maxNodes) && edgeCount <= max(0, budget.maxEdges)
-    }
-
     private static func completedTaskRoots(
         in visibleIDs: Set<WorkMapNodeID>,
         nodesByID: [WorkMapNodeID: WorkMapNode]
@@ -300,18 +363,32 @@ enum WorkMapProjectionBuilder {
             }
     }
 
+    private static func childIndex(nodesByID: [WorkMapNodeID: WorkMapNode]) -> [WorkMapNodeID: [WorkMapNodeID]] {
+        Dictionary(grouping: nodesByID.values.compactMap { node in node.parentID.map { ($0, node.id) } }, by: \.0)
+            .mapValues { $0.map(\.1) }
+    }
+
+    private static func edgeIndex(edges: [WorkMapEdge]) -> [WorkMapNodeID: Set<WorkMapEdgeID>] {
+        var result: [WorkMapNodeID: Set<WorkMapEdgeID>] = [:]
+        for edge in edges {
+            result[edge.sourceID, default: []].insert(edge.id)
+            result[edge.targetID, default: []].insert(edge.id)
+        }
+        return result
+    }
+
     private static func descendants(
         of rootID: WorkMapNodeID,
         within visibleIDs: Set<WorkMapNodeID>,
-        nodesByID: [WorkMapNodeID: WorkMapNode]
+        children: [WorkMapNodeID: [WorkMapNodeID]]
     ) -> Set<WorkMapNodeID> {
         var descendants: Set<WorkMapNodeID> = [rootID]
         var pending = [rootID]
 
         while let parentID = pending.popLast() {
-            for node in nodesByID.values where node.parentID == parentID && visibleIDs.contains(node.id) {
-                if descendants.insert(node.id).inserted {
-                    pending.append(node.id)
+            for nodeID in children[parentID, default: []] where visibleIDs.contains(nodeID) {
+                if descendants.insert(nodeID).inserted {
+                    pending.append(nodeID)
                 }
             }
         }

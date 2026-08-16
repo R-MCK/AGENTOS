@@ -6,6 +6,9 @@ struct ProjectConstellationView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @FocusState private var focusedNodeID: WorkMapNodeID?
+    @State private var panOrigin: WorkMapViewport?
+    @State private var magnificationOrigin: WorkMapViewport?
+    @State private var pointerAnchor = WorkMapPoint(x: 0, y: 0)
 
     private var projectNodes: [WorkMapNode] {
         store.projection.nodes
@@ -26,6 +29,10 @@ struct ProjectConstellationView: View {
             )
 
             ZStack(alignment: .topLeading) {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(backgroundPanGesture)
+                    .simultaneousGesture(backgroundZoomGesture)
                 Canvas { context, _ in
                     for edge in crossProjectEdges {
                         guard let source = store.layout.positions[edge.sourceID],
@@ -107,6 +114,15 @@ struct ProjectConstellationView: View {
                     .foregroundStyle(.secondary)
                     .padding(12)
             }
+            .onContinuousHover { phase in
+                if case .active(let point) = phase {
+                    pointerAnchor = WorkMapPoint(x: point.x - geometry.size.width / 2, y: point.y - geometry.size.height / 2)
+                }
+            }
+            .workMapScrollWheel { delta, location in
+                pointerAnchor = WorkMapPoint(x: location.x - geometry.size.width / 2, y: location.y - geometry.size.height / 2)
+                store.zoom(by: exp(-Double(delta.height) * 0.012), anchoredAt: pointerAnchor)
+            }
         }
         .background(.background)
         .onChange(of: focusedNodeID) { _, nodeID in
@@ -129,6 +145,33 @@ struct ProjectConstellationView: View {
             x: translation.width / store.viewport.scale,
             y: translation.height / store.viewport.scale
         )
+    }
+
+    private var backgroundPanGesture: some Gesture {
+        DragGesture(minimumDistance: WorkMapGestureClassifier.dragThreshold)
+            .onChanged { value in
+                if panOrigin == nil { panOrigin = store.viewport }
+                guard let panOrigin else { return }
+                store.setViewport(WorkMapViewportTransform.pan(
+                    panOrigin,
+                    by: WorkMapPoint(x: value.translation.width, y: value.translation.height)
+                ))
+            }
+            .onEnded { _ in panOrigin = nil }
+    }
+
+    private var backgroundZoomGesture: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                if magnificationOrigin == nil { magnificationOrigin = store.viewport }
+                guard let magnificationOrigin else { return }
+                store.setViewport(WorkMapViewportTransform.zoom(
+                    magnificationOrigin,
+                    by: value.magnification,
+                    anchoredAt: pointerAnchor
+                ))
+            }
+            .onEnded { _ in magnificationOrigin = nil }
     }
 }
 
@@ -159,7 +202,7 @@ private struct ProjectClusterButton: View {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "folder.fill")
                         .font(.title3)
-                        .foregroundStyle(project.status.displayColor)
+                        .foregroundStyle(WorkMapVisualStyle.nodeRole(for: project.status).color)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(project.title)
@@ -182,7 +225,7 @@ private struct ProjectClusterButton: View {
 
                     Text(project.status.displayName)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(project.status.displayColor)
+                        .foregroundStyle(WorkMapVisualStyle.nodeRole(for: project.status).color)
                 }
 
                 HStack(spacing: 16) {
@@ -218,7 +261,7 @@ private struct ProjectClusterButton: View {
             alignment: .topLeading
         )
         .background(
-            reduceTransparency ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+            usesSolidSurface ? AnyShapeStyle(Color(nsColor: .controlBackgroundColor)) : AnyShapeStyle(.regularMaterial),
             in: RoundedRectangle(cornerRadius: 14, style: .continuous)
         )
         .overlay {
@@ -290,6 +333,13 @@ private struct ProjectClusterButton: View {
             : ", \(relationshipSummaries.joined(separator: ", "))"
         return "Project, \(project.title), \(project.status.displayName), \(metrics)\(relationships)"
     }
+
+    private var usesSolidSurface: Bool {
+        WorkMapVisualStyle.surfaceRole(
+            reduceTransparency: reduceTransparency,
+            increasedContrast: increasedContrast
+        ) == .solidBordered
+    }
 }
 
 private struct ProjectMetric: View {
@@ -342,7 +392,7 @@ private struct ProjectSummary {
         if let current = currentGate ?? blocker {
             gateSummary = "\(current.title) · \(current.status.displayName)"
             gateSystemImage = current.status == .blocked ? "exclamationmark.triangle.fill" : "checkmark.shield"
-            gateColor = current.status == .blocked ? .orange : current.status.displayColor
+            gateColor = WorkMapVisualStyle.nodeRole(for: current.status).color
         } else {
             gateSummary = "No current gate or blocker"
             gateSystemImage = "checkmark.circle"
@@ -562,15 +612,4 @@ extension WorkMapNodeStatus {
         rawValue.prefix(1).uppercased() + rawValue.dropFirst()
     }
 
-    var displayColor: Color {
-        switch self {
-        case .running, .passed: .green
-        case .queued, .unknown: .secondary
-        case .waiting: .blue
-        case .blocked: .orange
-        case .failed, .cancelled: .red
-        case .completed: .secondary
-        case .restricted: .purple
-        }
-    }
 }

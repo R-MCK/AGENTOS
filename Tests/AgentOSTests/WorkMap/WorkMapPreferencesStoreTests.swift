@@ -22,6 +22,7 @@ struct WorkMapPreferencesStoreTests {
                 runnerID: "runner:mac-mini"
             ),
             viewport: WorkMapViewport(offset: .init(x: 120, y: -80), scale: 1.25),
+            sceneViewports: ["project::task:one": WorkMapViewport(offset: .init(x: 20, y: 30), scale: 1.6)],
             pins: [WorkMapPresentationPreferences.pinKey(projectID: projectID, nodeID: nodeID): .init(x: 420, y: 180)]
         )
 

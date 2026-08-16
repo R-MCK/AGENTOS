@@ -135,6 +135,18 @@ struct WorkMapProjectionBuilderTests {
             "guidance": "Focus or filter to inspect active overflow"
         ])
 
+        let expanded = WorkMapProjectionBuilder.build(
+            snapshot: snapshot,
+            filter: allWork,
+            budget: budget,
+            expansion: .init(focusedGroupID: overflow.id, zoomedGroupID: nil),
+            now: now
+        )
+        #expect(expanded.nodes.contains { $0.id == "attempt:active" })
+        #expect(expanded.nodes.contains { $0.id == "input:waiting" })
+        #expect(expanded.nodes.count <= budget.maxNodes)
+        #expect(expanded.edges.count <= budget.maxEdges)
+
         let focused = WorkMapProjectionBuilder.build(
             snapshot: snapshot,
             filter: WorkMapFilter(timeRange: .all, query: "Active attempt", statuses: [], kinds: Set(WorkMapNodeKind.allCases), projectID: nil, runnerID: nil),
@@ -177,6 +189,84 @@ struct WorkMapProjectionBuilderTests {
         #expect(overflow.id.rawValue == "overflow:AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA:edge:three:0:2")
         #expect(overflow.metadata["hiddenNodeCount"] == "0")
         #expect(overflow.metadata["hiddenEdgeCount"] == "2")
+
+        let expanded = WorkMapProjectionBuilder.build(
+            snapshot: snapshot,
+            filter: WorkMapFilter(timeRange: .all, query: "", statuses: [], kinds: Set(WorkMapNodeKind.allCases), projectID: nil, runnerID: nil),
+            budget: budget,
+            expansion: .init(focusedGroupID: nil, zoomedGroupID: overflow.id),
+            now: now
+        )
+        #expect(expanded.edges.map(\.id.rawValue) == ["edge:three"])
+        #expect(expanded.nodes.count <= budget.maxNodes)
+        #expect(expanded.edges.count <= budget.maxEdges)
+    }
+
+    @Test("Search ignores arbitrary metadata and admits only closed safe values")
+    func safeSearchBoundary() {
+        var secretNode = node("task:secret", .taskRun, "project:one", "Ordinary task", .running)
+        secretNode.metadata = ["rawLog": "credential-never-search", "repository": "credential-never-search"]
+        var safeNode = node("task:safe", .taskRun, "project:one", "Another task", .running)
+        safeNode.metadata = ["repository": "repo:filecopia-com/dms"]
+        let snapshot = WorkMapSnapshot(
+            sequence: 1,
+            generatedAt: now,
+            nodes: [node("project:one", .project, nil, "Project", .running), secretNode, safeNode],
+            edges: []
+        )
+        let base = WorkMapFilter(timeRange: .all, query: "credential-never-search", statuses: [], kinds: Set(WorkMapNodeKind.allCases), projectID: nil, runnerID: nil)
+        #expect(WorkMapProjectionBuilder.build(snapshot: snapshot, filter: base, now: now).nodes.isEmpty)
+        var safeQuery = base
+        safeQuery.query = "filecopia-com/dms"
+        #expect(WorkMapProjectionBuilder.build(snapshot: snapshot, filter: safeQuery, now: now).nodes.contains { $0.id == "task:safe" })
+    }
+
+    @Test("Focused completed and active aggregates reveal their real members within the hard budget")
+    func aggregateExpansion() throws {
+        let snapshot = WorkMapSnapshot(
+            sequence: 1,
+            generatedAt: now,
+            nodes: [
+                node("project:one", .project, nil, "Project", .running),
+                node("task:old", .taskRun, "project:one", "Old", .completed, updatedAt: -50),
+                node("attempt:old", .agentAttempt, "task:old", "Old attempt", .completed, updatedAt: -50),
+                node("artifact:old", .artifact, "task:old", "Old artifact", .completed, updatedAt: -50),
+                node("task:new", .taskRun, "project:one", "New", .running),
+                node("attempt:new", .agentAttempt, "task:new", "New attempt", .running),
+                node("input:new", .humanInput, "task:new", "New input", .waiting)
+            ],
+            edges: [
+                edge("e1", "project:one", "task:old", .contains), edge("e2", "task:old", "attempt:old", .contains),
+                edge("e3", "task:old", "artifact:old", .produces), edge("e4", "project:one", "task:new", .contains),
+                edge("e5", "task:new", "attempt:new", .contains), edge("e6", "task:new", "input:new", .contains)
+            ]
+        )
+        let filter = WorkMapFilter(timeRange: .all, query: "", statuses: [], kinds: Set(WorkMapNodeKind.allCases), projectID: nil, runnerID: nil)
+        let budget = WorkMapRenderBudget(maxNodes: 5, maxEdges: 6)
+        let base = WorkMapProjectionBuilder.build(snapshot: snapshot, filter: filter, budget: budget, now: now)
+        let group = try #require(base.nodes.first { $0.kind == .historyGroup || $0.kind == .overflowGroup })
+        let expanded = WorkMapProjectionBuilder.build(
+            snapshot: snapshot,
+            filter: filter,
+            budget: budget,
+            expansion: .init(focusedGroupID: group.id, zoomedGroupID: nil),
+            now: now
+        )
+        #expect(expanded.nodes.count <= 5)
+        #expect(expanded.edges.count <= 6)
+        #expect(expanded.nodes.contains { $0.id == "task:old" || $0.id == "attempt:new" })
+        #expect(!expanded.nodes.contains { $0.id == group.id })
+        #expect(expanded.edges.allSatisfy { edge in expanded.nodes.contains { $0.id == edge.sourceID } && expanded.nodes.contains { $0.id == edge.targetID } })
+    }
+
+    @Test("Oversize source is deterministically reduced before render budget")
+    func oversizeRegression() {
+        let snapshot = PreviewWorkMapFixture.performanceSnapshot(nodeCount: 1_000, edgeCount: 2_000, now: now)
+        let first = WorkMapProjectionBuilder.build(snapshot: snapshot, filter: WorkMapFilter(timeRange: .all, query: "", statuses: [], kinds: Set(WorkMapNodeKind.allCases), projectID: nil, runnerID: nil), now: now)
+        let second = WorkMapProjectionBuilder.build(snapshot: snapshot, filter: WorkMapFilter(timeRange: .all, query: "", statuses: [], kinds: Set(WorkMapNodeKind.allCases), projectID: nil, runnerID: nil), now: now)
+        #expect(first.nodes.count <= 250)
+        #expect(first.edges.count <= 500)
+        #expect(first == second)
     }
 
     private func node(

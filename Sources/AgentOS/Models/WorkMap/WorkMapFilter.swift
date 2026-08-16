@@ -77,3 +77,12 @@ struct WorkMapRenderBudget: Hashable, Sendable {
 
     static let `default` = WorkMapRenderBudget(maxNodes: 250, maxEdges: 500)
 }
+
+struct WorkMapProjectionExpansion: Hashable, Sendable {
+    var focusedGroupID: WorkMapNodeID?
+    var zoomedGroupID: WorkMapNodeID?
+
+    static let none = WorkMapProjectionExpansion(focusedGroupID: nil, zoomedGroupID: nil)
+
+    var requestedGroupID: WorkMapNodeID? { focusedGroupID ?? zoomedGroupID }
+}

@@ -316,6 +316,7 @@ struct WorkMapInspector: View {
     let togglePin: () -> Void
     let resetLayout: () -> Void
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         ScrollView {
@@ -330,7 +331,10 @@ struct WorkMapInspector: View {
             }
             .padding(18)
         }
-        .background(reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.bar))
+        .background(usesSolidSurface ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.bar))
+        .overlay(alignment: .leading) {
+            if contrast == .increased { Rectangle().fill(Color.primary).frame(width: 1) }
+        }
         .accessibilityElement(children: .contain)
     }
 
@@ -454,5 +458,12 @@ struct WorkMapInspector: View {
         formatter.allowedUnits = seconds >= 3_600 ? [.hour, .minute] : [.minute, .second]
         formatter.unitsStyle = .abbreviated
         return formatter.string(from: TimeInterval(seconds)) ?? "\(seconds)s"
+    }
+
+    private var usesSolidSurface: Bool {
+        WorkMapVisualStyle.surfaceRole(
+            reduceTransparency: reduceTransparency,
+            increasedContrast: contrast == .increased
+        ) == .solidBordered
     }
 }

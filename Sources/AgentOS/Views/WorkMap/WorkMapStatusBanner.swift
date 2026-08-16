@@ -34,9 +34,9 @@ struct WorkMapStatusBanner: View {
         .font(.caption)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.bar))
-        .overlay(alignment: .bottom) {
-            if contrast == .increased { Divider() }
+        .background(usesSolidSurface ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.bar))
+        .overlay {
+            if contrast == .increased { Rectangle().stroke(Color.primary, lineWidth: 1) }
         }
         .accessibilityElement(children: .contain)
     }
@@ -80,5 +80,12 @@ struct WorkMapStatusBanner: View {
         }
         .buttonStyle(.borderless)
         .accessibilityHint("Loads a new confirmed snapshot")
+    }
+
+    private var usesSolidSurface: Bool {
+        WorkMapVisualStyle.surfaceRole(
+            reduceTransparency: reduceTransparency,
+            increasedContrast: contrast == .increased
+        ) == .solidBordered
     }
 }
