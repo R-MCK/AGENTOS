@@ -102,6 +102,18 @@ export class PostgresFactoryStore implements FactoryStore {
     return result.rows.map(canonicalFromRow);
   }
 
+  async openEpisodeCount(): Promise<number> {
+    const result = await this.pool.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM eligibility_episodes WHERE ended_at IS NULL",
+    );
+    const raw = result.rows[0]?.count;
+    const count = raw === undefined ? NaN : Number(raw);
+    if (!Number.isSafeInteger(count) || count < 0) {
+      throw new Error("database returned an invalid open episode count");
+    }
+    return count;
+  }
+
   async recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> {
     return this.recordCanonical(
       "admission_snapshots",

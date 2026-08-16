@@ -30,6 +30,7 @@ export const MAX_OBSERVATION_ISSUES = 250;
 export interface FactoryStore {
   observeIssue(observation: LinearIssueObservation, poll?: PollResult): Promise<ObserveIssueResult>;
   openEpisodes(): Promise<readonly CanonicalRecord<EligibilityEpisode>[]>;
+  openEpisodeCount(): Promise<number>;
   recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>>;
   admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null>;
   recordShadowDecision(decision: ShadowDecision): Promise<CanonicalRecord<ShadowDecision>>;

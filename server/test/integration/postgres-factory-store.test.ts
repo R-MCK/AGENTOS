@@ -61,6 +61,7 @@ describe("PostgresFactoryStore", () => {
     await expect(store.observeIssue(issue({ sourceRevision: "" }))).rejects.toThrow();
 
     expect(await store.openEpisodes()).toEqual([]);
+    expect(await store.openEpisodeCount()).toBe(0);
     expect(await store.eventsAfter(0)).toEqual([]);
   });
 
@@ -126,6 +127,7 @@ describe("PostgresFactoryStore", () => {
     expect(result.observation).toEqual(canonicalRecord(observation));
     expect(result.episode).toEqual(canonicalRecord(expectedEpisode));
     expect(await store.openEpisodes()).toEqual([canonicalRecord(expectedEpisode)]);
+    expect(await store.openEpisodeCount()).toBe(1);
   });
 
   it("returns verifiable admission snapshot JSON payload digests", async () => {

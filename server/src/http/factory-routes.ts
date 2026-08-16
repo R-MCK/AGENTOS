@@ -127,7 +127,7 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
       lastSequence,
       candidates,
       decisions,
-      openEpisodes: (await options.store.openEpisodes()).length,
+      openEpisodes: await options.store.openEpisodeCount(),
       truncated,
       incomplete: omittedCandidateIDs.length > 0,
       omittedCandidateIDs,

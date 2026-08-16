@@ -307,6 +307,10 @@ class MemoryFactoryStore implements FactoryStore {
     return [...this.episodes.values()].filter((episode) => episode.endedAt === null).map(canonical);
   }
 
+  async openEpisodeCount(): Promise<number> {
+    return (await this.openEpisodes()).length;
+  }
+
   async recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> {
     const current = this.snapshotRecords.get(snapshot.id);
     if (current !== undefined) return current;

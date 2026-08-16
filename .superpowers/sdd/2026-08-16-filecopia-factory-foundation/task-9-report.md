@@ -120,7 +120,26 @@ The focused tests capture store page limits, snapshot recent-window limits,
 direct decision lookup without event reads, required canonical identity/title,
 missing-identity fail-closed behavior, truncation metadata, and full-page gap
 detection. Read-only routing and safe event/finding whitelists remain intact.
-The remaining limitation is that `openEpisodes()` is an existing unbounded
-read; the snapshot only exposes its bounded count and does not serialize the
-episode records. A later store contract can add a bounded count/read model if
-needed.
+At this round boundary, `openEpisodes()` remained an existing unbounded read for
+the API count path; Fix Round 2 below replaces that path with a direct count.
+
+## Fix Round 2 evidence
+
+Added the typed `FactoryStore.openEpisodeCount(): Promise<number>` read and a
+PostgreSQL implementation using `SELECT count(*)::text` over open eligibility
+episodes. The adapter validates the driver string as a non-negative safe
+integer. The snapshot route now calls only `openEpisodeCount()` and no longer
+loads every open episode payload; `openEpisodes()` remains available for domain
+flows that need the records.
+
+Focused verification:
+
+- `cd server && npm test -- factory-routes.test.ts shadow-factory.test.ts` —
+  PASS (13 tests), including assertions that snapshot calls the count method
+  and does not call `openEpisodes()`.
+- `cd server && npm run typecheck` — PASS.
+- `cd server && npm run build` — PASS.
+- PostgreSQL integration coverage now asserts zero/one count results alongside
+  the existing open-episode payload checks. Execution remains environment
+  blocked by the previously recorded `connect EPERM 127.0.0.1:55432` setup
+  failure; no integration result is claimed.

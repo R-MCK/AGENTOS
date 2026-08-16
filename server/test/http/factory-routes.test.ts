@@ -39,6 +39,8 @@ describe("read-only factory HTTP API", () => {
     expect(response.json()).not.toHaveProperty("environmentVariables");
     expect(response.json()).not.toHaveProperty("worktree");
     expect(store.recentEventLimits).toEqual([101]);
+    expect(store.openEpisodeCountCalls).toBe(1);
+    expect(store.openEpisodesCalls).toBe(0);
 
     const routes = app.printRoutes();
     expect(routes).not.toMatch(/(POST|PUT|PATCH|DELETE).*\/v1\/factory/);
@@ -140,6 +142,8 @@ class MemoryFactoryStore implements FactoryStore {
   readonly observations = new Map<LinearIssueID, CanonicalRecord<LinearIssueObservation>>();
   eventLimits: number[] = [];
   recentEventLimits: number[] = [];
+  openEpisodeCountCalls = 0;
+  openEpisodesCalls = 0;
 
   addDecision(value: ShadowDecision): void {
     this.decisions.set(value.id, { value, payloadDigest: "decision-digest" });
@@ -157,7 +161,14 @@ class MemoryFactoryStore implements FactoryStore {
     throw new Error("not used by read-only API");
   }
 
-  async openEpisodes(): Promise<readonly CanonicalRecord<EligibilityEpisode>[]> { return []; }
+  async openEpisodes(): Promise<readonly CanonicalRecord<EligibilityEpisode>[]> {
+    this.openEpisodesCalls += 1;
+    return [];
+  }
+  async openEpisodeCount(): Promise<number> {
+    this.openEpisodeCountCalls += 1;
+    return 0;
+  }
   async recordAdmissionSnapshot(_snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> { throw new Error("not used"); }
   async admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null> { return this.snapshots.get(id) ?? null; }
   async recordShadowDecision(_decision: ShadowDecision): Promise<CanonicalRecord<ShadowDecision>> { throw new Error("not used"); }
