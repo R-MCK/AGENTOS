@@ -13,28 +13,52 @@ struct WorkMapGestureClassifierTests {
 
     @Test("Intent router emits exactly one single-click outcome")
     func singleClickIsExclusive() {
-        var router = WorkMapPointerIntentRouter()
+        var router = WorkMapPointerIntentRouter(doubleClickInterval: 0.25)
         #expect(router.changed(dx: 0, dy: 0) == [.pressed(true)])
         #expect(router.changed(dx: 7.99, dy: 0).isEmpty)
         let pending = router.ended(at: 1, canFocus: true)
-        #expect(pending == [.pressed(false), .scheduleClick(1)])
+        #expect(pending == [.pressed(false), .scheduleClick(1, after: 0.25)])
         #expect(router.commitClick(1) == [.select])
         #expect(router.commitClick(1).isEmpty)
     }
 
-    @Test("Intent router emits focus, never select, for a double click")
-    func doubleClickIsExclusive() {
-        var router = WorkMapPointerIntentRouter()
+    @Test("Intent router emits focus just inside the injected interval")
+    func doubleClickJustInsideInterval() {
+        var router = WorkMapPointerIntentRouter(doubleClickInterval: 0.25)
         _ = router.changed(dx: 0, dy: 0)
-        #expect(router.ended(at: 1, canFocus: true) == [.pressed(false), .scheduleClick(1)])
+        #expect(router.ended(at: 1, canFocus: true) == [.pressed(false), .scheduleClick(1, after: 0.25)])
         #expect(router.changed(dx: 0, dy: 0) == [.pressed(true)])
-        #expect(router.ended(at: 1.2, canFocus: true) == [.pressed(false), .cancelClick(1), .focus])
+        #expect(router.ended(at: 1.249, canFocus: true) == [.pressed(false), .cancelClick(1), .focus])
         #expect(router.commitClick(1).isEmpty)
+    }
+
+    @Test("Exact injected interval is classified as a double click")
+    func doubleClickExactBoundary() {
+        var router = WorkMapPointerIntentRouter(doubleClickInterval: 0.25)
+        _ = router.changed(dx: 0, dy: 0)
+        _ = router.ended(at: 1, canFocus: true)
+        _ = router.changed(dx: 0, dy: 0)
+        #expect(router.ended(at: 1.25, canFocus: true) == [.pressed(false), .cancelClick(1), .focus])
+    }
+
+    @Test("Outside injected interval commits first click before scheduling second")
+    func twoSinglesJustOutsideInterval() {
+        var router = WorkMapPointerIntentRouter(doubleClickInterval: 0.25)
+        _ = router.changed(dx: 0, dy: 0)
+        #expect(router.ended(at: 1, canFocus: true) == [.pressed(false), .scheduleClick(1, after: 0.25)])
+        _ = router.changed(dx: 0, dy: 0)
+        #expect(
+            router.ended(at: 1.26, canFocus: true) == [
+                .pressed(false), .cancelClick(1), .select, .scheduleClick(2, after: 0.25)
+            ]
+        )
+        #expect(router.commitClick(1).isEmpty)
+        #expect(router.commitClick(2) == [.select])
     }
 
     @Test("Intent router emits drag only at the exact threshold")
     func dragIsExclusive() {
-        var router = WorkMapPointerIntentRouter()
+        var router = WorkMapPointerIntentRouter(doubleClickInterval: 0.25)
         #expect(router.changed(dx: 0, dy: 0) == [.pressed(true)])
         #expect(router.changed(dx: 7.99, dy: 0).isEmpty)
         #expect(router.changed(dx: 8, dy: 0) == [.beginDrag, .updateDrag])
@@ -44,7 +68,7 @@ struct WorkMapGestureClassifierTests {
 
     @Test("Nodes without focus do not defer click or claim a focus action")
     func noFocusFallsBackToSelection() {
-        var router = WorkMapPointerIntentRouter()
+        var router = WorkMapPointerIntentRouter(doubleClickInterval: 0.25)
         _ = router.changed(dx: 0, dy: 0)
         #expect(router.ended(at: 1, canFocus: false) == [.pressed(false), .select])
     }

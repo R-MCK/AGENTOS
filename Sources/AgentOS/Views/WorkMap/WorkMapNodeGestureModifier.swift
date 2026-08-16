@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum WorkMapGestureClassification: Equatable, Sendable {
@@ -18,7 +19,7 @@ enum WorkMapPointerIntentAction: Equatable, Sendable {
     case beginDrag
     case updateDrag
     case endDrag
-    case scheduleClick(Int)
+    case scheduleClick(Int, after: TimeInterval)
     case cancelClick(Int)
     case select
     case focus
@@ -31,11 +32,16 @@ struct WorkMapPointerIntentRouter: Sendable {
         case dragging
     }
 
-    static let doubleClickInterval = 0.25
-
+    let doubleClickInterval: TimeInterval
     private var phase = Phase.idle
     private var pendingClick: (id: Int, endedAt: TimeInterval)?
     private var nextClickID = 1
+
+    init(doubleClickInterval: TimeInterval = NSEvent.doubleClickInterval) {
+        self.doubleClickInterval = doubleClickInterval.isFinite && doubleClickInterval > 0
+            ? doubleClickInterval
+            : 0.5
+    }
 
     mutating func changed(dx: Double, dy: Double) -> [WorkMapPointerIntentAction] {
         var actions: [WorkMapPointerIntentAction] = []
@@ -77,15 +83,21 @@ struct WorkMapPointerIntentRouter: Sendable {
                 return actions
             }
 
-            if let pendingClick, timestamp - pendingClick.endedAt <= Self.doubleClickInterval {
+            var actions: [WorkMapPointerIntentAction] = [.pressed(false)]
+            if let pendingClick {
+                let elapsed = timestamp - pendingClick.endedAt
                 self.pendingClick = nil
-                return [.pressed(false), .cancelClick(pendingClick.id), .focus]
+                if elapsed >= 0, elapsed <= doubleClickInterval {
+                    return actions + [.cancelClick(pendingClick.id), .focus]
+                }
+                actions += [.cancelClick(pendingClick.id), .select]
             }
 
             let id = nextClickID
             nextClickID += 1
             pendingClick = (id, timestamp)
-            return [.pressed(false), .scheduleClick(id)]
+            actions.append(.scheduleClick(id, after: doubleClickInterval))
+            return actions
         }
     }
 
@@ -178,10 +190,10 @@ struct WorkMapNodeGestureModifier: ViewModifier {
                 if let value { updateDrag(value) }
             case .endDrag:
                 if let value { endDrag(value) }
-            case .scheduleClick(let id):
+            case .scheduleClick(let id, let delay):
                 pendingClickTask?.cancel()
                 pendingClickTask = Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(300))
+                    try? await Task.sleep(for: .seconds(delay))
                     guard !Task.isCancelled else { return }
                     handle(intentRouter.commitClick(id), value: nil)
                 }

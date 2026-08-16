@@ -113,3 +113,24 @@ Fix-round validation:
 | Pinning while a spring ran could persist one point while the card continued moving. | Pin cancels settling first and freezes the displayed point before persistence. | Keeps the visible result and saved state identical. |
 | Space could be marked handled when no focus action existed. | Space propagates when focus is unavailable; Return still selects. | Preserves Task 5 keyboard semantics and native expectations. |
 | Pointer-down feedback was absent after gesture unification. | A brief, restrained compression starts on pointer-down and clears on release/drag end. | Restores tactility without adding bounce or animating keyboard activation. |
+
+## Fix Round 2
+
+The click router now has one injected double-click interval for both classification and delayed single-click commitment. Production uses `NSEvent.doubleClickInterval`, respecting the user's macOS preference. Tests inject `0.25` seconds and deterministically cover just inside (`0.249`), the inclusive exact boundary (`0.25`), and just outside (`0.26`).
+
+When the second click ends outside the interval but the first delayed callback has not run, the reducer cancels that callback, emits the first selection immediately, and schedules the second selection using the same interval. Its regression test proves both singles are eventually emitted and neither is lost.
+
+Fix-round validation:
+
+- Red: focused compilation failed because the router had no injected initializer and the scheduling action carried no interval.
+- Green focused: 9 gesture/viewport tests passed.
+- Green full: 75 tests across 12 suites passed with 0 failures.
+- `./script/build_and_run.sh --verify`: PASS; bundle built and launched.
+- `git diff --check`: PASS.
+
+### Fix Round 2 Apple and Emil self-review
+
+| Before | After | Why |
+|---|---|---|
+| Double-click classification used 0.25 seconds while single-click delivery waited 0.30 seconds. | One injected interval controls both decisions and production reads the macOS double-click preference. | Matches the user's motor timing preference and removes an inconsistent dead zone. |
+| Two clicks just outside classification could replace the pending first click. | The router commits the first click before scheduling the second whenever the interval has elapsed. | Preserves every deliberate action without misclassifying two singles as one. |
