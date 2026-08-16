@@ -67,10 +67,11 @@ struct WorkMapControls: View {
             .labelStyle(.iconOnly)
 
             Button {
-                store.resetLayout()
+                store.requestResetLayout()
             } label: {
                 Label("Reset Layout", systemImage: "arrow.counterclockwise")
             }
+            .disabled(!store.canResetLayout)
             .help("Restore the deterministic layout")
         }
         .controlSize(.small)

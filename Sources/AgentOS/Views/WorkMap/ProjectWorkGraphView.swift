@@ -2,6 +2,10 @@ import SwiftUI
 
 struct ProjectWorkGraphView: View {
     let store: WorkMapStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var panOrigin: WorkMapViewport?
+    @State private var magnificationOrigin: WorkMapViewport?
+    @State private var pointerAnchor = WorkMapPoint(x: 0, y: 0)
 
     private var projectNode: WorkMapNode? {
         guard case .project(let projectNodeID) = store.mode else { return nil }
@@ -28,22 +32,22 @@ struct ProjectWorkGraphView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let sceneSize = WorkGraphSceneGeometry.contentSize(
-                positions: Array(store.layout.positions.values),
-                viewportSize: proxy.size,
-                scale: CGFloat(store.viewport.scale)
-            )
+            let sceneSize = proxy.size
             let transform = WorkGraphTransform(
-                positions: Array(store.layout.positions.values),
                 size: sceneSize,
-                viewport: store.viewport
+                viewport: store.viewport,
+                sceneCentre: store.layoutCentre
             )
             let displayPositions = Dictionary(uniqueKeysWithValues: store.layout.positions.map {
                 ($0.key, transform.point($0.value))
             })
 
-            ScrollView([.horizontal, .vertical]) {
-                ZStack {
+            ZStack {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .gesture(backgroundPanGesture)
+                        .simultaneousGesture(backgroundZoomGesture)
+
                     WorkGraphCanvas(
                         nodes: visibleNodes,
                         edges: visibleEdges,
@@ -61,16 +65,47 @@ struct ProjectWorkGraphView: View {
                                 isSelected: store.selectedNodeID == node.id,
                                 isPinned: store.layout.pinnedNodeIDs.contains(node.id),
                                 select: { store.select(node.id) },
-                                focus: nil
+                                focus: nil,
+                                beginDrag: { store.beginDrag(node.id) },
+                                updateDrag: { value in
+                                    store.updateDrag(
+                                        node.id,
+                                        translation: sceneTranslation(value.translation)
+                                    )
+                                },
+                                endDrag: { value in
+                                    store.endDrag(
+                                        node.id,
+                                        translation: sceneTranslation(value.translation),
+                                        predictedEndTranslation: sceneTranslation(value.predictedEndTranslation),
+                                        reduceMotion: reduceMotion
+                                    )
+                                },
+                                togglePin: {
+                                    if store.layout.pinnedNodeIDs.contains(node.id) {
+                                        store.unpin(node.id)
+                                    } else {
+                                        store.pin(node.id)
+                                    }
+                                }
                             )
                             .scaleEffect(transform.scale)
                             .position(position)
                         }
                     }
-                }
-                .frame(width: sceneSize.width, height: sceneSize.height)
             }
-            .defaultScrollAnchor(.center)
+            .frame(width: sceneSize.width, height: sceneSize.height)
+            .clipped()
+            .onContinuousHover { phase in
+                if case .active(let location) = phase {
+                    pointerAnchor = centeredAnchor(location, in: sceneSize)
+                }
+            }
+            .workMapScrollWheel { delta, location in
+                pointerAnchor = centeredAnchor(location, in: sceneSize)
+                let factor = exp(-Double(delta.height) * 0.012)
+                store.zoom(by: factor, anchoredAt: pointerAnchor)
+            }
             .overlay(alignment: .topLeading) {
                 projectHeader
                     .padding(16)
@@ -83,6 +118,48 @@ struct ProjectWorkGraphView: View {
         .background(.background)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(projectTitle) focused work graph")
+    }
+
+    private var backgroundPanGesture: some Gesture {
+        DragGesture(minimumDistance: WorkMapGestureClassifier.dragThreshold)
+            .onChanged { value in
+                if panOrigin == nil { panOrigin = store.viewport }
+                guard let panOrigin else { return }
+                store.setViewport(
+                    WorkMapViewportTransform.pan(
+                        panOrigin,
+                        by: WorkMapPoint(x: value.translation.width, y: value.translation.height)
+                    )
+                )
+            }
+            .onEnded { _ in panOrigin = nil }
+    }
+
+    private var backgroundZoomGesture: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                if magnificationOrigin == nil { magnificationOrigin = store.viewport }
+                guard let magnificationOrigin else { return }
+                store.setViewport(
+                    WorkMapViewportTransform.zoom(
+                        magnificationOrigin,
+                        by: value.magnification,
+                        anchoredAt: pointerAnchor
+                    )
+                )
+            }
+            .onEnded { _ in magnificationOrigin = nil }
+    }
+
+    private func sceneTranslation(_ translation: CGSize) -> WorkMapPoint {
+        WorkMapPoint(
+            x: translation.width / store.viewport.scale,
+            y: translation.height / store.viewport.scale
+        )
+    }
+
+    private func centeredAnchor(_ point: CGPoint, in size: CGSize) -> WorkMapPoint {
+        WorkMapPoint(x: point.x - size.width / 2, y: point.y - size.height / 2)
     }
 
     private var projectHeader: some View {

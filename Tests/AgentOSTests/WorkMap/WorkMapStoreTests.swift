@@ -161,6 +161,123 @@ struct WorkMapStoreTests {
         #expect(message == "Local preview updates stopped. Retry to refresh confirmed data.")
         #expect(!message.contains(secret))
     }
+
+    @Test("Viewport interactions are presentation-only")
+    func viewportIsPurePresentation() async {
+        let store = WorkMapStore(
+            repository: PreviewWorkMapRepository(),
+            preferences: ephemeralPreferences()
+        )
+        await store.load()
+        let projection = store.projection
+        let sequence = store.confirmedSequence
+
+        store.panViewport(by: .init(x: 30, y: -12))
+        store.zoom(by: 1.5, anchoredAt: .init(x: 100, y: 80))
+
+        #expect(store.projection == projection)
+        #expect(store.confirmedSequence == sequence)
+        #expect(store.viewport.offset != WorkMapViewport.default.offset)
+    }
+
+    @Test("Pins persist while exploratory positions remain scene-local")
+    func pinPersistence() async throws {
+        let preferences = ephemeralPreferences()
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: preferences)
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+        let movable = try #require(store.projection.nodes.first {
+            $0.projectID == project.projectID && $0.id != project.id && store.layout.positions[$0.id] != nil
+        })
+        let stableLayoutCentre = store.layoutCentre
+
+        store.beginDrag(movable.id)
+        let startingPoint = try #require(store.layout.positions[movable.id])
+        store.updateDrag(movable.id, translation: .init(x: 35, y: -9))
+        let exploratoryPoint = try #require(store.layout.positions[movable.id])
+        #expect(exploratoryPoint == WorkMapPoint(x: startingPoint.x + 35, y: startingPoint.y - 9))
+        #expect(store.layoutCentre == stableLayoutCentre)
+        #expect(preferences.load().pins.isEmpty)
+
+        store.pin(movable.id)
+        let key = WorkMapPresentationPreferences.pinKey(projectID: movable.projectID, nodeID: movable.id)
+        #expect(preferences.load().pins[key] == exploratoryPoint)
+        #expect(store.layout.pinnedNodeIDs.contains(movable.id))
+
+        store.unpin(movable.id)
+        #expect(preferences.load().pins[key] == nil)
+    }
+
+    @Test("Reset requires existing project pins and explicit confirmation")
+    func confirmedReset() async throws {
+        let preferences = ephemeralPreferences()
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: preferences)
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+
+        store.requestResetLayout()
+        #expect(!store.isResetConfirmationPresented)
+
+        let node = try #require(store.projection.nodes.first {
+            $0.projectID == project.projectID && store.layout.positions[$0.id] != nil
+        })
+        store.pin(node.id)
+        store.requestResetLayout()
+        #expect(store.isResetConfirmationPresented)
+        #expect(!preferences.load().pins.isEmpty)
+
+        store.cancelResetLayout()
+        #expect(!store.isResetConfirmationPresented)
+        #expect(!preferences.load().pins.isEmpty)
+
+        store.requestResetLayout()
+        store.confirmResetLayout()
+        #expect(!store.isResetConfirmationPresented)
+        #expect(preferences.load().pins.isEmpty)
+        #expect(store.layout.pinnedNodeIDs.isEmpty)
+    }
+
+    @Test("Reduced motion releases immediately and a new drag starts at the displayed point")
+    func reducedMotionAndInterruption() async throws {
+        let store = WorkMapStore(
+            repository: PreviewWorkMapRepository(),
+            preferences: ephemeralPreferences()
+        )
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+        let node = try #require(store.projection.nodes.first {
+            $0.projectID == project.projectID && $0.id != project.id && store.layout.positions[$0.id] != nil
+        })
+
+        store.beginDrag(node.id)
+        store.updateDrag(node.id, translation: .init(x: 20, y: 0))
+        let releaseStart = try #require(store.layout.positions[node.id])
+        store.endDrag(
+            node.id,
+            translation: .init(x: 20, y: 0),
+            predictedEndTranslation: .init(x: 45, y: 0),
+            reduceMotion: true
+        )
+        #expect(store.layout.positions[node.id] == WorkMapPoint(x: releaseStart.x + 3, y: releaseStart.y))
+
+        store.beginDrag(node.id)
+        store.updateDrag(node.id, translation: .init(x: 12, y: 0))
+        store.endDrag(
+            node.id,
+            translation: .init(x: 12, y: 0),
+            predictedEndTranslation: .init(x: 60, y: 0),
+            reduceMotion: false
+        )
+        await Task.yield()
+        let displayedDuringSettle = try #require(store.layout.positions[node.id])
+
+        store.beginDrag(node.id)
+        store.updateDrag(node.id, translation: .init(x: 0, y: 0))
+        #expect(store.layout.positions[node.id] == displayedDuringSettle)
+    }
 }
 
 private func ephemeralPreferences() -> WorkMapPreferencesStore {

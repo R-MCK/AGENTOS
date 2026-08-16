@@ -20,19 +20,33 @@ struct WorkMapNodeView: View {
     let isPinned: Bool
     let select: () -> Void
     let focus: (() -> Void)?
+    let beginDrag: () -> Void
+    let updateDrag: (DragGesture.Value) -> Void
+    let endDrag: (DragGesture.Value) -> Void
+    let togglePin: () -> Void
+    @FocusState private var isKeyboardFocused: Bool
 
     private var role: WorkMapNodeRole {
         WorkMapVisualStyle.nodeRole(for: node.status)
     }
 
     var body: some View {
-        Button(action: select) {
-            nodeContent
+        nodeContent
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .stroke(
+                    isSelected || isKeyboardFocused ? Color.accentColor : role.color.opacity(0.38),
+                    lineWidth: isSelected || isKeyboardFocused ? 2.5 : 1.2
+                )
         }
-        .buttonStyle(WorkMapNodeButtonStyle(isSelected: isSelected, role: role))
-        .simultaneousGesture(
-            TapGesture(count: 2)
-                .onEnded { focus?() }
+        .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
+        .workMapNodeGesture(
+            select: select,
+            focus: focus,
+            beginDrag: beginDrag,
+            updateDrag: updateDrag,
+            endDrag: endDrag
         )
         .contextMenu {
             Button("Inspect", systemImage: "sidebar.right", action: select)
@@ -40,15 +54,31 @@ struct WorkMapNodeView: View {
                 focus?()
             }
             .disabled(focus == nil)
-            if isPinned {
-                Label("Pinned position", systemImage: "pin.fill")
+            Button(isPinned ? "Unpin Position" : "Pin Position", systemImage: isPinned ? "pin.slash" : "pin") {
+                togglePin()
             }
         }
         .help("Click to inspect" + (focus == nil ? "" : "; double-click to focus"))
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint(focus == nil ? "Opens the inspector" : "Opens the inspector. Double-click focuses this node")
+        .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: "Inspect") {
             select()
+        }
+        .accessibilityAction(named: isPinned ? "Unpin Position" : "Pin Position") {
+            togglePin()
+        }
+        .focusable()
+        .focused($isKeyboardFocused)
+        .onKeyPress { press in
+            guard let action = ProjectCardKeyboardIntent.action(for: press.key, modifiers: press.modifiers) else {
+                return .ignored
+            }
+            switch action {
+            case .select: select()
+            case .focus: focus?()
+            }
+            return .handled
         }
         .opacity(role.opacity)
     }
@@ -106,37 +136,5 @@ struct WorkMapNodeView: View {
         "\(node.title), " +
         "\(WorkMapVisualStyle.statusLabel(for: node.status)), " +
         projectTitle
-    }
-}
-
-private struct WorkMapNodeButtonStyle: ButtonStyle {
-    let isSelected: Bool
-    let role: WorkMapNodeRole
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .stroke(
-                        isSelected ? Color.accentColor : role.color.opacity(configuration.isPressed ? 0.8 : 0.38),
-                        lineWidth: isSelected ? 2.5 : 1.2
-                    )
-            }
-            .overlay(alignment: .topTrailing) {
-                if isSelected {
-                    Circle()
-                        .fill(Color.accentColor)
-                        .frame(width: 7, height: 7)
-                        .padding(8)
-                        .accessibilityHidden(true)
-                }
-            }
-            .shadow(
-                color: .black.opacity(configuration.isPressed ? 0.03 : 0.08),
-                radius: configuration.isPressed ? 2 : 6,
-                y: configuration.isPressed ? 1 : 3
-            )
-            .brightness(configuration.isPressed ? -0.025 : 0)
     }
 }

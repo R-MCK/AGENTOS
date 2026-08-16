@@ -1,0 +1,102 @@
+import Foundation
+import Testing
+@testable import AgentOS
+
+@Suite("Work Map physics")
+struct WorkMapPhysicsEngineTests {
+    private let moving: WorkMapNodeID = "agent:moving"
+    private let neighbour: WorkMapNodeID = "gate:neighbour"
+    private let anchor: WorkMapNodeID = "task:anchor"
+
+    @Test("Dragged position tracks its target exactly while only connected visible neighbours yield")
+    func directDragAndConnectedYield() throws {
+        let hidden: WorkMapNodeID = "gate:hidden"
+        let disconnected: WorkMapNodeID = "artifact:disconnected"
+        let layout = WorkMapLayout(
+            positions: [
+                moving: .init(x: 0, y: 0),
+                neighbour: .init(x: 90, y: 0),
+                hidden: .init(x: 90, y: 0),
+                disconnected: .init(x: 90, y: 0)
+            ],
+            pinnedNodeIDs: []
+        )
+        let result = WorkMapPhysicsEngine.resolveDrag(
+            draggedID: moving,
+            target: .init(x: 40, y: 10),
+            layout: layout,
+            pinnedNodeIDs: [],
+            edges: [edge(moving, neighbour), edge(moving, hidden)],
+            visibleNodeIDs: [moving, neighbour, disconnected],
+            taskAnchorIDs: []
+        )
+
+        #expect(result.positions[moving] == WorkMapPoint(x: 40, y: 10))
+        #expect(result.positions[hidden] == layout.positions[hidden])
+        #expect(result.positions[disconnected] == layout.positions[disconnected])
+        let original = try #require(layout.positions[neighbour])
+        let yielded = try #require(result.positions[neighbour])
+        #expect(hypot(yielded.x - original.x, yielded.y - original.y) <= 24.000_001)
+        #expect(yielded != original)
+    }
+
+    @Test("Pinned nodes and task anchors do not yield but anchors can be explicitly dragged")
+    func anchorsDoNotYield() {
+        let layout = WorkMapLayout(
+            positions: [moving: .init(x: 0, y: 0), neighbour: .init(x: 80, y: 0), anchor: .init(x: 90, y: 0)],
+            pinnedNodeIDs: [neighbour]
+        )
+        let result = WorkMapPhysicsEngine.resolveDrag(
+            draggedID: moving,
+            target: .init(x: 70, y: 0),
+            layout: layout,
+            pinnedNodeIDs: [neighbour],
+            edges: [edge(moving, neighbour), edge(moving, anchor)],
+            visibleNodeIDs: Set(layout.positions.keys),
+            taskAnchorIDs: [anchor]
+        )
+        #expect(result.positions[neighbour] == layout.positions[neighbour])
+        #expect(result.positions[anchor] == layout.positions[anchor])
+
+        let anchorDrag = WorkMapPhysicsEngine.resolveDrag(
+            draggedID: anchor,
+            target: .init(x: 144, y: 22),
+            layout: layout,
+            pinnedNodeIDs: [],
+            edges: [],
+            visibleNodeIDs: Set(layout.positions.keys),
+            taskAnchorIDs: [anchor]
+        )
+        #expect(anchorDrag.positions[anchor] == WorkMapPoint(x: 144, y: 22))
+    }
+
+    @Test("Release velocity uses predicted translation delta and spring is critical")
+    func releaseVelocityAndSpring() {
+        #expect(
+            WorkMapPhysicsEngine.releaseVelocity(
+                translation: .init(x: 12, y: -4),
+                predictedEndTranslation: .init(x: 42, y: 11)
+            ) == WorkMapPoint(x: 30, y: 15)
+        )
+        #expect(WorkMapPhysicsEngine.springResponse == 0.35)
+        #expect(WorkMapPhysicsEngine.springDamping == 1)
+        #expect(
+            WorkMapPhysicsEngine.springPosition(
+                from: .init(x: 10, y: 20),
+                to: .init(x: 110, y: 120),
+                initialVelocity: .init(x: 30, y: -10),
+                elapsed: 0
+            ) == WorkMapPoint(x: 10, y: 20)
+        )
+    }
+
+    private func edge(_ source: WorkMapNodeID, _ target: WorkMapNodeID) -> WorkMapEdge {
+        WorkMapEdge(
+            id: .init(rawValue: "\(source.rawValue)->\(target.rawValue)"),
+            sourceID: source,
+            targetID: target,
+            relationship: .executes,
+            updatedAt: .distantPast
+        )
+    }
+}

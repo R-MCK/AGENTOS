@@ -23,11 +23,17 @@ struct WorkMapView: View {
                         isPinned: store.layout.pinnedNodeIDs.contains(selectedNode.id),
                         canFollow: false,
                         canFocus: selectedNode.kind == .project && store.mode == .constellation,
-                        canPin: false,
+                        canPin: store.mode != .constellation,
                         follow: {},
                         focus: { store.focusProject(selectedNode.id) },
-                        togglePin: {},
-                        resetLayout: store.resetLayout
+                        togglePin: {
+                            if store.layout.pinnedNodeIDs.contains(selectedNode.id) {
+                                store.unpin(selectedNode.id)
+                            } else {
+                                store.pin(selectedNode.id)
+                            }
+                        },
+                        resetLayout: store.requestResetLayout
                     )
                     .frame(minWidth: 280, idealWidth: 320, maxWidth: 380, maxHeight: .infinity)
                 }
@@ -39,6 +45,22 @@ struct WorkMapView: View {
         }
         .onExitCommand {
             store.clearFocus()
+        }
+        .confirmationDialog(
+            "Reset pinned positions?",
+            isPresented: Binding(
+                get: { store.isResetConfirmationPresented },
+                set: { if !$0 { store.cancelResetLayout() } }
+            )
+        ) {
+            Button("Reset Project Pins", role: .destructive) {
+                store.confirmResetLayout()
+            }
+            Button("Cancel", role: .cancel) {
+                store.cancelResetLayout()
+            }
+        } message: {
+            Text("This removes saved positions for the focused project and restores its canonical layout.")
         }
     }
 

@@ -25,13 +25,17 @@ final class WorkMapStore {
     private(set) var selectedNodeID: WorkMapNodeID?
     private(set) var filter: WorkMapFilter
     private(set) var viewport: WorkMapViewport
+    private(set) var layoutCentre = WorkMapPoint(x: 0, y: 0)
     private(set) var lastConfirmedAt: Date?
+    private(set) var isResetConfirmationPresented = false
 
     private let repository: any WorkMapRepository
     private let preferences: WorkMapPreferencesStore
     private var presentationPreferences: WorkMapPresentationPreferences
     private var reducer: WorkMapSnapshotReducer?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
+    @ObservationIgnored private var settlingTask: Task<Void, Never>?
+    @ObservationIgnored private var dragSession: DragSession?
 
     init(
         repository: any WorkMapRepository,
@@ -48,11 +52,20 @@ final class WorkMapStore {
 
     deinit {
         eventTask?.cancel()
+        settlingTask?.cancel()
     }
 
     var selectedNode: WorkMapNode? {
         guard let selectedNodeID else { return nil }
         return projection.nodes.first { $0.id == selectedNodeID }
+    }
+
+    var confirmedSequence: Int64? {
+        reducer?.snapshot.sequence
+    }
+
+    var canResetLayout: Bool {
+        hasPinsInCurrentProject
     }
 
     func load() async {
@@ -100,29 +113,143 @@ final class WorkMapStore {
         }
     }
 
-    func zoom(by factor: Double) {
-        viewport.scale = min(max(viewport.scale * factor, 0.55), 1.8)
+    func panViewport(by translation: WorkMapPoint) {
+        viewport = WorkMapViewportTransform.pan(viewport, by: translation)
+        saveViewport()
+    }
+
+    func setViewport(_ viewport: WorkMapViewport) {
+        self.viewport = viewport
+        saveViewport()
+    }
+
+    func zoom(by factor: Double, anchoredAt anchor: WorkMapPoint = .init(x: 0, y: 0)) {
+        viewport = WorkMapViewportTransform.zoom(viewport, by: factor, anchoredAt: anchor)
+        saveViewport()
+    }
+
+    func beginDrag(_ nodeID: WorkMapNodeID) {
+        guard layout.positions[nodeID] != nil else { return }
+        if dragSession?.nodeID == nodeID { return }
+        settlingTask?.cancel()
+        settlingTask = nil
+        dragSession = DragSession(nodeID: nodeID, startingLayout: layout)
+    }
+
+    func updateDrag(_ nodeID: WorkMapNodeID, translation: WorkMapPoint) {
+        guard let dragSession, dragSession.nodeID == nodeID,
+              let start = dragSession.startingLayout.positions[nodeID]
+        else { return }
+        let target = WorkMapPoint(x: start.x + translation.x, y: start.y + translation.y)
+        let result = WorkMapPhysicsEngine.resolveDrag(
+            draggedID: nodeID,
+            target: target,
+            layout: dragSession.startingLayout,
+            pinnedNodeIDs: dragSession.startingLayout.pinnedNodeIDs,
+            edges: projection.edges,
+            visibleNodeIDs: Set(layout.positions.keys),
+            taskAnchorIDs: taskAnchorIDs
+        )
+        layout.positions = result.positions
+    }
+
+    func endDrag(
+        _ nodeID: WorkMapNodeID,
+        translation: WorkMapPoint,
+        predictedEndTranslation: WorkMapPoint,
+        reduceMotion: Bool
+    ) {
+        guard let dragSession, dragSession.nodeID == nodeID,
+              let current = layout.positions[nodeID]
+        else { return }
+        self.dragSession = nil
+
+        if layout.pinnedNodeIDs.contains(nodeID) {
+            persistPin(nodeID, at: current)
+            return
+        }
+
+        let velocity = WorkMapPhysicsEngine.releaseVelocity(
+            translation: translation,
+            predictedEndTranslation: predictedEndTranslation
+        )
+        let projected = WorkMapPoint(
+            x: current.x + velocity.x * Self.releaseProjectionFactor,
+            y: current.y + velocity.y * Self.releaseProjectionFactor
+        )
+        let result = WorkMapPhysicsEngine.resolveDrag(
+            draggedID: nodeID,
+            target: projected,
+            layout: layout,
+            pinnedNodeIDs: layout.pinnedNodeIDs,
+            edges: projection.edges,
+            visibleNodeIDs: Set(layout.positions.keys),
+            taskAnchorIDs: taskAnchorIDs
+        )
+        settle(
+            from: layout.positions,
+            to: result.positions,
+            affectedNodeIDs: result.affectedNodeIDs.subtracting(layout.pinnedNodeIDs),
+            draggedID: nodeID,
+            velocity: velocity,
+            reduceMotion: reduceMotion
+        )
+    }
+
+    func pin(_ nodeID: WorkMapNodeID) {
+        guard let point = layout.positions[nodeID] else { return }
+        persistPin(nodeID, at: point)
+        layout.pinnedNodeIDs.insert(nodeID)
+    }
+
+    func unpin(_ nodeID: WorkMapNodeID) {
+        guard let node = projection.nodes.first(where: { $0.id == nodeID }) else { return }
+        let key = WorkMapPresentationPreferences.pinKey(projectID: node.projectID, nodeID: nodeID)
+        presentationPreferences.pins.removeValue(forKey: key)
+        preferences.save(presentationPreferences)
+        layout.pinnedNodeIDs.remove(nodeID)
+    }
+
+    func requestResetLayout() {
+        guard hasPinsInCurrentProject else { return }
+        isResetConfirmationPresented = true
+    }
+
+    func cancelResetLayout() {
+        isResetConfirmationPresented = false
+    }
+
+    func confirmResetLayout() {
+        guard isResetConfirmationPresented, hasPinsInCurrentProject else { return }
+        isResetConfirmationPresented = false
+        resetLayout()
+    }
+
+    private var hasPinsInCurrentProject: Bool {
+        let projectID: UUID?
+        switch mode {
+        case .constellation:
+            projectID = nil
+        case .project(let nodeID):
+            projectID = projection.nodes.first(where: { $0.id == nodeID })?.projectID
+        }
+        guard let projectID else { return false }
+        return !presentationPreferences.pins(for: projectID).isEmpty
+    }
+
+    private func saveViewport() {
         presentationPreferences.viewport = viewport
         preferences.save(presentationPreferences)
     }
 
-    func resetLayout() {
-        let resetNodes: [WorkMapNode]
-        switch mode {
-        case .constellation:
-            resetNodes = projection.nodes.filter { $0.kind == .project }
-        case .project(let projectNodeID):
-            guard let projectID = projection.nodes.first(where: { $0.id == projectNodeID })?.projectID else {
-                layout = StructuredLayoutEngine.canonicalLayout(for: projection, mode: mode, pins: [:])
-                return
-            }
-            resetNodes = projection.nodes.filter { $0.projectID == projectID }
-        }
-
-        for node in resetNodes {
-            let key = WorkMapPresentationPreferences.pinKey(projectID: node.projectID, nodeID: node.id)
-            presentationPreferences.pins.removeValue(forKey: key)
-        }
+    private func resetLayout() {
+        settlingTask?.cancel()
+        settlingTask = nil
+        guard case .project(let projectNodeID) = mode,
+              let projectID = projection.nodes.first(where: { $0.id == projectNodeID })?.projectID
+        else { return }
+        let prefix = "\(projectID.uuidString)::"
+        presentationPreferences.pins = presentationPreferences.pins.filter { !$0.key.hasPrefix(prefix) }
         preferences.save(presentationPreferences)
         rebuildLayout()
     }
@@ -181,11 +308,15 @@ final class WorkMapStore {
     }
 
     private func rebuildLayout() {
+        settlingTask?.cancel()
+        settlingTask = nil
+        dragSession = nil
         layout = StructuredLayoutEngine.canonicalLayout(
             for: projection,
             mode: mode,
             pins: savedPinsForCurrentProjection()
         )
+        layoutCentre = Self.centre(of: layout.positions.values)
     }
 
     private func savedPinsForCurrentProjection() -> [WorkMapNodeID: WorkMapPoint] {
@@ -195,9 +326,78 @@ final class WorkMapStore {
             return (node.id, point)
         })
     }
+
+    private var taskAnchorIDs: Set<WorkMapNodeID> {
+        Set(projection.nodes.lazy.filter { $0.kind == .taskRun }.map(\.id))
+    }
+
+    private func persistPin(_ nodeID: WorkMapNodeID, at point: WorkMapPoint) {
+        guard let node = projection.nodes.first(where: { $0.id == nodeID }) else { return }
+        let key = WorkMapPresentationPreferences.pinKey(projectID: node.projectID, nodeID: nodeID)
+        presentationPreferences.pins[key] = point
+        preferences.save(presentationPreferences)
+    }
+
+    private func settle(
+        from starts: [WorkMapNodeID: WorkMapPoint],
+        to targets: [WorkMapNodeID: WorkMapPoint],
+        affectedNodeIDs: Set<WorkMapNodeID>,
+        draggedID: WorkMapNodeID,
+        velocity: WorkMapPoint,
+        reduceMotion: Bool
+    ) {
+        settlingTask?.cancel()
+        guard !reduceMotion else {
+            for nodeID in affectedNodeIDs where targets[nodeID] != nil {
+                layout.positions[nodeID] = targets[nodeID]
+            }
+            return
+        }
+
+        settlingTask = Task { [weak self] in
+            let clock = ContinuousClock()
+            let startedAt = clock.now
+            while !Task.isCancelled {
+                let duration = startedAt.duration(to: clock.now)
+                let elapsed = Double(duration.components.seconds)
+                    + Double(duration.components.attoseconds) / 1_000_000_000_000_000_000
+                guard let self else { return }
+                for nodeID in affectedNodeIDs {
+                    guard let start = starts[nodeID], let target = targets[nodeID] else { continue }
+                    self.layout.positions[nodeID] = WorkMapPhysicsEngine.springPosition(
+                        from: start,
+                        to: target,
+                        initialVelocity: nodeID == draggedID ? velocity : .init(x: 0, y: 0),
+                        elapsed: elapsed
+                    )
+                }
+                if elapsed >= WorkMapPhysicsEngine.springResponse * 3 {
+                    for nodeID in affectedNodeIDs where targets[nodeID] != nil {
+                        self.layout.positions[nodeID] = targets[nodeID]
+                    }
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
+    }
+
+    private static func centre(of points: Dictionary<WorkMapNodeID, WorkMapPoint>.Values) -> WorkMapPoint {
+        guard let first = points.first else { return WorkMapPoint(x: 0, y: 0) }
+        let bounds = points.dropFirst().reduce((first.x, first.x, first.y, first.y)) { result, point in
+            (
+                min(result.0, point.x),
+                max(result.1, point.x),
+                min(result.2, point.y),
+                max(result.3, point.y)
+            )
+        }
+        return WorkMapPoint(x: (bounds.0 + bounds.1) / 2, y: (bounds.2 + bounds.3) / 2)
+    }
 }
 
 private extension WorkMapStore {
+    static let releaseProjectionFactor = 0.12
     static let loadFailureMessage = "Local preview could not be loaded. Try again."
     static let streamFailureMessage = "Local preview updates stopped. Retry to refresh confirmed data."
 
@@ -206,4 +406,9 @@ private extension WorkMapStore {
         case duplicate
         case gap
     }
+}
+
+private struct DragSession {
+    let nodeID: WorkMapNodeID
+    let startingLayout: WorkMapLayout
 }

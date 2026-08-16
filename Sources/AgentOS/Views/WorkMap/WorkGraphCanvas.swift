@@ -75,9 +75,15 @@ struct WorkGraphCanvas: View {
 }
 
 struct WorkGraphTransform {
-    let positions: [WorkMapPoint]
     let size: CGSize
     let viewport: WorkMapViewport
+    let sceneCentre: WorkMapPoint
+
+    init(size: CGSize, viewport: WorkMapViewport, sceneCentre: WorkMapPoint) {
+        self.size = size
+        self.viewport = viewport
+        self.sceneCentre = sceneCentre
+    }
 
     var scale: CGFloat {
         CGFloat(viewport.scale)
@@ -92,25 +98,9 @@ struct WorkGraphTransform {
 
     func point(_ point: WorkMapPoint) -> CGPoint {
         CGPoint(
-            x: size.width / 2 + (point.x - centre.x) * scale + viewport.offset.x,
-            y: size.height / 2 + (point.y - centre.y) * scale + viewport.offset.y
+            x: size.width / 2 + (point.x - sceneCentre.x) * scale + viewport.offset.x,
+            y: size.height / 2 + (point.y - sceneCentre.y) * scale + viewport.offset.y
         )
-    }
-
-    private var centre: WorkMapPoint {
-        WorkMapPoint(x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2)
-    }
-
-    private var bounds: (minX: Double, maxX: Double, minY: Double, maxY: Double) {
-        guard let first = positions.first else { return (0, 0, 0, 0) }
-        return positions.dropFirst().reduce((first.x, first.x, first.y, first.y)) { result, point in
-            (
-                min(result.0, point.x),
-                max(result.1, point.x),
-                min(result.2, point.y),
-                max(result.3, point.y)
-            )
-        }
     }
 }
 
