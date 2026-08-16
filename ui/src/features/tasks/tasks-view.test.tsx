@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -67,9 +67,20 @@ describe("Tasks preview surface", () => {
     await user.click(screen.getByRole("button", { name: /create local draft/i }))
     expect(screen.getByText("Outcome or task title is required")).toBeInTheDocument()
     expect(screen.getByRole("textbox", { name: /outcome or task title/i })).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByRole("textbox", { name: /outcome or task title/i })).toHaveAttribute("required")
+    expect(screen.getByRole("textbox", { name: /outcome or task title/i })).toHaveAttribute("aria-describedby", "draft-title-error")
 
     await user.type(title, "  Draft a safer upload path  ")
     await user.keyboard("{Escape}")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: /new local draft/i }))
+    await user.type(screen.getByRole("textbox", { name: /outcome or task title/i }), "  Draft a safer upload path  ")
+    await user.click(screen.getByRole("button", { name: /create local draft/i }))
+    expect(screen.getByText("Project is required")).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: /project/i })).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByRole("textbox", { name: /project/i })).toHaveAttribute("aria-describedby", "draft-project-error")
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: /new local draft/i }))
@@ -83,6 +94,9 @@ describe("Tasks preview surface", () => {
     expect(screen.getByText("First line")).toBeInTheDocument()
     expect(screen.getByText("second line")).toBeInTheDocument()
     expect(screen.getByText(/Draft task — contract not yet frozen/i)).toBeInTheDocument()
+    const taskList = within(screen.getByRole("region", { name: "Task list" }))
+    expect(taskList.getAllByRole("listitem")[0]).toHaveTextContent("1. Draft a safer upload path")
+    expect(screen.getByRole("region", { name: /Draft a safer upload path/i })).toBeInTheDocument()
   })
 
   it("uses the repository only and never calls network or Tauri transport for local drafts", async () => {

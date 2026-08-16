@@ -47,10 +47,10 @@ export function TasksView({ snapshot, repository, onSnapshotChange }: { snapshot
       </div>
       {selectedTask ? (
         <div className="tasks-layout">
-          <SurfaceCard className="task-picker" aria-label="Task list">
-            <div className="task-picker-header"><h2>Task list</h2><span>{currentSnapshot.tasks.length}</span></div>
-            <div className="task-picker-list">
-              {currentSnapshot.tasks.map((task, index) => <TaskPickerItem key={task.id} task={task} index={index} selected={task.id === selectedTask.id} onSelect={() => setSelectedTaskID(task.id)} />)}
+          <SurfaceCard className="task-picker" role="region" aria-labelledby="task-list-heading">
+            <div className="task-picker-header"><h2 id="task-list-heading">Task list</h2><span>{currentSnapshot.tasks.length}</span></div>
+            <div className="task-picker-list" role="list">
+              {currentSnapshot.tasks.map((task, index) => <div key={task.id} role="listitem"><TaskPickerItem task={task} index={index} selected={task.id === selectedTask.id} onSelect={() => setSelectedTaskID(task.id)} /></div>)}
             </div>
           </SurfaceCard>
           <TaskDetail task={selectedTask} />
@@ -72,10 +72,10 @@ function TaskPickerItem({ task, index, selected, onSelect }: { task: TaskRecord;
 export function TaskDetail({ task }: { task: TaskRecord }) {
   const hasUnresolvedEvidence = task.evidence.some(evidenceNeedsAttention)
   return (
-    <div className="task-detail" aria-label={`Task detail for ${task.title}`}>
+    <div className="task-detail" role="region" aria-labelledby="task-detail-heading">
       <SurfaceCard className="task-detail-card">
         <div className="task-detail-heading">
-          <div><p className="section-kicker">{task.projectName}</p><h2>{task.title}</h2></div>
+          <div><p className="section-kicker">{task.projectName}</p><h2 id="task-detail-heading">{task.title}</h2></div>
           <StatusPill tone={statusTone(task.runState)}>{runStateLabel(task.runState)}</StatusPill>
         </div>
         <p className="task-summary-detail">{task.summary}</p>
@@ -151,13 +151,13 @@ function DraftTaskDialog({ repository, onCreated }: { repository: ControlCentreR
     <Dialog open={open} onOpenChange={(nextOpen) => nextOpen ? setOpen(true) : close()}>
       <DialogTrigger render={<Button type="button" size="sm" />}><Plus data-icon="inline-start" />New local draft</DialogTrigger>
       <DialogPortal><DialogOverlay /><DialogContent initialFocus={titleRef} aria-describedby="local-draft-description"><DialogTitle>New local preview draft</DialogTitle><DialogDescription id="local-draft-description">Create an in-memory task for layout review. This is non-canonical local preview data and does not call a network or Tauri command.</DialogDescription>
-        <form className="draft-form" onSubmit={submit}>
+        <form className="draft-form" noValidate onSubmit={submit}>
           <FieldGroup>
-            <Field data-invalid={error?.includes("title") || undefined}><FieldLabel htmlFor="draft-title">Outcome or task title</FieldLabel><Input ref={titleRef} id="draft-title" name="title" value={title} onChange={(event) => setTitle(event.target.value)} aria-invalid={error?.includes("title") || undefined} autoComplete="off" />{error?.includes("title") ? <FieldError>{error}</FieldError> : null}</Field>
-            <Field data-invalid={error === "Project is required" || undefined}><FieldLabel htmlFor="draft-project">Project</FieldLabel><Input id="draft-project" name="project" value={projectName} onChange={(event) => setProjectName(event.target.value)} aria-invalid={error === "Project is required" || undefined} autoComplete="off" />{error === "Project is required" ? <FieldError>{error}</FieldError> : null}</Field>
+            <Field data-invalid={error?.includes("title") || undefined}><FieldLabel htmlFor="draft-title">Outcome or task title</FieldLabel><Input ref={titleRef} id="draft-title" name="title" value={title} onChange={(event) => setTitle(event.target.value)} required aria-required="true" aria-invalid={error?.includes("title") || undefined} aria-describedby={error?.includes("title") ? "draft-title-error" : undefined} autoComplete="off" />{error?.includes("title") ? <FieldError id="draft-title-error">{error}</FieldError> : null}</Field>
+            <Field data-invalid={error === "Project is required" || undefined}><FieldLabel htmlFor="draft-project">Project</FieldLabel><Input id="draft-project" name="project" value={projectName} onChange={(event) => setProjectName(event.target.value)} required aria-required="true" aria-invalid={error === "Project is required" || undefined} aria-describedby={error === "Project is required" ? "draft-project-error" : undefined} autoComplete="off" />{error === "Project is required" ? <FieldError id="draft-project-error">{error}</FieldError> : null}</Field>
             <Field><FieldLabel htmlFor="draft-definition">Definition of done</FieldLabel><Textarea id="draft-definition" name="definition" value={definitionOfDone} onChange={(event) => setDefinitionOfDone(event.target.value)} placeholder="One criterion per line" rows={5} /><FieldDescription>Blank lines are removed and each remaining line is trimmed in the local repository.</FieldDescription></Field>
           </FieldGroup>
-          {error && !error.includes("title") && error !== "Project is required" ? <FieldError>{error}</FieldError> : null}
+          {error && !error.includes("title") && error !== "Project is required" ? <FieldError id="draft-form-error">{error}</FieldError> : null}
           <div className="dialog-actions"><DialogClose render={<Button type="button" variant="ghost" />} onClick={reset}>Cancel</DialogClose><Button type="submit">Create local draft</Button></div>
         </form>
       </DialogContent></DialogPortal>
