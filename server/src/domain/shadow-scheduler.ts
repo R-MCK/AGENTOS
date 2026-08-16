@@ -64,10 +64,14 @@ export function buildShadowSchedule(input: ShadowScheduleInput): ShadowSchedule 
         return scheduleDecision(snapshot, admission, null, "needs_attention", null, "admission_not_dispatchable");
       }
 
+      // A dependency prevents the dependent candidate, not the prerequisite,
+      // from receiving a hypothetical slot. Looking only at this snapshot's
+      // declared dependencies preserves that direction during a fresh batch.
       const batchDependencyFindings = evaluateOverlap(
         snapshot,
         batchReservations
           .filter((candidate) => candidate.snapshotID !== snapshot.id)
+          .filter((candidate) => (snapshot.dependencies ?? []).includes(candidate.reservation.issueID))
           .map((candidate) => candidate.reservation),
       ).findings.filter((finding) => finding.name === "active_dependency");
       if (batchDependencyFindings.length > 0) {

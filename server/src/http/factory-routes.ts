@@ -7,6 +7,7 @@ import type {
   JSONValue,
   ShadowDecision,
 } from "../domain/factory-records.js";
+import { admissionKey } from "../domain/factory-lifecycle.js";
 import { admissionSnapshotID, issueID, shadowDecisionID, type ISOTimestamp } from "../domain/ids.js";
 import {
   DEFAULT_EVENT_PAGE_SIZE,
@@ -38,6 +39,10 @@ export type SafeDecision = Readonly<{
   episodeID: number;
   outcome: ShadowDecision["outcome"];
   action: ShadowDecision["action"];
+  /** A transport-safe normalized view: all non-dispatch outcomes remain held. */
+  disposition: "would_dispatch" | "held";
+  /** Stable, episode-scoped canonical admission identity. */
+  admissionKey: string;
   hypotheticalSlot: number | null;
   evidenceDigest: string;
   admissionOutcome: ShadowDecision["outcome"];
@@ -236,6 +241,8 @@ function safeDecision(
     episodeID: decision.episodeID,
     outcome: decision.outcome,
     action: decision.action,
+    disposition: decision.action === "would_dispatch" ? "would_dispatch" : "held",
+    admissionKey: admissionKey(decision.issueID, decision.episodeID),
     hypotheticalSlot: decision.hypotheticalSlot ?? null,
     evidenceDigest: decision.evidenceDigest,
     admissionOutcome,

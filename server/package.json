@@ -8,8 +8,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --exclude 'test/integration/**'",
+    "test": "vitest run --exclude 'test/integration/**' --exclude 'test/acceptance/**'",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:acceptance": "vitest run --config vitest.integration.config.ts test/acceptance/factory-foundation.acceptance.test.ts",
     "migrate": "tsx src/store/migrate.ts",
     "dev": "tsx watch src/http/server.ts",
     "worker": "tsx src/workflows/worker.ts"

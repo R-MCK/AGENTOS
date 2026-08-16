@@ -12,7 +12,8 @@ describe("integration test safety", () => {
     const config = await readFile(integrationConfigPath, "utf8");
 
     expect(packageJson.scripts["test:integration"]).toBe("vitest run --config vitest.integration.config.ts");
-    expect(config).toContain('include: ["test/integration/**/*.test.ts"]');
+    expect(config).toContain('include: ["test/integration/**/*.test.ts", "test/acceptance/**/*.test.ts"]');
+    expect(config).toContain("fileParallelism: false");
   });
 
   it("refuses the configured agentos database as an integration reset target", () => {

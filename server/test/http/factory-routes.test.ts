@@ -35,6 +35,10 @@ describe("read-only factory HTTP API", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ mode: "shadow", authority: "read_only", lastSequence: 2 });
     expect(response.json().candidates[0]).toMatchObject({ identifier: "FIL-1", title: "Canonical title", hypotheticalSlot: 1 });
+    expect(response.json().decisions[0]).toMatchObject({
+      disposition: "would_dispatch",
+      admissionKey: "linear:issue-1:1",
+    });
     expect(response.json()).not.toHaveProperty("description");
     expect(response.json()).not.toHaveProperty("environmentVariables");
     expect(response.json()).not.toHaveProperty("worktree");

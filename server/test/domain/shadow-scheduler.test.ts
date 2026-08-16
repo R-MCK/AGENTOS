@@ -82,7 +82,7 @@ describe("FileCopia shadow scheduling", () => {
     ]);
   });
 
-  it("holds both candidates when an earlier candidate depends on a later one", () => {
+  it("holds only the dependent candidate while allowing its prerequisite to use a slot", () => {
     const schedule = buildShadowSchedule({
       snapshots: [
         snapshot(1, { dependencies: [issueID("issue-2")] }),
@@ -94,7 +94,7 @@ describe("FileCopia shadow scheduling", () => {
 
     expect(schedule.decisions.map((decision) => [decision.issueID, decision.action])).toEqual([
       [issueID("issue-1"), "hold"],
-      [issueID("issue-2"), "hold"],
+      [issueID("issue-2"), "would_dispatch"],
     ]);
   });
 

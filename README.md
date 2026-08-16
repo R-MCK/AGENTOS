@@ -64,3 +64,70 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
 ```
 
 The full Xcode toolchain is selected explicitly because this machine's active standalone Command Line Tools currently pair a newer Swift compiler with an older SDK.
+
+## FileCopia shadow factory foundation (Phase 1)
+
+This repository contains a **strictly shadow, read-only** FileCopia factory
+foundation. It can observe a fixed FileCopia scope, freeze evidence, make
+deterministic hypothetical scheduling decisions, persist canonical evidence,
+and present a safe read model. It cannot assign or comment on Linear, change
+Linear status, call GitHub, create branches or pull requests, dispatch a
+runner, merge, deploy, or mark work Done. The supplied worker entry point
+intentionally refuses to start until a later, separately approved host injects
+its read-only dependencies.
+
+The only HTTP endpoints are read-only:
+
+- `GET /health`
+- `GET /v1/factory/snapshot`
+- `GET /v1/factory/decisions/:id`
+- `GET /v1/events?after=<sequence>&limit=<1..250>`
+
+### Safe local API startup
+
+Use only the local Compose services and environment names in
+[`server/.env.example`](server/.env.example). The repository does not load a
+`.env` file itself, so export these values in your shell or use an environment
+manager that does. `LINEAR_API_KEY` is optional and must remain unset for this
+foundation.
+
+```bash
+docker compose -f compose.factory.yaml up -d postgres temporal
+cd server
+export FACTORY_MODE=shadow
+export FACTORY_CAPACITY=3
+export DATABASE_URL=postgresql://agentos:agentos@127.0.0.1:55432/agentos
+export TEMPORAL_ADDRESS=127.0.0.1:57233
+export LINEAR_TEAM_ID=team-filecopia
+npm run migrate
+npm run dev
+```
+
+The API binds to `127.0.0.1:3000` by default. `npm run worker` is deliberately
+not a factory launcher: it exits with a safe configuration error rather than
+constructing credentials, a Linear adapter, or a runner.
+
+### Isolated verification and incident prevention
+
+Run the complete server test layers only after the local services are healthy:
+
+```bash
+cd server
+npm test
+npm run test:integration
+npm run typecheck
+npm run build
+```
+
+The single end-to-end foundation proof is `npm run test:acceptance`. Every
+PostgreSQL integration or acceptance test uses the guarded helper that creates
+and destroys a fresh `agentos_test_*` database; it refuses to reset `agentos`,
+remote hosts, or non-Compose ports. Do not bypass that helper, point tests at a
+shared database, start a worker host, or add external credentials.
+
+Current `UNKNOWN` is deliberately fail-closed: missing or `UNKNOWN` policy,
+ownership, dependency, overlap, or required evidence never gains a
+hypothetical dispatch slot. This proof has no live Linear polling, no runner,
+no GitHub/PR integration, no canary, and no capacity-three activation. Those
+remain later approval gates, with live authority, provider, isolation, and
+operational evidence still required.

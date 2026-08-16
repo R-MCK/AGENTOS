@@ -720,7 +720,7 @@ git commit -m "feat: expose read-only factory shadow state"
 - Consumes: complete shadow service, fixed Linear fixture, PostgreSQL, Temporal, and HTTP API.
 - Produces: one reproducible foundation acceptance command and recorded evidence.
 
-- [ ] **Step 1: Write the acceptance test**
+- [x] **Step 1: Write the acceptance test**
 
 Use five fixed candidates: three safe, one dependency-blocked, and one `UNKNOWN` policy result. Run the Temporal workflow twice with the same workflow/admission inputs and assert:
 
@@ -735,7 +735,7 @@ expect("github" in shadowFactory).toBe(false);
 expect("runner" in shadowFactory).toBe(false);
 ```
 
-- [ ] **Step 2: Run the full server suite**
+- [x] **Step 2: Run the full server suite**
 
 ```bash
 docker compose -f compose.factory.yaml up -d postgres temporal
@@ -750,7 +750,7 @@ npm run build
 
 Expected: all unit, contract, integration, recovery, and acceptance tests PASS.
 
-- [ ] **Step 3: Prove the existing Swift client still passes**
+- [x] **Step 3: Prove the existing Swift client still passes**
 
 Run from repository root:
 
@@ -760,11 +760,11 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
 
 Expected: the existing committed Swift suite passes unchanged.
 
-- [ ] **Step 4: Document operation and non-authority**
+- [x] **Step 4: Document operation and non-authority**
 
 Add exact local startup commands, required environment names, the read-only endpoints, and a prominent statement that this phase cannot mutate Linear or GitHub or dispatch a runner. `.env.example` contains names and safe local defaults only, never credentials.
 
-- [ ] **Step 5: Self-audit the implemented phase**
+- [x] **Step 5: Self-audit the implemented phase**
 
 Run:
 
@@ -777,7 +777,7 @@ git status --short
 
 Expected: no secret value, no factory mutation route, no whitespace errors, and only intended files before commit.
 
-- [ ] **Step 6: Record evidence and commit**
+- [x] **Step 6: Record evidence and commit**
 
 Update this plan's acceptance section with exact test counts, Temporal recovery result, and any residual `UNKNOWN`. Do not mark live Linear, runner, PR, canary, or capacity-three activation as complete.
 
@@ -785,6 +785,33 @@ Update this plan's acceptance section with exact test counts, Temporal recovery 
 git add README.md server docs/superpowers/plans/2026-08-16-filecopia-factory-foundation.md
 git commit -m "test: verify factory shadow foundation"
 ```
+
+### Task 10 acceptance evidence (2026-08-16)
+
+- `npm run test:acceptance` passed: one end-to-end proof used five fixed
+  FileCopia candidates, two identical Temporal executions, a disposable
+  `agentos_test_*` database, and the injected read-only HTTP API. It recorded
+  three `would_dispatch` and two held decisions, five distinct admission keys,
+  and no `execute`, GitHub, or runner capability.
+- `npm test` passed: 12 files / 71 tests. `npm run test:integration` passed:
+  3 files / 12 tests, including PostgreSQL canonical persistence, restart
+  recovery (one terminal result and one canonical decision event after a
+  worker stop/restart), and the acceptance proof. The integration config runs
+  serially because the intentionally fixed local Temporal queue must not let
+  concurrent proof workers service each other's activities.
+- `npm run typecheck` and `npm run build` passed. The existing client
+  regression, `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift
+  test`, passed 123 Swift Testing cases in 15 suites and one XCTest performance
+  case.
+- `npm ci` was not repeated because the pinned dependencies were already
+  present. `npm run migrate` was deliberately not run as an integration step:
+  its default target is `agentos`; all database tests instead invoke the
+  guarded helper, which creates and removes a fresh `agentos_test_*` database
+  and refuses non-local or non-isolated targets.
+- Residual `UNKNOWN` remains fail-closed and represented by a held decision.
+  Live Linear authority, a worker host, runner dispatch, GitHub/PR mutation,
+  canary activation, capacity activation, merge, deployment, and Done remain
+  unimplemented and unapproved.
 
 ## Completion gate
 
