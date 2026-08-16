@@ -91,7 +91,7 @@ struct WorkMapNodeView: View {
             }
             return .handled
         }
-        .opacity(role.opacity)
+        .opacity(WorkMapVisualStyle.nodeEmphasis(for: node.status).opacity)
     }
 
     private var nodeContent: some View {

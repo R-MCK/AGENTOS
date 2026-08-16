@@ -14,6 +14,9 @@ struct WorkMapVisualStyleTests {
     func statusSemantics() {
         #expect(WorkMapVisualStyle.nodeRole(for: .running) == .active)
         #expect(WorkMapVisualStyle.nodeRole(for: .completed) == .success)
+        #expect(WorkMapVisualStyle.nodeEmphasis(for: .completed) == .faded)
+        #expect(WorkMapVisualStyle.nodeEmphasis(for: .running) == .standard)
+        #expect(WorkMapVisualStyle.nodeEmphasis(for: .completed).opacity < 1)
         #expect(WorkMapVisualStyle.nodeRole(for: .restricted) == .restricted)
 
         for status in WorkMapNodeStatus.allCases {

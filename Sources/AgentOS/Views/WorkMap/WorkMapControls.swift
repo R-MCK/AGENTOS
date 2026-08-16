@@ -52,8 +52,8 @@ struct WorkMapControls: View {
                 Rectangle().stroke(Color.primary, lineWidth: 1)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .workMapCommand)) { note in
-            if note.object as? String == WorkMapCommand.search.rawValue { searchFocused = true }
+        .onChange(of: store.searchFocusRequest) { _, _ in
+            searchFocused = true
         }
     }
 

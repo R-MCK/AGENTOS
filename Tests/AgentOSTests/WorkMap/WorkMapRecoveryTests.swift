@@ -75,6 +75,25 @@ struct WorkMapRecoveryTests {
         #expect(store.projection.nodes.contains { $0.id == "project:agentos" })
     }
 
+    @Test("A newer load cancels suspended reconciliation and owns every publication")
+    func supersededReconciliationCannotPublish() async {
+        let script = SuspendedReconciliationScript(now: now)
+        let store = WorkMapStore(
+            repository: SuspendedReconciliationRepository(script: script),
+            preferences: ephemeralRecoveryPreferences()
+        )
+        await store.load()
+        for _ in 0..<500 where !(await script.isReconciliationSuspended) { await Task.yield() }
+        #expect(await script.isReconciliationSuspended)
+
+        await store.load()
+        #expect(store.loadingState == .loaded)
+        #expect(store.confirmedSequence == 100)
+        await Task.yield()
+        #expect(store.loadingState == .loaded)
+        #expect(store.confirmedSequence == 100)
+    }
+
     @Test("A first snapshot failure has no stale state to show")
     func initialFailure() async {
         let store = WorkMapStore(
@@ -292,6 +311,59 @@ private struct GapThenFreshRepository: WorkMapRepository {
     init(now: Date) { script = GapSnapshotScript(now: now) }
 
     func loadSnapshot() async throws -> WorkMapSnapshot { await script.next() }
+
+    func events(after sequence: Int64) -> AsyncThrowingStream<WorkMapEvent, Error> {
+        AsyncThrowingStream { continuation in
+            if sequence == 42 {
+                continuation.yield(.init(sequence: 44, mutation: .removeNode("project:agentos")))
+            }
+            continuation.finish()
+        }
+    }
+}
+
+private actor SuspendedReconciliationScript {
+    private let initial: WorkMapSnapshot
+    private let newest: WorkMapSnapshot
+    private var calls = 0
+    private var continuation: CheckedContinuation<WorkMapSnapshot, any Error>?
+    private(set) var isReconciliationSuspended = false
+
+    init(now: Date) {
+        initial = PreviewWorkMapFixture.snapshot(now: now)
+        newest = WorkMapSnapshot(
+            sequence: 100,
+            generatedAt: now.addingTimeInterval(100),
+            nodes: initial.nodes,
+            edges: initial.edges
+        )
+    }
+
+    func load() async throws -> WorkMapSnapshot {
+        calls += 1
+        if calls == 1 { return initial }
+        if calls >= 3 { return newest }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                self.continuation = continuation
+                isReconciliationSuspended = true
+            }
+        } onCancel: {
+            Task { await self.cancelReconciliation() }
+        }
+    }
+
+    private func cancelReconciliation() {
+        isReconciliationSuspended = false
+        continuation?.resume(throwing: CancellationError())
+        continuation = nil
+    }
+}
+
+private struct SuspendedReconciliationRepository: WorkMapRepository {
+    let script: SuspendedReconciliationScript
+
+    func loadSnapshot() async throws -> WorkMapSnapshot { try await script.load() }
 
     func events(after sequence: Int64) -> AsyncThrowingStream<WorkMapEvent, Error> {
         AsyncThrowingStream { continuation in

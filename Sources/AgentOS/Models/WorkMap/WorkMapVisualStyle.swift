@@ -11,6 +11,13 @@ enum WorkMapNodeRole: Equatable, Sendable {
     case restricted
 }
 
+enum WorkMapNodeEmphasis: Equatable, Sendable {
+    case standard
+    case faded
+
+    var opacity: Double { self == .faded ? 0.62 : 1 }
+}
+
 enum WorkMapEdgeRole: Equatable, Sendable {
     case active
     case policy
@@ -55,6 +62,10 @@ enum WorkMapVisualStyle {
         case .queued, .unknown: .neutral
         case .restricted: .restricted
         }
+    }
+
+    static func nodeEmphasis(for status: WorkMapNodeStatus) -> WorkMapNodeEmphasis {
+        status == .completed ? .faded : .standard
     }
 
     static func edgeRole(for relationship: WorkMapRelationship) -> WorkMapEdgeRole {

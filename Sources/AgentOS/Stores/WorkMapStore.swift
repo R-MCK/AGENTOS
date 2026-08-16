@@ -21,6 +21,12 @@ enum WorkMapStoreEventResult: Equatable, Sendable {
     case gap
 }
 
+enum WorkMapLayoutPolicy: Equatable, Sendable {
+    case preserveCurrent
+    case restoreScene
+    case canonicalReset
+}
+
 @Observable
 @MainActor
 final class WorkMapStore {
@@ -41,11 +47,13 @@ final class WorkMapStore {
     private(set) var followedNodeID: WorkMapNodeID?
     private(set) var keyboardFocusedNodeID: WorkMapNodeID?
     private(set) var projectionExpansion = WorkMapProjectionExpansion.none
+    private(set) var searchFocusRequest = 0
 
     private let repository: any WorkMapRepository
     private let preferences: WorkMapPreferencesStore
     private let confirmationNow: @MainActor @Sendable () -> Date
     private let settlingBound: TimeInterval
+    private let renderBudget: WorkMapRenderBudget
     private var presentationPreferences: WorkMapPresentationPreferences
     private var reducer: WorkMapSnapshotReducer?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
@@ -54,19 +62,22 @@ final class WorkMapStore {
     @ObservationIgnored private var resetProjectID: UUID?
     @ObservationIgnored private var lastFinitePositions: [WorkMapNodeID: WorkMapPoint] = [:]
     @ObservationIgnored private var exploratoryPositionsByScene: [String: [WorkMapNodeID: WorkMapPoint]] = [:]
+    @ObservationIgnored private var loadGeneration = 0
 
     init(
         repository: any WorkMapRepository,
         preferences: WorkMapPreferencesStore = .init(),
         sourceLabel: String = "Local preview",
         confirmationNow: @escaping @MainActor @Sendable () -> Date = { Date() },
-        settlingBound: TimeInterval = WorkMapPhysicsEngine.springResponse * 3
+        settlingBound: TimeInterval = WorkMapPhysicsEngine.springResponse * 3,
+        renderBudget: WorkMapRenderBudget = .default
     ) {
         self.repository = repository
         self.preferences = preferences
         self.sourceLabel = sourceLabel
         self.confirmationNow = confirmationNow
         self.settlingBound = max(0, settlingBound)
+        self.renderBudget = renderBudget
 
         let savedPreferences = preferences.load()
         presentationPreferences = savedPreferences
@@ -109,6 +120,16 @@ final class WorkMapStore {
 
     var hasActiveFilters: Bool { filter != .default }
 
+    var commandCapabilities: WorkMapCommandCapabilities {
+        WorkMapCommandCapabilities.derive(
+            mode: mode,
+            selectedNode: selectedNode,
+            positionedNodeIDs: Set(layout.positions.keys),
+            hasActiveFilters: hasActiveFilters,
+            canResetLayout: canResetLayout
+        )
+    }
+
     var isLocallyFocused: Bool { localFocusNodeID != nil }
 
     var localFocusTitle: String? {
@@ -144,19 +165,23 @@ final class WorkMapStore {
     }
 
     func load() async {
+        loadGeneration += 1
+        let generation = loadGeneration
         eventTask?.cancel()
         loadingState = .loading
 
         do {
             let snapshot = try await repository.loadSnapshot()
+            guard generation == loadGeneration, !Task.isCancelled else { return }
             reducer = WorkMapSnapshotReducer(snapshot: snapshot)
             lastConfirmedAt = snapshot.generatedAt
-            rebuildPresentation(from: snapshot, confirmedUpdate: true)
+            rebuildPresentation(from: snapshot, layoutPolicy: .preserveCurrent, recenterFollow: true)
             loadingState = .loaded
-            startConsumingEvents(after: snapshot.sequence)
+            startConsumingEvents(after: snapshot.sequence, generation: generation)
         } catch is CancellationError {
             return
         } catch {
+            guard generation == loadGeneration, !Task.isCancelled else { return }
             if let lastConfirmedAt {
                 loadingState = .stale(lastConfirmedAt: lastConfirmedAt)
             } else {
@@ -186,17 +211,33 @@ final class WorkMapStore {
         guard let selectedNodeID, projection.nodes.contains(where: { $0.id == selectedNodeID }) else { return }
         if let node = projection.nodes.first(where: { $0.id == selectedNodeID }),
            node.kind == .historyGroup || node.kind == .overflowGroup {
-            projectionExpansion.focusedGroupID = selectedNodeID
-            if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, confirmedUpdate: false) }
+            projectionExpansion = WorkMapProjectionExpansion(
+                focusedGroupID: selectedNodeID,
+                zoomedGroupID: nil,
+                memberIDs: projection.expansionMembers[selectedNodeID, default: []],
+                edgeIDs: projection.expansionEdges[selectedNodeID, default: []],
+                title: node.title,
+                kind: node.kind
+            )
+            if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, layoutPolicy: .restoreScene) }
             return
         }
         localFocusNodeID = selectedNodeID
     }
 
+    func focusSelection() {
+        guard let selectedNode else { return }
+        if mode == .constellation, selectedNode.kind == .project {
+            focusProject(selectedNode.id)
+        } else {
+            focusSelectedSubgraph()
+        }
+    }
+
     func showFullProject() {
         localFocusNodeID = nil
         projectionExpansion = .none
-        if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, confirmedUpdate: false) }
+        if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, layoutPolicy: .restoreScene) }
     }
 
     func followSelected() {
@@ -222,6 +263,9 @@ final class WorkMapStore {
             followedNodeID = nil
         } else if localFocusNodeID != nil {
             localFocusNodeID = nil
+        } else if projection.expandedGroup != nil || projectionExpansion.requestedGroupID != nil {
+            projectionExpansion = .none
+            if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, layoutPolicy: .restoreScene) }
         } else if mode != .constellation {
             clearFocus()
         }
@@ -251,6 +295,10 @@ final class WorkMapStore {
         updateFilter(.default)
     }
 
+    func requestSearchFocus() {
+        searchFocusRequest += 1
+    }
+
     func availableNodes(of kind: WorkMapNodeKind) -> [WorkMapNode] {
         (reducer?.snapshot.nodes ?? [])
             .filter { $0.kind == kind }
@@ -264,7 +312,7 @@ final class WorkMapStore {
         mode = .project(projectNodeID)
         viewport = presentationPreferences.viewport(for: mode)
         localFocusNodeID = nil
-        rebuildLayout()
+        rebuildLayout(policy: .restoreScene)
     }
 
     func clearFocus() {
@@ -276,7 +324,7 @@ final class WorkMapStore {
         followedNodeID = nil
         selectedNodeID = nil
         keyboardFocusedNodeID = nil
-        rebuildLayout()
+        rebuildLayout(policy: .restoreScene)
     }
 
     func updateFilter(_ filter: WorkMapFilter) {
@@ -285,7 +333,7 @@ final class WorkMapStore {
         preferences.save(presentationPreferences)
 
         if let snapshot = reducer?.snapshot {
-            rebuildPresentation(from: snapshot, confirmedUpdate: false)
+            rebuildPresentation(from: snapshot, layoutPolicy: .restoreScene)
         }
     }
 
@@ -314,8 +362,16 @@ final class WorkMapStore {
            let selectedNodeID,
            projection.nodes.contains(where: { $0.id == selectedNodeID && ($0.kind == .historyGroup || $0.kind == .overflowGroup) }),
            projectionExpansion.zoomedGroupID != selectedNodeID {
-            projectionExpansion.zoomedGroupID = selectedNodeID
-            if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, confirmedUpdate: false) }
+            let node = projection.nodes.first { $0.id == selectedNodeID }
+            projectionExpansion = WorkMapProjectionExpansion(
+                focusedGroupID: nil,
+                zoomedGroupID: selectedNodeID,
+                memberIDs: projection.expansionMembers[selectedNodeID, default: []],
+                edgeIDs: projection.expansionEdges[selectedNodeID, default: []],
+                title: node?.title,
+                kind: node?.kind
+            )
+            if let snapshot = reducer?.snapshot { rebuildPresentation(from: snapshot, layoutPolicy: .restoreScene) }
         }
     }
 
@@ -353,6 +409,7 @@ final class WorkMapStore {
         }
         layout.positions = result.positions
         lastFinitePositions = result.positions
+        checkpointExploratoryPositions()
     }
 
     func endDrag(
@@ -408,6 +465,7 @@ final class WorkMapStore {
         settlingTask = nil
         persistPin(nodeID, at: point)
         layout.pinnedNodeIDs.insert(nodeID)
+        checkpointExploratoryPositions()
     }
 
     func unpin(_ nodeID: WorkMapNodeID) {
@@ -420,7 +478,7 @@ final class WorkMapStore {
 
     func requestResetLayout() {
         if loadingState == .layoutUnstable, !hasPinsInCurrentProject {
-            rebuildLayout()
+            rebuildLayout(policy: .canonicalReset)
             loadingState = .loaded
             return
         }
@@ -468,7 +526,7 @@ final class WorkMapStore {
     }
 
     private func persistCurrentSceneState() {
-        exploratoryPositionsByScene[WorkMapPresentationPreferences.viewportKey(for: mode)] = layout.positions
+        checkpointExploratoryPositions()
         saveViewport()
     }
 
@@ -478,11 +536,11 @@ final class WorkMapStore {
         let prefix = "\(projectID.uuidString)::"
         presentationPreferences.pins = presentationPreferences.pins.filter { !$0.key.hasPrefix(prefix) }
         preferences.save(presentationPreferences)
-        rebuildLayout()
+        rebuildLayout(policy: .canonicalReset)
         if loadingState == .layoutUnstable { loadingState = .loaded }
     }
 
-    private func startConsumingEvents(after sequence: Int64) {
+    private func startConsumingEvents(after sequence: Int64, generation: Int) {
         let repository = repository
         eventTask = Task { [weak self] in
             var nextSequence = sequence
@@ -490,33 +548,40 @@ final class WorkMapStore {
                 do {
                     var gapDetected = false
                     for try await event in repository.events(after: nextSequence) {
-                        guard !Task.isCancelled else { return }
-                        if self?.apply(event) == .gap {
+                        guard !Task.isCancelled, let self, self.loadGeneration == generation else { return }
+                        if self.apply(event) == .gap {
                             gapDetected = true
                             break
                         }
-                        nextSequence = self?.confirmedSequence ?? nextSequence
+                        nextSequence = self.confirmedSequence ?? nextSequence
                     }
                     guard gapDetected else { return }
-                    guard let fresh = try? await repository.loadSnapshot() else {
-                        guard let self, let confirmed = self.lastConfirmedAt else { return }
+                    let fresh: WorkMapSnapshot
+                    do {
+                        fresh = try await repository.loadSnapshot()
+                    } catch is CancellationError {
+                        return
+                    } catch {
+                        guard !Task.isCancelled, let self, self.loadGeneration == generation,
+                              let confirmed = self.lastConfirmedAt else { return }
                         self.loadingState = .stale(lastConfirmedAt: confirmed)
                         return
                     }
-                    guard !Task.isCancelled, let self else { return }
+                    guard !Task.isCancelled, let self, self.loadGeneration == generation else { return }
                     guard fresh.sequence > nextSequence else {
                         self.loadingState = .reconciling
                         return
                     }
                     self.reducer = WorkMapSnapshotReducer(snapshot: fresh)
                     self.lastConfirmedAt = fresh.generatedAt
-                    self.rebuildPresentation(from: fresh, confirmedUpdate: true)
+                    self.rebuildPresentation(from: fresh, layoutPolicy: .preserveCurrent, recenterFollow: true)
                     self.loadingState = .loaded
                     nextSequence = fresh.sequence
                 } catch is CancellationError {
                     return
                 } catch {
-                    guard let self, let lastConfirmedAt = self.lastConfirmedAt else { return }
+                    guard !Task.isCancelled, let self, self.loadGeneration == generation,
+                          let lastConfirmedAt = self.lastConfirmedAt else { return }
                     self.loadingState = .stale(lastConfirmedAt: lastConfirmedAt)
                     return
                 }
@@ -537,7 +602,7 @@ final class WorkMapStore {
             } else {
                 lastConfirmedAt = observedAt
             }
-            rebuildPresentation(from: reducer.snapshot, confirmedUpdate: true)
+            rebuildPresentation(from: reducer.snapshot, layoutPolicy: .preserveCurrent, recenterFollow: true)
             return .applied
         case .duplicate:
             return .duplicate
@@ -547,10 +612,15 @@ final class WorkMapStore {
         }
     }
 
-    private func rebuildPresentation(from snapshot: WorkMapSnapshot, confirmedUpdate: Bool) {
+    private func rebuildPresentation(
+        from snapshot: WorkMapSnapshot,
+        layoutPolicy: WorkMapLayoutPolicy,
+        recenterFollow: Bool = false
+    ) {
         projection = WorkMapProjectionBuilder.build(
             snapshot: snapshot,
             filter: filter,
+            budget: renderBudget,
             expansion: projectionExpansion,
             now: snapshot.generatedAt
         )
@@ -577,10 +647,10 @@ final class WorkMapStore {
             mode = .constellation
         }
 
-        rebuildLayout(recenterFollow: confirmedUpdate, preserveExploratory: confirmedUpdate)
+        rebuildLayout(policy: layoutPolicy, recenterFollow: recenterFollow)
     }
 
-    private func rebuildLayout(recenterFollow: Bool = false, preserveExploratory: Bool = false) {
+    private func rebuildLayout(policy: WorkMapLayoutPolicy, recenterFollow: Bool = false) {
         settlingTask?.cancel()
         settlingTask = nil
         dragSession = nil
@@ -591,14 +661,23 @@ final class WorkMapStore {
         )
         var positions = canonical.positions
         let sceneKey = WorkMapPresentationPreferences.viewportKey(for: mode)
-        let prior = preserveExploratory ? layout.positions : exploratoryPositionsByScene[sceneKey]
+        let prior: [WorkMapNodeID: WorkMapPoint]?
+        switch policy {
+        case .preserveCurrent: prior = layout.positions
+        case .restoreScene: prior = exploratoryPositionsByScene[sceneKey]
+        case .canonicalReset: prior = nil
+        }
         if let prior {
             for (nodeID, point) in prior where positions[nodeID] != nil && Self.isFinite(point) && !canonical.pinnedNodeIDs.contains(nodeID) {
                 positions[nodeID] = point
             }
         }
         layout = WorkMapLayout(positions: positions, pinnedNodeIDs: canonical.pinnedNodeIDs)
-        exploratoryPositionsByScene[sceneKey] = positions
+        if policy == .canonicalReset {
+            exploratoryPositionsByScene[sceneKey] = positions
+        } else {
+            exploratoryPositionsByScene[sceneKey, default: [:]].merge(positions) { _, new in new }
+        }
         layoutCentre = Self.centre(of: layout.positions.values)
         guard Self.allFinite(layout.positions), Self.isFinite(layoutCentre) else {
             markLayoutUnstable()
@@ -606,6 +685,11 @@ final class WorkMapStore {
         }
         lastFinitePositions = layout.positions
         if recenterFollow { recenterFollowedNode() }
+    }
+
+    private func checkpointExploratoryPositions() {
+        let sceneKey = WorkMapPresentationPreferences.viewportKey(for: mode)
+        exploratoryPositionsByScene[sceneKey, default: [:]].merge(layout.positions) { _, new in new }
     }
 
     private func savedPinsForCurrentProjection() -> [WorkMapNodeID: WorkMapPoint] {
@@ -654,6 +738,7 @@ final class WorkMapStore {
                 layout.positions[nodeID] = targets[nodeID]
             }
             lastFinitePositions = layout.positions
+            checkpointExploratoryPositions()
             return
         }
 
@@ -691,9 +776,11 @@ final class WorkMapStore {
                         self.layout.positions[nodeID] = targets[nodeID]
                     }
                     self.lastFinitePositions = self.layout.positions
+                    self.checkpointExploratoryPositions()
                     return
                 }
                 self.lastFinitePositions = self.layout.positions
+                self.checkpointExploratoryPositions()
                 try? await Task.sleep(for: .milliseconds(16))
             }
         }

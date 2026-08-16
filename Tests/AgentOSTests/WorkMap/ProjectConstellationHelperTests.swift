@@ -5,6 +5,10 @@ import Testing
 
 @Suite("Project constellation helpers")
 struct ProjectConstellationHelperTests {
+    @Test("Connector canvas never intercepts background or card input")
+    func connectorLayerIsInputTransparent() {
+        #expect(WorkMapLayerInteraction.connectorAllowsHitTesting == false)
+    }
     @Test("Unmodified Return selects and unmodified Space focuses")
     func keyboardSelectionIntents() {
         #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [], canFocus: true) == .select)

@@ -14,26 +14,43 @@ struct AgentOSApp: App {
         .defaultSize(width: 1_280, height: 800)
         .windowResizability(.contentMinSize)
         .commands {
-            CommandMenu("Work Map") {
-                Button("Search") { WorkMapCommandBus.post(.search) }
-                    .keyboardShortcut("f", modifiers: [.command])
-                Button("Clear Filters") { WorkMapCommandBus.post(.clearFilters) }
-                    .keyboardShortcut("k", modifiers: [.command, .shift])
-                Divider()
-                Button("Zoom In") { WorkMapCommandBus.post(.zoomIn) }
-                    .keyboardShortcut("+", modifiers: [.command])
-                Button("Zoom Out") { WorkMapCommandBus.post(.zoomOut) }
-                    .keyboardShortcut("-", modifiers: [.command])
-                Button("Recenter") { WorkMapCommandBus.post(.recenter) }
-                    .keyboardShortcut("0", modifiers: [.command])
-                Divider()
-                Button("Follow Selection") { WorkMapCommandBus.post(.follow) }
-                Button("Focus Selection") { WorkMapCommandBus.post(.focus) }
-                    .keyboardShortcut(.space, modifiers: [.command])
-                Button("Pin or Unpin Selection") { WorkMapCommandBus.post(.pin) }
-                    .keyboardShortcut("p", modifiers: [.command, .option])
-                Button("Reset Layout") { WorkMapCommandBus.post(.reset) }
-            }
+            WorkMapCommands()
+        }
+    }
+}
+
+private struct WorkMapCommands: Commands {
+    @FocusedValue(\.workMapCommands) private var context
+
+    var body: some Commands {
+        CommandMenu("Work Map") {
+            Button("Search") { context?.search() }
+                .keyboardShortcut("f", modifiers: [.command])
+                .disabled(context?.capabilities.canSearch != true)
+            Button("Clear Filters") { context?.clearFilters() }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .disabled(context?.capabilities.canClearFilters != true)
+            Divider()
+            Button("Zoom In") { context?.zoomIn() }
+                .keyboardShortcut("+", modifiers: [.command])
+                .disabled(context?.capabilities.canZoom != true)
+            Button("Zoom Out") { context?.zoomOut() }
+                .keyboardShortcut("-", modifiers: [.command])
+                .disabled(context?.capabilities.canZoom != true)
+            Button("Recenter") { context?.recenter() }
+                .keyboardShortcut("0", modifiers: [.command])
+                .disabled(context?.capabilities.canZoom != true)
+            Divider()
+            Button("Follow Selection") { context?.follow() }
+                .disabled(context?.capabilities.canFollow != true)
+            Button("Focus Selection") { context?.focus() }
+                .keyboardShortcut(.space, modifiers: [.command])
+                .disabled(context?.capabilities.canFocus != true)
+            Button("Pin or Unpin Selection") { context?.pin() }
+                .keyboardShortcut("p", modifiers: [.command, .option])
+                .disabled(context?.capabilities.canPin != true)
+            Button("Reset Layout") { context?.reset() }
+                .disabled(context?.capabilities.canReset != true)
         }
     }
 }

@@ -458,6 +458,128 @@ struct WorkMapStoreTests {
         #expect(!store.canResetLayout)
         #expect(preferences.load().pins(for: project.projectID).isEmpty)
     }
+
+    @Test("Drag checkpoint survives filter rebuild and confirmed event")
+    func explicitPreservePolicies() async throws {
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: ephemeralPreferences())
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+        let node = try #require(store.projection.nodes.first { $0.id != project.id && store.layout.positions[$0.id] != nil })
+        store.beginDrag(node.id)
+        store.updateDrag(node.id, translation: .init(x: 37, y: 19))
+        let dragged = try #require(store.layout.positions[node.id])
+
+        var filter = store.filter
+        filter.query = node.title
+        store.updateFilter(filter)
+        #expect(store.layout.positions[node.id] == dragged)
+
+        var updated = node
+        updated.updatedAt = node.updatedAt.addingTimeInterval(2)
+        #expect(store.apply(.init(sequence: 43, mutation: .upsertNode(updated))) == .applied)
+        #expect(store.layout.positions[node.id] == dragged)
+
+        filter.query = ""
+        filter.kinds.remove(node.kind)
+        store.updateFilter(filter)
+        #expect(store.layout.positions[node.id] == nil)
+        filter.kinds.insert(node.kind)
+        store.updateFilter(filter)
+        #expect(store.layout.positions[node.id] == dragged)
+    }
+
+    @Test("Canonical reset ignores exploratory scene cache after removing pins")
+    func canonicalResetPolicy() async throws {
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: ephemeralPreferences())
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+        let canonical = store.layout
+        let node = try #require(store.projection.nodes.first { $0.id != project.id && canonical.positions[$0.id] != nil })
+        store.beginDrag(node.id)
+        store.updateDrag(node.id, translation: .init(x: 90, y: -30))
+        store.pin(node.id)
+        #expect(store.layout.positions[node.id] != canonical.positions[node.id])
+        store.requestResetLayout()
+        store.confirmResetLayout()
+        #expect(store.layout.positions == canonical.positions)
+        #expect(store.layout.pinnedNodeIDs.isEmpty)
+    }
+
+    @Test("Expanded aggregate has a breadcrumb and Escape restores its parent projection")
+    func aggregateEscapeUnwinds() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let projectID = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
+        func node(_ id: WorkMapNodeID, _ kind: WorkMapNodeKind, _ parent: WorkMapNodeID?, _ status: WorkMapNodeStatus) -> WorkMapNode {
+            WorkMapNode(id: id, kind: kind, projectID: projectID, parentID: parent, title: id.rawValue, subtitle: "", status: status, updatedAt: now, metadata: [:])
+        }
+        let nodes = [
+            node("project:test", .project, nil, .running), node("task:old", .taskRun, "project:test", .completed),
+            node("attempt:old", .agentAttempt, "task:old", .completed), node("task:active", .taskRun, "project:test", .running),
+            node("gate:blocked", .gate, "task:active", .blocked), node("input:waiting", .humanInput, "task:active", .waiting),
+            node("attempt:active", .agentAttempt, "task:active", .running)
+        ]
+        let edges = [
+            WorkMapEdge(id: .init(rawValue: "e1"), sourceID: "project:test", targetID: "task:old", relationship: .contains, updatedAt: now),
+            WorkMapEdge(id: .init(rawValue: "e2"), sourceID: "task:old", targetID: "attempt:old", relationship: .contains, updatedAt: now),
+            WorkMapEdge(id: .init(rawValue: "e3"), sourceID: "project:test", targetID: "task:active", relationship: .contains, updatedAt: now),
+            WorkMapEdge(id: .init(rawValue: "e4"), sourceID: "task:active", targetID: "gate:blocked", relationship: .contains, updatedAt: now),
+            WorkMapEdge(id: .init(rawValue: "e5"), sourceID: "task:active", targetID: "input:waiting", relationship: .contains, updatedAt: now),
+            WorkMapEdge(id: .init(rawValue: "e6"), sourceID: "task:active", targetID: "attempt:active", relationship: .contains, updatedAt: now)
+        ]
+        let store = WorkMapStore(
+            repository: PreviewWorkMapRepository(snapshot: .init(sequence: 1, generatedAt: now, nodes: nodes, edges: edges)),
+            preferences: ephemeralPreferences(),
+            renderBudget: .init(maxNodes: 4, maxEdges: 4)
+        )
+        await store.load()
+        var filter = store.filter
+        filter.timeRange = .all
+        store.updateFilter(filter)
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+        let group = try #require(store.projection.nodes.first { $0.kind == .overflowGroup || $0.kind == .historyGroup })
+        store.select(group.id)
+        store.focusSelection()
+        #expect(store.projection.expandedGroup?.id == group.id)
+        store.handleEscape()
+        #expect(store.projection.expandedGroup == nil)
+        #expect(store.projection.nodes.contains { $0.id == group.id })
+        #expect(store.mode == .project(project.id))
+    }
+
+    @Test("Command capabilities and focus routing are mode aware")
+    func commandRouting() async throws {
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: ephemeralPreferences())
+        await store.load()
+        #expect(!store.commandCapabilities.canFocus)
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.select(project.id)
+        #expect(store.commandCapabilities.canFocus)
+        store.focusSelection()
+        #expect(store.mode == .project(project.id))
+        let child = try #require(store.projection.nodes.first { $0.id != project.id && store.layout.positions[$0.id] != nil })
+        store.select(child.id)
+        #expect(store.commandCapabilities.canFocus)
+        store.focusSelection()
+        #expect(store.localFocusNodeID == child.id)
+
+        let unpositioned = WorkMapNode(
+            id: "not-visible", kind: .taskRun, projectID: child.projectID, parentID: nil,
+            title: "Hidden", subtitle: "", status: .running, updatedAt: .distantPast, metadata: [:]
+        )
+        let capabilities = WorkMapCommandCapabilities.derive(
+            mode: .constellation,
+            selectedNode: unpositioned,
+            positionedNodeIDs: [],
+            hasActiveFilters: false,
+            canResetLayout: false
+        )
+        #expect(!capabilities.canFocus)
+        #expect(!capabilities.canPin)
+        #expect(!capabilities.canClearFilters)
+    }
 }
 
 private func ephemeralPreferences() -> WorkMapPreferencesStore {

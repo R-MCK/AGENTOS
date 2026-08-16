@@ -60,6 +60,7 @@ struct ProjectWorkGraphView: View {
                         gridScale: transform.scale,
                         nodeScale: transform.scale
                     )
+                    .allowsHitTesting(WorkMapLayerInteraction.connectorAllowsHitTesting)
 
                     ForEach(visibleNodes) { node in
                         if let position = displayPositions[node.id] {
@@ -231,6 +232,17 @@ struct ProjectWorkGraphView: View {
                             .buttonStyle(.link)
                             .controlSize(.small)
                     }
+                }
+                if let expanded = store.projection.expandedGroup {
+                    HStack(spacing: 8) {
+                        Label("Expanded \(expanded.title)", systemImage: "rectangle.expand.vertical")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tint)
+                        Button("Show Full Project") { store.showFullProject() }
+                            .buttonStyle(.link)
+                            .controlSize(.small)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
                 Text("\(visibleNodes.count) nodes · \(visibleEdges.count) confirmed relationships")
                     .font(.caption)

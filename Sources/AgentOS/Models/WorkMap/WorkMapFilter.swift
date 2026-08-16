@@ -81,6 +81,26 @@ struct WorkMapRenderBudget: Hashable, Sendable {
 struct WorkMapProjectionExpansion: Hashable, Sendable {
     var focusedGroupID: WorkMapNodeID?
     var zoomedGroupID: WorkMapNodeID?
+    var memberIDs: Set<WorkMapNodeID>
+    var edgeIDs: Set<WorkMapEdgeID>
+    var title: String?
+    var kind: WorkMapNodeKind?
+
+    init(
+        focusedGroupID: WorkMapNodeID?,
+        zoomedGroupID: WorkMapNodeID?,
+        memberIDs: Set<WorkMapNodeID> = [],
+        edgeIDs: Set<WorkMapEdgeID> = [],
+        title: String? = nil,
+        kind: WorkMapNodeKind? = nil
+    ) {
+        self.focusedGroupID = focusedGroupID
+        self.zoomedGroupID = zoomedGroupID
+        self.memberIDs = memberIDs
+        self.edgeIDs = edgeIDs
+        self.title = title
+        self.kind = kind
+    }
 
     static let none = WorkMapProjectionExpansion(focusedGroupID: nil, zoomedGroupID: nil)
 

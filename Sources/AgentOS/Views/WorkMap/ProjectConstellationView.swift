@@ -66,6 +66,7 @@ struct ProjectConstellationView: View {
                         context.fill(arrowhead, with: .color(.secondary.opacity(0.72)))
                     }
                 }
+                .allowsHitTesting(WorkMapLayerInteraction.connectorAllowsHitTesting)
                 .accessibilityHidden(true)
 
                 ForEach(projectNodes) { project in
@@ -106,6 +107,7 @@ struct ProjectConstellationView: View {
                             increasedContrast: contrast == .increased
                         )
                         .position(transform.point(position))
+                        .opacity(WorkMapVisualStyle.nodeEmphasis(for: project.status).opacity)
                     }
                 }
 
@@ -173,6 +175,10 @@ struct ProjectConstellationView: View {
             }
             .onEnded { _ in magnificationOrigin = nil }
     }
+}
+
+enum WorkMapLayerInteraction {
+    static let connectorAllowsHitTesting = false
 }
 
 private struct ProjectClusterButton: View {

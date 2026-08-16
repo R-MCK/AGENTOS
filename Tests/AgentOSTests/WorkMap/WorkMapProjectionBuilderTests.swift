@@ -269,6 +269,96 @@ struct WorkMapProjectionBuilderTests {
         #expect(first == second)
     }
 
+    @Test("History provenance survives active overflow and expansion keeps context or an honest remainder")
+    func composedAggregateExpansion() throws {
+        let nodes = [
+            node("project:one", .project, nil, "Project", .running),
+            node("task:old-1", .taskRun, "project:one", "Old one", .completed, updatedAt: -80),
+            node("attempt:old-1", .agentAttempt, "task:old-1", "Old attempt one", .completed, updatedAt: -80),
+            node("task:old-2", .taskRun, "project:one", "Old two", .completed, updatedAt: -70),
+            node("attempt:old-2", .agentAttempt, "task:old-2", "Old attempt two", .completed, updatedAt: -70),
+            node("task:active", .taskRun, "project:one", "Active", .running),
+            node("attempt:active", .agentAttempt, "task:active", "External context", .running),
+            node("gate:blocked", .gate, "task:active", "Blocked", .blocked),
+            node("input:waiting", .humanInput, "task:active", "Waiting", .waiting)
+        ]
+        let edges = [
+            edge("e1", "project:one", "task:old-1", .contains), edge("e2", "task:old-1", "attempt:old-1", .contains),
+            edge("e3", "project:one", "task:old-2", .contains), edge("e4", "task:old-2", "attempt:old-2", .contains),
+            edge("e5", "project:one", "task:active", .contains), edge("e6", "task:active", "attempt:active", .contains),
+            edge("e7", "task:active", "gate:blocked", .contains), edge("e8", "task:active", "input:waiting", .contains),
+            edge("e9", "attempt:old-1", "attempt:active", .handsOffTo)
+        ]
+        let snapshot = WorkMapSnapshot(sequence: 1, generatedAt: now, nodes: nodes, edges: edges)
+        let filter = WorkMapFilter(timeRange: .all, query: "", statuses: [], kinds: Set(WorkMapNodeKind.allCases), projectID: nil, runnerID: nil)
+        let budget = WorkMapRenderBudget(maxNodes: 4, maxEdges: 4)
+        let base = WorkMapProjectionBuilder.build(snapshot: snapshot, filter: filter, budget: budget, now: now)
+        let overflow = try #require(base.nodes.first { $0.kind == .overflowGroup })
+        let provenance = base.expansionMembers[overflow.id, default: []]
+        #expect(provenance.contains("task:old-1"))
+        #expect(provenance.contains("attempt:old-2"))
+        #expect(!provenance.contains { $0.rawValue.hasPrefix("history:") })
+
+        let expanded = WorkMapProjectionBuilder.build(
+            snapshot: snapshot,
+            filter: filter,
+            budget: budget,
+            expansion: .init(focusedGroupID: overflow.id, zoomedGroupID: nil),
+            now: now
+        )
+        #expect(expanded.expandedGroup?.id == overflow.id)
+        #expect(expanded.nodes.count <= budget.maxNodes)
+        #expect(expanded.edges.count <= budget.maxEdges)
+        let remainder = try #require(expanded.nodes.first { $0.kind == .overflowGroup })
+        #expect(
+            expanded.nodes.contains { $0.id == "attempt:active" } ||
+                expanded.expansionMembers[remainder.id, default: []].contains("attempt:active")
+        )
+        #expect(remainder.title == "More results in this expansion")
+        #expect(Int(remainder.metadata["hiddenNodeCount"] ?? "0")! > 0 || Int(remainder.metadata["hiddenEdgeCount"] ?? "0")! > 0)
+
+        let nested = WorkMapProjectionBuilder.build(
+            snapshot: snapshot,
+            filter: filter,
+            budget: budget,
+            expansion: .init(
+                focusedGroupID: remainder.id,
+                zoomedGroupID: nil,
+                memberIDs: expanded.expansionMembers[remainder.id, default: []],
+                edgeIDs: expanded.expansionEdges[remainder.id, default: []],
+                title: remainder.title,
+                kind: remainder.kind
+            ),
+            now: now
+        )
+        #expect(nested.expandedGroup?.id == remainder.id)
+        #expect(nested.nodes.count <= budget.maxNodes)
+        #expect(nested.edges.count <= budget.maxEdges)
+    }
+
+    @Test("Oversize completed entity scope uses indexed traversal and bounded aggregation")
+    func oversizeCompletedEntityScope() {
+        var nodes = [
+            node("project:one", .project, nil, "Project", .completed),
+            node("task:root", .taskRun, "project:one", "Large completed task", .completed)
+        ]
+        var edges: [WorkMapEdge] = [edge("contains:root", "project:one", "task:root", .contains)]
+        for index in 0..<1_199 {
+            let attemptID = WorkMapNodeID("attempt:\(index)")
+            nodes.append(node(attemptID, .agentAttempt, "task:root", "Attempt \(index)", .completed, updatedAt: TimeInterval(-index)))
+            edges.append(edge("contains:attempt:\(index)", "task:root", attemptID, .contains))
+        }
+        let snapshot = WorkMapSnapshot(sequence: 1, generatedAt: now, nodes: nodes, edges: edges)
+        let filter = WorkMapFilter(
+            timeRange: .all, query: "", statuses: [], kinds: Set(WorkMapNodeKind.allCases),
+            projectID: nil, runnerID: nil, taskID: "task:root"
+        )
+        let projection = WorkMapProjectionBuilder.build(snapshot: snapshot, filter: filter, now: now)
+        #expect(projection.nodes.count <= 250)
+        #expect(projection.edges.count <= 500)
+        #expect(projection.nodes.contains { $0.kind == .historyGroup })
+    }
+
     private func node(
         _ id: WorkMapNodeID,
         _ kind: WorkMapNodeKind,

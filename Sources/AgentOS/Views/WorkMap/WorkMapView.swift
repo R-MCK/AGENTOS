@@ -38,11 +38,7 @@ struct WorkMapView: View {
                         canPin: true,
                         follow: { store.toggleFollowSelected() },
                         focus: {
-                            if selectedNode.kind == .project && store.mode == .constellation {
-                                store.focusProject(selectedNode.id)
-                            } else {
-                                store.focusSelectedSubgraph()
-                            }
+                            store.focusSelection()
                         },
                         togglePin: {
                             if store.layout.pinnedNodeIDs.contains(selectedNode.id) {
@@ -76,7 +72,7 @@ struct WorkMapView: View {
             case .rightArrow: guard store.moveSelection(.right) else { return .ignored }
             case .space:
                 guard store.selectedNodeID != nil else { return .ignored }
-                store.focusSelectedSubgraph()
+                store.focusSelection()
             case .return:
                 guard let selectedNodeID = store.selectedNodeID else { return .ignored }
                 store.select(selectedNodeID)
@@ -86,45 +82,26 @@ struct WorkMapView: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .secondaryAction) {
-                Button("Search", systemImage: "magnifyingglass") { WorkMapCommandBus.post(.search) }
-                    .keyboardShortcut("f", modifiers: [.command])
+                Button("Search", systemImage: "magnifyingglass") { store.requestSearchFocus() }
                 Button("Zoom Out", systemImage: "minus.magnifyingglass") { store.zoom(by: 0.9) }
-                    .keyboardShortcut("-", modifiers: [.command])
                 Button("Zoom In", systemImage: "plus.magnifyingglass") { store.zoom(by: 1.1) }
-                    .keyboardShortcut("+", modifiers: [.command])
                 Button("Recenter", systemImage: "scope") { store.recenterViewport() }
-                    .keyboardShortcut("0", modifiers: [.command])
                 Button(store.isFollowing ? "Stop Following" : "Follow", systemImage: "location") {
                     store.toggleFollowSelected()
                 }
-                .disabled(store.selectedNodeID == nil)
-                Button("Focus", systemImage: "viewfinder") { store.focusSelectedSubgraph() }
-                    .disabled(store.selectedNodeID == nil)
+                .disabled(!store.commandCapabilities.canFollow)
+                Button("Focus", systemImage: "viewfinder") { store.focusSelection() }
+                    .disabled(!store.commandCapabilities.canFocus)
                 Button(store.layout.pinnedNodeIDs.contains(store.selectedNodeID ?? "") ? "Unpin" : "Pin", systemImage: "pin") {
                     guard let id = store.selectedNodeID else { return }
                     if store.layout.pinnedNodeIDs.contains(id) { store.unpin(id) } else { store.pin(id) }
                 }
-                .disabled(store.selectedNodeID == nil)
+                .disabled(!store.commandCapabilities.canPin)
                 Button("Reset Layout", systemImage: "arrow.counterclockwise") { store.requestResetLayout() }
                     .disabled(!store.canResetLayout)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .workMapCommand)) { note in
-            guard let raw = note.object as? String, let command = WorkMapCommand(rawValue: raw) else { return }
-            switch command {
-            case .search: break
-            case .clearFilters: store.clearFilters()
-            case .zoomOut: store.zoom(by: 0.9)
-            case .zoomIn: store.zoom(by: 1.1)
-            case .recenter: store.recenterViewport()
-            case .follow: store.toggleFollowSelected()
-            case .focus: store.focusSelectedSubgraph()
-            case .pin:
-                guard let id = store.selectedNodeID else { return }
-                if store.layout.pinnedNodeIDs.contains(id) { store.unpin(id) } else { store.pin(id) }
-            case .reset: store.requestResetLayout()
-            }
-        }
+        .focusedSceneValue(\.workMapCommands, commandContext)
         .confirmationDialog(
             "Reset pinned positions?",
             isPresented: Binding(
@@ -193,18 +170,78 @@ struct WorkMapView: View {
             $0.kind == .project && $0.projectID == node.projectID
         }?.title ?? "Unknown project"
     }
-}
 
-enum WorkMapCommand: String {
-    case search, clearFilters, zoomOut, zoomIn, recenter, follow, focus, pin, reset
-}
-
-enum WorkMapCommandBus {
-    static func post(_ command: WorkMapCommand) {
-        NotificationCenter.default.post(name: .workMapCommand, object: command.rawValue)
+    private var commandContext: WorkMapCommandContext {
+        WorkMapCommandContext(
+            capabilities: store.commandCapabilities,
+            search: store.requestSearchFocus,
+            clearFilters: store.clearFilters,
+            zoomOut: { store.zoom(by: 0.9) },
+            zoomIn: { store.zoom(by: 1.1) },
+            recenter: store.recenterViewport,
+            follow: store.toggleFollowSelected,
+            focus: store.focusSelection,
+            pin: {
+                guard let id = store.selectedNodeID else { return }
+                if store.layout.pinnedNodeIDs.contains(id) { store.unpin(id) } else { store.pin(id) }
+            },
+            reset: store.requestResetLayout
+        )
     }
 }
 
-extension Notification.Name {
-    static let workMapCommand = Notification.Name("AgentOS.WorkMap.Command")
+struct WorkMapCommandCapabilities: Equatable, Sendable {
+    let canSearch: Bool
+    let canClearFilters: Bool
+    let canZoom: Bool
+    let canFollow: Bool
+    let canFocus: Bool
+    let canPin: Bool
+    let canReset: Bool
+
+    static func derive(
+        mode: WorkMapSceneMode,
+        selectedNode: WorkMapNode?,
+        positionedNodeIDs: Set<WorkMapNodeID>,
+        hasActiveFilters: Bool,
+        canResetLayout: Bool
+    ) -> Self {
+        let hasPositionedSelection = selectedNode.map { positionedNodeIDs.contains($0.id) } == true
+        let canFocus = selectedNode.map { node in
+            mode == .constellation ? node.kind == .project && hasPositionedSelection : hasPositionedSelection
+        } ?? false
+        return Self(
+            canSearch: true,
+            canClearFilters: hasActiveFilters,
+            canZoom: true,
+            canFollow: hasPositionedSelection,
+            canFocus: canFocus,
+            canPin: hasPositionedSelection,
+            canReset: canResetLayout
+        )
+    }
+}
+
+struct WorkMapCommandContext {
+    let capabilities: WorkMapCommandCapabilities
+    let search: () -> Void
+    let clearFilters: () -> Void
+    let zoomOut: () -> Void
+    let zoomIn: () -> Void
+    let recenter: () -> Void
+    let follow: () -> Void
+    let focus: () -> Void
+    let pin: () -> Void
+    let reset: () -> Void
+}
+
+private struct WorkMapCommandsFocusedValueKey: FocusedValueKey {
+    typealias Value = WorkMapCommandContext
+}
+
+extension FocusedValues {
+    var workMapCommands: WorkMapCommandContext? {
+        get { self[WorkMapCommandsFocusedValueKey.self] }
+        set { self[WorkMapCommandsFocusedValueKey.self] = newValue }
+    }
 }
