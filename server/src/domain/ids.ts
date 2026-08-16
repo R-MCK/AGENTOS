@@ -1,5 +1,6 @@
 /** A nominal type prevents identifiers from one external system being mixed with another. */
 declare const idBrand: unique symbol;
+declare const timestampBrand: unique symbol;
 
 type BrandedID<Kind extends string, Value extends string | number> = Value & {
   readonly [idBrand]: Kind;
@@ -15,7 +16,9 @@ export type ShadowDecisionID = BrandedID<"ShadowDecisionID", string>;
 export type ImplementationReservationID = BrandedID<"ImplementationReservationID", string>;
 export type ControlPlaneEventID = BrandedID<"ControlPlaneEventID", string>;
 
-export type ISOTimestamp = string;
+export type ISOTimestamp = string & {
+  readonly [timestampBrand]: "ISOTimestamp";
+};
 
 function externalStringID<Kind extends string>(value: string): BrandedID<Kind, string> {
   if (value.trim().length === 0) {
@@ -66,9 +69,13 @@ export function episodeID(value: number): EligibilityEpisodeID {
 }
 
 export function isoTimestamp(value: string): ISOTimestamp {
-  if (Number.isNaN(Date.parse(value))) {
+  const parsed = new Date(value);
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString() !== value
+  ) {
     throw new Error("timestamp must be a valid ISO timestamp");
   }
 
-  return value;
+  return value as ISOTimestamp;
 }
