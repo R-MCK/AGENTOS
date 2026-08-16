@@ -49,8 +49,12 @@ export function buildShadowSchedule(input: ShadowScheduleInput): ShadowSchedule 
   assertCapacity(input.capacity);
 
   const activeImplementationCount = input.activeReservations.filter(
-    (reservation) => reservation.releasedAt === null || reservation.releasedAt === undefined,
+    isCapacityConsuming,
   ).length;
+  const batchReservations = input.snapshots.map((snapshot) => ({
+    snapshotID: snapshot.id,
+    reservation: provisionalReservation(snapshot),
+  }));
   const provisionalReservations: ImplementationReservation[] = [];
   let dispatched = 0;
 
@@ -58,6 +62,23 @@ export function buildShadowSchedule(input: ShadowScheduleInput): ShadowSchedule 
       const admission = evaluateAdmission(snapshot);
       if (!admission.dispatchable) {
         return scheduleDecision(snapshot, admission, null, "needs_attention", null, "admission_not_dispatchable");
+      }
+
+      const batchDependencyFindings = evaluateOverlap(
+        snapshot,
+        batchReservations
+          .filter((candidate) => candidate.snapshotID !== snapshot.id)
+          .map((candidate) => candidate.reservation),
+      ).findings.filter((finding) => finding.name === "active_dependency");
+      if (batchDependencyFindings.length > 0) {
+        return scheduleDecision(
+          snapshot,
+          admission,
+          { overlaps: true, findings: batchDependencyFindings },
+          "hold",
+          null,
+          "semantic_overlap",
+        );
       }
 
       const overlap = evaluateOverlap(snapshot, [...input.activeReservations, ...provisionalReservations]);
@@ -81,6 +102,11 @@ function assertCapacity(capacity: number): void {
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 3) {
     throw new Error("shadow scheduling capacity must be an integer from 1 through 3");
   }
+}
+
+function isCapacityConsuming(reservation: ImplementationReservation): boolean {
+  return (reservation.releasedAt === null || reservation.releasedAt === undefined)
+    && (reservation.runState === "preparing" || reservation.runState === "running");
 }
 
 function scheduleDecision(
@@ -110,11 +136,13 @@ function provisionalReservation(snapshot: AdmissionSnapshot): ImplementationRese
     issueID: snapshot.issueID,
     episodeID: snapshot.episodeID,
     runID: runID(`shadow:${snapshot.issueID}:${snapshot.episodeID}`),
+    repository: snapshot.repository,
     baseSHA: snapshot.baseSHA,
     branch: `shadow:${snapshot.issueID}`,
     worktree: "shadow-schedule",
     declaredDependencies: snapshot.dependencies ?? [],
     predictedChangedFiles: snapshot.predictedChangedFiles,
+    runState: "preparing",
     reservedAt: snapshot.frozenAt,
   };
 }

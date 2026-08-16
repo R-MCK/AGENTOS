@@ -27,6 +27,25 @@ describe("FileCopia semantic overlap detection", () => {
     expect(result.findings).toContainEqual(expect.objectContaining({ name: "predicted_path_overlap" }));
   });
 
+  it("does not treat matching paths in a different repository as an overlap", () => {
+    const result = evaluateOverlap(admissionSnapshot({ predictedChangedFiles: ["server/src/domain/"] }), [
+      implementationReservation({
+        repository: "filecopia/other",
+        predictedChangedFiles: ["server/src/domain/admission-reviewer.ts"],
+      }),
+    ]);
+
+    expect(result.overlaps).toBe(false);
+  });
+
+  it("does not treat a branch owner in a different repository as an overlap", () => {
+    const result = evaluateOverlap(admissionSnapshot({ activeBranchOwner: "codex/FIL-2-policy" }), [
+      implementationReservation({ repository: "filecopia/other" }),
+    ]);
+
+    expect(result.overlaps).toBe(false);
+  });
+
   it("ignores a released reservation", () => {
     const result = evaluateOverlap(admissionSnapshot(), [
       implementationReservation({ releasedAt: isoTimestamp("2026-08-16T10:00:00.000Z") }),

@@ -114,11 +114,14 @@ export type ImplementationReservation = Readonly<{
   issueID: LinearIssueID;
   episodeID?: EligibilityEpisodeID;
   runID: FactoryRunID;
+  repository: string;
   baseSHA: string;
   branch: string;
   worktree: string;
   declaredDependencies: readonly LinearIssueID[];
   predictedChangedFiles: readonly string[];
+  /** Only preparing and running reservations consume an implementation slot. */
+  runState: FactoryRunState;
   reservedAt: ISOTimestamp;
   releasedAt?: ISOTimestamp | null;
 }>;

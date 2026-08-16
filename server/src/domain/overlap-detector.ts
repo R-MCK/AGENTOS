@@ -30,15 +30,19 @@ function overlapFindings(
     findings.push(overlapFinding("active_dependency", reservation, "Candidate and active implementation are dependency-related."));
   }
 
-  if (snapshot.activeBranchOwner?.trim() === reservation.branch.trim()) {
+  if (sameRepository(snapshot, reservation) && snapshot.activeBranchOwner?.trim() === reservation.branch.trim()) {
     findings.push(overlapFinding("branch_owner", reservation, "Candidate branch ownership is held by an active implementation."));
   }
 
-  if (hasPathConflict(snapshot.predictedChangedFiles, reservation.predictedChangedFiles)) {
+  if (sameRepository(snapshot, reservation) && hasPathConflict(snapshot.predictedChangedFiles, reservation.predictedChangedFiles)) {
     findings.push(overlapFinding("predicted_path_overlap", reservation, "Predicted changed files overlap an active implementation."));
   }
 
   return findings;
+}
+
+function sameRepository(snapshot: AdmissionSnapshot, reservation: ImplementationReservation): boolean {
+  return snapshot.repository === reservation.repository;
 }
 
 function hasDependencyConflict(snapshot: AdmissionSnapshot, reservation: ImplementationReservation): boolean {

@@ -22,13 +22,17 @@ function snapshot(number: number, overrides: Partial<AdmissionSnapshot> = {}) {
   });
 }
 
-function reservation(number: number) {
+function reservation(
+  number: number,
+  runState?: "reviewing" | "queued" | "needs_attention" | "preparing" | "running",
+) {
   return implementationReservation({
     issueID: issueID(`active-${number}`),
     episodeID: episodeID(number),
     branch: `codex/active-${number}`,
     worktree: `/worktrees/active-${number}`,
     predictedChangedFiles: [`server/src/domain/active-${number}.ts`],
+    ...(runState === undefined ? {} : { runState }),
   });
 }
 
@@ -76,6 +80,39 @@ describe("FileCopia shadow scheduling", () => {
       [issueID("issue-1"), "would_dispatch"],
       [issueID("issue-2"), "hold"],
     ]);
+  });
+
+  it("holds both candidates when an earlier candidate depends on a later one", () => {
+    const schedule = buildShadowSchedule({
+      snapshots: [
+        snapshot(1, { dependencies: [issueID("issue-2")] }),
+        snapshot(2),
+      ],
+      activeReservations: [],
+      capacity: 3,
+    });
+
+    expect(schedule.decisions.map((decision) => [decision.issueID, decision.action])).toEqual([
+      [issueID("issue-1"), "hold"],
+      [issueID("issue-2"), "hold"],
+    ]);
+  });
+
+  it("counts only preparing and running reservations against capacity", () => {
+    const schedule = buildShadowSchedule({
+      snapshots: [snapshot(1)],
+      activeReservations: [
+        reservation(1, "reviewing"),
+        reservation(2, "queued"),
+        reservation(3, "needs_attention"),
+        reservation(4, "preparing"),
+        reservation(5, "running"),
+      ],
+      capacity: 3,
+    });
+
+    expect(schedule.activeImplementationCount).toBe(2);
+    expect(schedule.decisions[0]).toMatchObject({ action: "would_dispatch", hypotheticalSlot: 3 });
   });
 
   it("preserves the deterministic eligibility order supplied by the caller", () => {

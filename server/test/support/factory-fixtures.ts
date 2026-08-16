@@ -75,11 +75,13 @@ export function implementationReservation(
     issueID: issueID("issue-2"),
     episodeID: episodeID(2),
     runID: runID("run-2"),
+    repository: "filecopia/dms",
     baseSHA: "base-sha-1",
     branch: "codex/FIL-2-policy",
     worktree: "/worktrees/FIL-2",
     declaredDependencies: [],
     predictedChangedFiles: [],
+    runState: "preparing",
     reservedAt: OBSERVED_AT,
     ...overrides,
   };
