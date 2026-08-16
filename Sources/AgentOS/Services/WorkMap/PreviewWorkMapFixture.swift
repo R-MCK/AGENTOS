@@ -59,4 +59,83 @@ enum PreviewWorkMapFixture {
             ]
         )
     }
+
+    /// A deterministic, synthetic fixture for exercising the default drawing budget.
+    /// It contains no production data and deliberately keeps every node live so the
+    /// projection measures the requested graph rather than historical aggregation.
+    static func performanceSnapshot(
+        nodeCount: Int,
+        edgeCount: Int,
+        now: Date = Date(timeIntervalSince1970: 1_700_000_000)
+    ) -> WorkMapSnapshot {
+        precondition(nodeCount > 0)
+        precondition(edgeCount >= 0)
+
+        let projectCount = min(5, nodeCount)
+        let projectIDs = (0..<projectCount).map { index in
+            UUID(uuidString: String(format: "A9000000-0000-4000-8000-%012d", index + 1))!
+        }
+        var nodes: [WorkMapNode] = []
+        nodes.reserveCapacity(nodeCount)
+
+        for index in 0..<nodeCount {
+            let projectIndex = index % projectCount
+            let projectID = projectIDs[projectIndex]
+            let isProject = index < projectCount
+            let id = WorkMapNodeID(isProject ? "performance:project:\(index)" : "performance:node:\(index)")
+            let parentID: WorkMapNodeID? = isProject ? nil : WorkMapNodeID("performance:project:\(projectIndex)")
+            let kinds: [WorkMapNodeKind] = [.taskRun, .agentAttempt, .gate, .artifact, .runner, .humanInput]
+
+            nodes.append(WorkMapNode(
+                id: id,
+                kind: isProject ? .project : kinds[(index - projectCount) % kinds.count],
+                projectID: projectID,
+                parentID: parentID,
+                title: isProject ? "Performance Project \(index + 1)" : "Performance Node \(index + 1)",
+                subtitle: "Synthetic local preview fixture",
+                status: .running,
+                updatedAt: now.addingTimeInterval(TimeInterval(-index)),
+                metadata: [:]
+            ))
+        }
+
+        var edges: [WorkMapEdge] = []
+        edges.reserveCapacity(edgeCount)
+        let nonProjectCount = max(0, nodeCount - projectCount)
+        let containmentCount = min(edgeCount, nonProjectCount)
+
+        for offset in 0..<containmentCount {
+            let nodeIndex = projectCount + offset
+            let projectIndex = nodeIndex % projectCount
+            edges.append(WorkMapEdge(
+                id: .init(rawValue: "performance:edge:\(edges.count)"),
+                sourceID: WorkMapNodeID("performance:project:\(projectIndex)"),
+                targetID: WorkMapNodeID("performance:node:\(nodeIndex)"),
+                relationship: .contains,
+                updatedAt: now
+            ))
+        }
+
+        let relationships: [WorkMapRelationship] = [.executes, .delegatesTo, .evaluates, .produces, .blocks, .waitsOn, .handsOffTo]
+        while edges.count < edgeCount {
+            let index = edges.count
+            let sourceIndex = index % nodeCount
+            let targetIndex = (index * 17 + 11) % nodeCount
+            let sourceID = sourceIndex < projectCount
+                ? WorkMapNodeID("performance:project:\(sourceIndex)")
+                : WorkMapNodeID("performance:node:\(sourceIndex)")
+            let targetID = targetIndex < projectCount
+                ? WorkMapNodeID("performance:project:\(targetIndex)")
+                : WorkMapNodeID("performance:node:\(targetIndex)")
+            edges.append(WorkMapEdge(
+                id: .init(rawValue: "performance:edge:\(index)"),
+                sourceID: sourceID,
+                targetID: targetID,
+                relationship: relationships[index % relationships.count],
+                updatedAt: now
+            ))
+        }
+
+        return WorkMapSnapshot(sequence: 1, generatedAt: now, nodes: nodes, edges: edges)
+    }
 }
