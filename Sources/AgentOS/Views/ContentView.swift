@@ -2,9 +2,15 @@ import SwiftUI
 
 struct ContentView: View {
     let store: AgentOSStore
+    private let launchArguments: [String]
 
     @SceneStorage("agentos.selectedSection") private var selectedSectionRaw = AppSection.overview.rawValue
     @State private var showingNewTask = false
+
+    init(store: AgentOSStore, arguments: [String] = ProcessInfo.processInfo.arguments) {
+        self.store = store
+        launchArguments = arguments
+    }
 
     private var selection: Binding<AppSection?> {
         Binding(
@@ -45,6 +51,11 @@ struct ContentView: View {
         .onChange(of: selectedSection) { _, section in
             if !section.allowsTaskCreation {
                 showingNewTask = false
+            }
+        }
+        .onAppear {
+            if let requestedSection = WorkMapPreviewLaunchConfiguration.requestedAppSection(arguments: launchArguments) {
+                selectedSectionRaw = requestedSection.rawValue
             }
         }
     }

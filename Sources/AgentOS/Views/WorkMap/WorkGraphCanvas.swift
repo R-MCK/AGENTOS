@@ -104,6 +104,97 @@ struct WorkGraphTransform {
     }
 }
 
+struct WorkMapSize: Equatable, Sendable {
+    let width: Double
+    let height: Double
+
+    init(width: Double, height: Double) {
+        self.width = width
+        self.height = height
+    }
+}
+
+struct WorkMapInsets: Equatable, Sendable {
+    let top: Double
+    let leading: Double
+    let bottom: Double
+    let trailing: Double
+
+    static let focusedGraph = WorkMapInsets(top: 112, leading: 24, bottom: 76, trailing: 24)
+}
+
+enum WorkGraphInitialFraming {
+    static func viewport(
+        nodes: [WorkMapNode],
+        positions: [WorkMapNodeID: WorkMapPoint],
+        sceneCentre: WorkMapPoint,
+        availableSize: WorkMapSize,
+        insets: WorkMapInsets
+    ) -> WorkMapViewport {
+        guard let bounds = contentBounds(nodes: nodes, positions: positions) else { return .default }
+        let usableWidth = max(1, availableSize.width - insets.leading - insets.trailing)
+        let usableHeight = max(1, availableSize.height - insets.top - insets.bottom)
+        let scale = min(1, max(0.35, min(usableWidth / bounds.width, usableHeight / bounds.height)))
+        let safeCentre = WorkMapPoint(
+            x: insets.leading + usableWidth / 2 - availableSize.width / 2,
+            y: insets.top + usableHeight / 2 - availableSize.height / 2
+        )
+        let contentCentre = WorkMapPoint(x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2)
+        return WorkMapViewport(
+            offset: WorkMapPoint(
+                x: safeCentre.x - (contentCentre.x - sceneCentre.x) * scale,
+                y: safeCentre.y - (contentCentre.y - sceneCentre.y) * scale
+            ),
+            scale: scale
+        )
+    }
+
+    static func allNodeFramesFit(
+        nodes: [WorkMapNode],
+        positions: [WorkMapNodeID: WorkMapPoint],
+        sceneCentre: WorkMapPoint,
+        viewport: WorkMapViewport,
+        availableSize: WorkMapSize,
+        insets: WorkMapInsets
+    ) -> Bool {
+        let minX = insets.leading
+        let maxX = availableSize.width - insets.trailing
+        let minY = insets.top
+        let maxY = availableSize.height - insets.bottom
+        return nodes.allSatisfy { node in
+            guard let point = positions[node.id] else { return true }
+            let size = WorkMapNodeGeometry.size(for: node.kind)
+            let centreX = availableSize.width / 2 + (point.x - sceneCentre.x) * viewport.scale + viewport.offset.x
+            let centreY = availableSize.height / 2 + (point.y - sceneCentre.y) * viewport.scale + viewport.offset.y
+            let halfWidth = Double(size.width) * viewport.scale / 2
+            let halfHeight = Double(size.height) * viewport.scale / 2
+            return centreX - halfWidth >= minX - 0.001 && centreX + halfWidth <= maxX + 0.001 &&
+                centreY - halfHeight >= minY - 0.001 && centreY + halfHeight <= maxY + 0.001
+        }
+    }
+
+    private static func contentBounds(
+        nodes: [WorkMapNode],
+        positions: [WorkMapNodeID: WorkMapPoint]
+    ) -> (minX: Double, maxX: Double, minY: Double, maxY: Double, width: Double, height: Double)? {
+        let frames = nodes.compactMap { node -> (Double, Double, Double, Double)? in
+            guard let point = positions[node.id] else { return nil }
+            let size = WorkMapNodeGeometry.size(for: node.kind)
+            return (
+                point.x - Double(size.width) / 2,
+                point.x + Double(size.width) / 2,
+                point.y - Double(size.height) / 2,
+                point.y + Double(size.height) / 2
+            )
+        }
+        guard let first = frames.first else { return nil }
+        let reduced = frames.dropFirst().reduce(first) { result, frame in
+            (min(result.0, frame.0), max(result.1, frame.1), min(result.2, frame.2), max(result.3, frame.3))
+        }
+        return (reduced.0, reduced.1, reduced.2, reduced.3, max(1, reduced.1 - reduced.0), max(1, reduced.3 - reduced.2))
+    }
+}
+
 enum WorkGraphSceneGeometry {
     static func contentSize(
         positions: [WorkMapPoint],

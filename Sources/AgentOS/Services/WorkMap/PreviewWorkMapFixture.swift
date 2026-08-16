@@ -71,7 +71,9 @@ enum PreviewWorkMapFixture {
         precondition(nodeCount > 0)
         precondition(edgeCount >= 0)
 
-        let projectCount = min(5, nodeCount)
+        // One project makes all requested nodes and edges part of the same
+        // focused render pass in the local performance-preview route.
+        let projectCount = 1
         let projectIDs = (0..<projectCount).map { index in
             UUID(uuidString: String(format: "A9000000-0000-4000-8000-%012d", index + 1))!
         }

@@ -8,6 +8,7 @@ struct ProjectWorkGraphView: View {
     @State private var panOrigin: WorkMapViewport?
     @State private var magnificationOrigin: WorkMapViewport?
     @State private var pointerAnchor = WorkMapPoint(x: 0, y: 0)
+    @State private var framedProjectID: WorkMapNodeID?
     @FocusState private var focusedNodeID: WorkMapNodeID?
 
     private var projectNode: WorkMapNode? {
@@ -121,6 +122,12 @@ struct ProjectWorkGraphView: View {
                 edgeLegend
                     .padding(16)
             }
+            .onAppear {
+                frameInitialProjectIfNeeded(in: sceneSize)
+            }
+            .onChange(of: projectNode?.id) { _, _ in
+                frameInitialProjectIfNeeded(in: sceneSize)
+            }
         }
         .background(.background)
         .accessibilityElement(children: .contain)
@@ -138,6 +145,19 @@ struct ProjectWorkGraphView: View {
                 focusedNodeID = nodeID
             }
         }
+    }
+
+    private func frameInitialProjectIfNeeded(in size: CGSize) {
+        guard let projectNode, framedProjectID != projectNode.id else { return }
+        let viewport = WorkGraphInitialFraming.viewport(
+            nodes: visibleNodes,
+            positions: store.layout.positions,
+            sceneCentre: store.layoutCentre,
+            availableSize: WorkMapSize(width: Double(size.width), height: Double(size.height)),
+            insets: .focusedGraph
+        )
+        store.setViewport(viewport)
+        framedProjectID = projectNode.id
     }
 
     private var backgroundPanGesture: some Gesture {

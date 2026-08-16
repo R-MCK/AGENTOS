@@ -120,6 +120,44 @@ struct WorkMapGestureClassifierTests {
         #expect(WorkMapViewportTransform.zoom(viewport, by: 10, anchoredAt: anchor).scale == 2.5)
         #expect(WorkMapViewportTransform.zoom(viewport, by: 0.01, anchoredAt: anchor).scale == 0.35)
     }
+
+    @Test("Initial framing fits focused nodes around header, legend, and inspector width")
+    func initialFocusedFramingFitsAvailableCanvas() {
+        let nodes = PreviewWorkMapFixture.snapshot(now: Date(timeIntervalSince1970: 1_700_000_000)).nodes
+            .filter { $0.projectID == UUID(uuidString: "A20D5E6B-7C85-4C8E-87DF-5793D6A3F901")! }
+        let projection = WorkMapProjection(nodes: nodes, edges: [])
+        let layout = StructuredLayoutEngine.canonicalLayout(
+            for: projection,
+            mode: .project("project:filecopia-dms"),
+            pins: [:]
+        )
+        let xValues = layout.positions.values.map(\.x)
+        let yValues = layout.positions.values.map(\.y)
+        let sceneCentre = WorkMapPoint(
+            x: ((xValues.min() ?? 0) + (xValues.max() ?? 0)) / 2,
+            y: ((yValues.min() ?? 0) + (yValues.max() ?? 0)) / 2
+        )
+        let available = WorkMapSize(width: 662, height: 624)
+        let insets = WorkMapInsets(top: 112, leading: 24, bottom: 76, trailing: 24)
+        let viewport = WorkGraphInitialFraming.viewport(
+            nodes: nodes,
+            positions: layout.positions,
+            sceneCentre: sceneCentre,
+            availableSize: available,
+            insets: insets
+        )
+
+        #expect(viewport.scale >= 0.35)
+        #expect(viewport.scale <= 1)
+        #expect(WorkGraphInitialFraming.allNodeFramesFit(
+            nodes: nodes,
+            positions: layout.positions,
+            sceneCentre: sceneCentre,
+            viewport: viewport,
+            availableSize: available,
+            insets: insets
+        ))
+    }
 }
 
 private extension WorkMapPointerIntentAction {

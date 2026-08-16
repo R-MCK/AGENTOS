@@ -17,13 +17,47 @@ struct WorkMapAcceptanceTests {
         let preferences = allHistoryPreferences()
         let store = WorkMapStore(repository: repository, preferences: preferences)
 
+        #expect(!originalSnapshot.nodes.contains { $0.id == remediationID })
+        #expect(!originalSnapshot.nodes.contains { $0.id == "artifact:filecopia:remediation-evidence" })
+        #expect(!originalSnapshot.edges.contains { $0.id.rawValue == "edge:filecopia:pull-request-handoff" })
+
         await store.load()
         await waitUntil { store.confirmedSequence == 49 }
 
-        #expect(store.projection.nodes.contains { $0.id == remediationID && $0.parentID == builderID && $0.kind == .agentAttempt })
-        #expect(store.projection.edges.contains { $0.relationship == .blocks })
-        #expect(store.projection.nodes.contains { $0.kind == .humanInput && $0.status == .waiting })
-        #expect(store.projection.nodes.contains { $0.kind == .artifact && $0.metadata["artifactType"] == "pull_request" })
+        #expect(store.projection.nodes.contains {
+            $0.id == "gate:filecopia:policy" && $0.kind == .gate && $0.status == .failed
+        })
+        #expect(store.projection.edges.contains {
+            $0.id.rawValue == "edge:filecopia:policy-blocks-task" &&
+            $0.sourceID == "gate:filecopia:policy" &&
+            $0.targetID == "task:filecopia:upload-admission" &&
+            $0.relationship == .blocks
+        })
+        #expect(store.projection.nodes.contains {
+            $0.id == remediationID && $0.parentID == builderID && $0.kind == .agentAttempt && $0.status == .running
+        })
+        #expect(store.projection.nodes.contains {
+            $0.id == "input:filecopia:release-owner" && $0.kind == .humanInput && $0.status == .waiting
+        })
+        #expect(store.projection.nodes.contains {
+            $0.id == "artifact:filecopia:remediation-evidence" &&
+            $0.kind == .artifact && $0.status == .completed && $0.metadata["artifactType"] == "evidence"
+        })
+        #expect(store.projection.edges.contains {
+            $0.id.rawValue == "edge:filecopia:remediation-produces-evidence" &&
+            $0.sourceID == remediationID &&
+            $0.targetID == "artifact:filecopia:remediation-evidence" &&
+            $0.relationship == .produces
+        })
+        #expect(store.projection.nodes.contains {
+            $0.id == "artifact:filecopia:pull-request" && $0.metadata["artifactType"] == "pull_request"
+        })
+        #expect(store.projection.edges.contains {
+            $0.id.rawValue == "edge:filecopia:pull-request-handoff" &&
+            $0.sourceID == "artifact:filecopia:pull-request" &&
+            $0.targetID == "input:filecopia:release-owner" &&
+            $0.relationship == .handsOffTo
+        })
         #expect(store.authority == .readOnly)
 
         let confirmedSequence = store.confirmedSequence
@@ -68,8 +102,25 @@ struct WorkMapAcceptanceTests {
     }
 
     @Test("Disconnect retry reconciles a fresh preview snapshot without duplicate IDs")
-    func staleThenFreshReconciliation() async {
-        let repository = PreviewWorkMapRepository(now: now, error: AcceptanceError.disconnected)
+    func staleThenFreshReconciliation() async throws {
+        let original = PreviewWorkMapFixture.snapshot(now: now)
+        var fresh = original
+        fresh.sequence = 50
+        fresh.generatedAt = now.addingTimeInterval(60)
+        let projectID = try #require(original.nodes.first { $0.id == "project:filecopia-dms" }?.projectID)
+        fresh.nodes.append(WorkMapNode(
+            id: "attempt:filecopia:fresh-reconciled",
+            kind: .agentAttempt,
+            projectID: projectID,
+            parentID: "task:filecopia:upload-admission",
+            title: "Fresh reconciled attempt",
+            subtitle: "Loaded from the replacement snapshot",
+            status: .running,
+            updatedAt: fresh.generatedAt,
+            metadata: ["agent": "builder"]
+        ))
+        fresh.sortGraph()
+        let repository = ScriptedFreshRepository(first: original, fresh: fresh)
         let store = WorkMapStore(repository: repository, preferences: allHistoryPreferences())
 
         await store.load()
@@ -77,14 +128,52 @@ struct WorkMapAcceptanceTests {
         #expect(store.loadingState == .stale(lastConfirmedAt: now))
 
         await store.load()
-        await waitUntil { if case .stale = store.loadingState { true } else { false } }
+        await waitUntil { store.loadingState == .loaded && store.confirmedSequence == 50 }
 
         let nodeIDs = store.projection.nodes.map(\.id)
         let edgeIDs = store.projection.edges.map(\.id)
-        #expect(store.confirmedSequence == 42)
+        #expect(store.confirmedSequence == 50)
+        #expect(store.lastConfirmedAt == fresh.generatedAt)
+        #expect(store.projection.nodes.contains { $0.id == "attempt:filecopia:fresh-reconciled" })
         #expect(Set(nodeIDs).count == nodeIDs.count)
         #expect(Set(edgeIDs).count == edgeIDs.count)
-        #expect(store.loadingState == .stale(lastConfirmedAt: now))
+        #expect(store.loadingState == .loaded)
+    }
+
+    @Test("Performance launch configuration stays local, bounded, and read-only")
+    func performanceLaunchRoute() async throws {
+        let configuration = WorkMapPreviewLaunchConfiguration.resolve(
+            arguments: ["AgentOS", WorkMapPreviewLaunchConfiguration.performanceArgument],
+            now: now
+        )
+        let store = WorkMapStore(
+            repository: configuration.repository,
+            preferences: configuration.preferences,
+            sourceLabel: configuration.sourceLabel
+        )
+
+        await store.load()
+        let projectID = try #require(configuration.initialProjectID)
+        store.focusProject(projectID)
+        let beforeSequence = store.confirmedSequence
+
+        #expect(configuration.isPerformancePreview)
+        #expect(WorkMapPreviewLaunchConfiguration.requestsPerformancePreview(
+            arguments: [WorkMapPreviewLaunchConfiguration.performanceArgument]
+        ))
+        #expect(WorkMapPreviewLaunchConfiguration.requestedAppSection(
+            arguments: [WorkMapPreviewLaunchConfiguration.performanceArgument]
+        ) == .workMap)
+        #expect(store.sourceLabel == "Local performance preview")
+        #expect(store.authority == .readOnly)
+        #expect(store.projection.nodes.count == 250)
+        #expect(store.projection.edges.count == 500)
+        #expect(store.layout.positions.count == 250)
+
+        store.panViewport(by: .init(x: 20, y: -8))
+        store.zoom(by: 1.1)
+        #expect(store.confirmedSequence == beforeSequence)
+        #expect(store.authority == .readOnly)
     }
 
     private func acceptanceEvents(projectID: UUID) -> [WorkMapEvent] {
@@ -186,3 +275,51 @@ struct WorkMapAcceptanceTests {
 }
 
 private enum AcceptanceError: Error { case disconnected }
+
+private struct ScriptedFreshRepository: WorkMapRepository {
+    private let state: State
+
+    init(first: WorkMapSnapshot, fresh: WorkMapSnapshot) {
+        state = State(first: first, fresh: fresh)
+    }
+
+    func loadSnapshot() async throws -> WorkMapSnapshot {
+        state.nextSnapshot()
+    }
+
+    func events(after sequence: Int64) -> AsyncThrowingStream<WorkMapEvent, Error> {
+        state.stream(after: sequence)
+    }
+
+    private final class State: @unchecked Sendable {
+        private let lock = NSLock()
+        private let first: WorkMapSnapshot
+        private let fresh: WorkMapSnapshot
+        private var loadCount = 0
+
+        init(first: WorkMapSnapshot, fresh: WorkMapSnapshot) {
+            self.first = first
+            self.fresh = fresh
+        }
+
+        func nextSnapshot() -> WorkMapSnapshot {
+            lock.lock()
+            defer { lock.unlock() }
+            loadCount += 1
+            return loadCount == 1 ? first : fresh
+        }
+
+        func stream(after sequence: Int64) -> AsyncThrowingStream<WorkMapEvent, Error> {
+            lock.lock()
+            let shouldDisconnect = loadCount == 1
+            lock.unlock()
+            return AsyncThrowingStream { continuation in
+                if shouldDisconnect {
+                    continuation.finish(throwing: AcceptanceError.disconnected)
+                } else {
+                    continuation.finish()
+                }
+            }
+        }
+    }
+}

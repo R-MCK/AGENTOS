@@ -36,6 +36,17 @@ and reset cannot mutate task, run, gate, approval, runner, repository, provider,
 deployment, or production state. A live snapshot/event adapter remains separate
 work after the control-plane API contract is approved.
 
+For local rendering diagnostics only, the app bundle also accepts
+`--work-map-performance-preview`. This loads one synthetic project containing
+exactly 250 nodes and 500 edges, opens its focused graph, and labels the source
+**Local performance preview**. It uses the same read-only authority and has no
+live or production adapter:
+
+```bash
+./script/build_and_run.sh --verify
+/usr/bin/open -n "$PWD/dist/AgentOS.app" --args --work-map-performance-preview
+```
+
 ## Run
 
 Use the Codex **Run** action or:

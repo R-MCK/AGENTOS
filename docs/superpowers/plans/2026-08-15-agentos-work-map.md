@@ -767,7 +767,7 @@ Capture and inspect these exact states at the default 1280×800 window size:
 
 Any failure remains unchecked and routes back to the owning task.
 
-- [x] **Step 6: Update README and close the plan**
+- [x] **Step 6: Update README and record plan evidence**
 
 Document the Work Map preview scope, controls, keyboard shortcuts, `Local preview` limitation, test command, run command, and the fact that graph interaction is read-only. Add the measured performance result and screenshot paths to this plan.
 
@@ -792,9 +792,11 @@ git commit -m "test: verify Work Map acceptance"
 #### Task 9 evidence — 2026-08-16
 
 - Automated acceptance: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` passed 93 tests in 15 Swift Testing suites plus the XCTest performance case.
-- Deterministic performance fixture: exactly 250 nodes and 500 edges. The final XCTest run measured projection plus constellation layout at an average of `0.002 s` over ten iterations. This is output evidence only; the test has no machine-specific threshold.
+- Deterministic performance fixture: exactly 250 nodes and 500 edges. The fix-round XCTest run measured projection plus constellation layout at an average of `0.003 s` over ten iterations. This is output evidence only; the test has no machine-specific threshold.
 - Bundle verification: `./script/build_and_run.sh --verify` built, launched, and found the feature bundle process.
-- UI trace boundary: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun xctrace record --template "Animation Hitches" --time-limit 20s --output /private/tmp/AgentOS-WorkMap.trace --attach 64538` attached successfully, but did not finish after the time limit and grew an unusable 26 GB temporary trace. The process was stopped and the temporary artifact removed. The app has no route to render the synthetic 250-node fixture, so neither 55 FPS nor sub-100 ms press feedback is claimed.
+- Initial UI trace boundary: before the fix-round route existed, `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun xctrace record --template "Animation Hitches" --time-limit 20s --output /private/tmp/AgentOS-WorkMap.trace --attach 64538` attached successfully, but did not finish after the time limit and grew an unusable 26 GB temporary trace. The process was stopped and the temporary artifact removed; no metric was claimed.
+- Fix-round route: launching the verified bundle with `--work-map-performance-preview` now loads one synthetic focused project whose tested projection/layout contains exactly 250 nodes and 500 edges. The banner says `Local performance preview`, authority remains read-only, and no live/production adapter is present.
+- Fix-round trace attempt: a file-capped five-second `Animation Hitches` trace attached to PID `68618`, the actual `--work-map-performance-preview` process. Instruments again exceeded its time limit and grew a 9.2 GB unusable trace; an external watchdog terminated it and the artifact was removed. The Mac locked before direct interaction, so no FPS or press-latency value is claimed.
 - Direct captures are `1229×768`, the window size exposed by the available native UI tooling, not the required `1280×800`:
   - `/private/tmp/AgentOS-WorkMap-dark-constellation.png`
   - `/private/tmp/AgentOS-WorkMap-dark-focused-inspector.png`
@@ -805,7 +807,7 @@ git commit -m "test: verify Work Map acceptance"
 | Matrix state | Evidence level | Result |
 | --- | --- | --- |
 | Dark Mode constellation | Direct screenshot and accessibility tree | Verified at `1229×768` |
-| Focused project graph with inspector | Direct screenshot and accessibility tree | Verified at `1229×768`; the initial viewport clips peripheral nodes, which remain reachable by pan |
+| Focused project graph with inspector | Direct screenshot before fix; geometry test after fix | Initial clipping was fixed with inspector-width-aware framing; a new direct screenshot was unavailable because the Mac locked |
 | Running, waiting, blocked, failed, completed, restricted | Direct screenshot and accessibility tree | Verified in live and all-history focused views |
 | Unknown status | Source and visual-semantics test | Not directly rendered by the preview fixture |
 | All-history aggregation and empty-filter state | Direct screenshots and accessibility tree | Verified at `1229×768` |

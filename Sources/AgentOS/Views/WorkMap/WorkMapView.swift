@@ -1,7 +1,18 @@
 import SwiftUI
 
 struct WorkMapView: View {
-    @State private var store = WorkMapStore(repository: PreviewWorkMapRepository())
+    @State private var store: WorkMapStore
+    private let initialProjectID: WorkMapNodeID?
+
+    init(arguments: [String] = ProcessInfo.processInfo.arguments) {
+        let configuration = WorkMapPreviewLaunchConfiguration.resolve(arguments: arguments)
+        _store = State(initialValue: WorkMapStore(
+            repository: configuration.repository,
+            preferences: configuration.preferences,
+            sourceLabel: configuration.sourceLabel
+        ))
+        initialProjectID = configuration.initialProjectID
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -49,6 +60,9 @@ struct WorkMapView: View {
         .task {
             guard store.loadingState == .idle else { return }
             await store.load()
+            if let initialProjectID {
+                store.focusProject(initialProjectID)
+            }
         }
         .onExitCommand {
             store.handleEscape()

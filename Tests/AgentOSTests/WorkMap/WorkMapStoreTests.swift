@@ -60,6 +60,28 @@ struct WorkMapStoreTests {
         store.clearFocus()
 
         #expect(store.mode == .constellation)
+        #expect(store.selectedNodeID == nil)
+    }
+
+    @Test("Returning to the constellation clears a focused child inspector")
+    func clearFocusClosesChildInspector() async throws {
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: ephemeralPreferences())
+        await store.load()
+        var all = store.filter
+        all.timeRange = .all
+        store.updateFilter(all)
+        let project = try #require(store.projection.nodes.first { $0.id == "project:filecopia-dms" })
+        store.focusProject(project.id)
+        let child = try #require(store.projection.nodes.first {
+            $0.projectID == project.projectID && $0.kind == .agentAttempt
+        })
+        store.select(child.id)
+
+        store.clearFocus()
+
+        #expect(store.mode == .constellation)
+        #expect(store.selectedNodeID == nil)
+        #expect(store.selectedNode == nil)
     }
 
     @Test("Keyboard focus establishes navigation origin and moves with arrow selection")

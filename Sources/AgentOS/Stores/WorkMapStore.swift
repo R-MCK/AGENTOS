@@ -19,7 +19,7 @@ enum WorkMapLoadingState: Equatable, Sendable {
 @MainActor
 final class WorkMapStore {
     let authority: WorkMapAuthority = .readOnly
-    let sourceLabel = "Local preview"
+    let sourceLabel: String
 
     private(set) var loadingState: WorkMapLoadingState = .idle
     private(set) var projection = WorkMapProjection(nodes: [], edges: [])
@@ -50,11 +50,13 @@ final class WorkMapStore {
     init(
         repository: any WorkMapRepository,
         preferences: WorkMapPreferencesStore = .init(),
+        sourceLabel: String = "Local preview",
         confirmationNow: @escaping @MainActor @Sendable () -> Date = { Date() },
         settlingBound: TimeInterval = WorkMapPhysicsEngine.springResponse * 3
     ) {
         self.repository = repository
         self.preferences = preferences
+        self.sourceLabel = sourceLabel
         self.confirmationNow = confirmationNow
         self.settlingBound = max(0, settlingBound)
 
@@ -218,6 +220,9 @@ final class WorkMapStore {
     func clearFocus() {
         mode = .constellation
         localFocusNodeID = nil
+        followedNodeID = nil
+        selectedNodeID = nil
+        keyboardFocusedNodeID = nil
         rebuildLayout()
     }
 
