@@ -56,16 +56,41 @@ To build only the preview bundle:
 ./script/build_tauri_preview.sh
 ```
 
-The build writes only under `ui/src-tauri/target` and prints the resulting
-`TAURI_PREVIEW_APP` path on macOS. It never calls `open`, never kills a process,
-and never removes or replaces `dist/AgentOS.app`.
+The Tauri build invokes the frontend build and writes frontend assets under
+`ui/dist`, then writes Tauri/Rust and packaged preview artifacts under
+`ui/src-tauri/target`. It prints the resulting `TAURI_PREVIEW_APP` path on
+macOS. It never calls `open`, never kills a process, and never removes or
+replaces the native SwiftUI `dist/AgentOS.app`.
 
 ## Side-by-side launch
 
-Build the existing SwiftUI app with its established script, if needed:
+Launch the existing SwiftUI bundle directly when it already exists. This is
+the safe coexistence path and does not rebuild or terminate an existing
+SwiftUI process:
 
 ```bash
-./script/build_and_run.sh
+/usr/bin/open -n "./dist/AgentOS.app"
+```
+
+If a rebuild is needed, first use this non-killing build-only check. It writes
+only SwiftPM scratch/build output and does not replace `dist/AgentOS.app`:
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+  swift build --scratch-path /private/tmp/agentos-swift-preview-build
+```
+
+The existing `script/build_and_run.sh` is not a safe side-by-side launcher: it
+contains `pkill -x AgentOS` before rebuilding and can terminate a running
+SwiftUI app. Only use it as a separately gated rebuild path after manually
+quitting the SwiftUI app and confirming that no `AgentOS` process remains:
+
+```bash
+if pgrep -x AgentOS >/dev/null; then
+  echo "Quit AgentOS before using build_and_run.sh" >&2
+else
+  ./script/build_and_run.sh
+fi
 ```
 
 Then launch the packaged preview separately, using its printed path:

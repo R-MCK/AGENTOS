@@ -68,3 +68,5 @@ else
 fi
 
 printf '%s\n' "SwiftUI bundle unchanged: $SWIFT_APP"
+printf '%s\n' "Frontend output: $UI_DIR/dist"
+printf '%s\n' "Tauri output: $BUNDLE_DIR"

@@ -24,6 +24,8 @@ if [[ -d "/opt/homebrew/opt/rustup/bin" ]]; then
   export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 fi
 
+RG_BIN="$(command -v rg || true)"
+[[ -n "$RG_BIN" ]] || die "rg is required for fail-closed source and artifact scans"
 command -v npm >/dev/null 2>&1 || die "npm is required"
 command -v node >/dev/null 2>&1 || die "node is required"
 command -v cargo >/dev/null 2>&1 || die "cargo is required after configuring the rustup PATH"
@@ -31,6 +33,8 @@ command -v rustc >/dev/null 2>&1 || die "rustc is required after configuring the
 
 [[ -f "$CONFIG_PATH" ]] || die "missing Tauri config: $CONFIG_PATH"
 [[ -f "$CAPABILITY_PATH" ]] || die "missing default capability file: $CAPABILITY_PATH"
+CAPABILITY_FILES="$(find "$CAPABILITIES_DIR" -type f -name '*.json' -print | LC_ALL=C sort)"
+[[ "$CAPABILITY_FILES" == "$CAPABILITY_PATH" ]] || die "capabilities directory must contain only the allow-listed default.json"
 
 printf '%s\n' '== Frontend tests =='
 (cd "$UI_DIR" && npm test)
@@ -109,16 +113,16 @@ if (!Array.isArray(capability.windows) || capability.windows.length !== 1 || cap
 if (capability.identifier !== "default") fail("unexpected default capability identifier");
 NODE
 
-if rg -n --glob '*.rs' 'tauri::command|generate_handler!|invoke_handler|\.plugin\s*\(' "$TAURI_DIR/src" >/dev/null 2>&1; then
+if "$RG_BIN" -n --glob '*.rs' 'tauri::command|generate_handler!|invoke_handler|\.plugin\s*\(' "$TAURI_DIR/src" >/dev/null 2>&1; then
   die "Rust commands or plugins are present"
 fi
-if rg -n --glob '*.json' '"(shell|fs|process|http|sql|notification|dialog):' "$CAPABILITIES_DIR" >/dev/null 2>&1; then
+if "$RG_BIN" -n --glob '*.json' '"(shell|fs|process|http|sql|notification|dialog):' "$CAPABILITIES_DIR" >/dev/null 2>&1; then
   die "native shell/filesystem/process/network capability permissions are present"
 fi
-if rg -n --glob '!*.test.*' --glob '!*.map' 'fetch\s*\(|invoke\s*\(|XMLHttpRequest|WebSocket|https?://|@tauri-apps/api' "$UI_DIR/src" "$TAURI_DIR/src" >/dev/null 2>&1; then
+if "$RG_BIN" -n --glob '!*.test.*' --glob '!*.map' 'fetch\s*\(|invoke\s*\(|XMLHttpRequest|WebSocket|https?://|@tauri-apps/api' "$UI_DIR/src" "$TAURI_DIR/src" >/dev/null 2>&1; then
   die "preview source contains external transport or remote integration"
 fi
-if rg -n --glob '!*.test.*' 'BrowserRouter|window\.open|location\.(assign|replace)' "$UI_DIR/src" >/dev/null 2>&1; then
+if "$RG_BIN" -n --glob '!*.test.*' 'BrowserRouter|window\.open|location\.(assign|replace)' "$UI_DIR/src" >/dev/null 2>&1; then
   die "preview source contains non-bundled navigation"
 fi
 
@@ -127,13 +131,13 @@ printf '%s\n' '== Tauri bundle build =='
 
 [[ -d "$DIST_DIR" ]] || die "frontend build output is missing: $DIST_DIR"
 [[ -f "$DIST_DIR/index.html" ]] || die "frontend bundle index is missing: $DIST_DIR/index.html"
-if rg -n --glob '*.html' 'https?://|wss?://' "$DIST_DIR" >/dev/null 2>&1; then
+if "$RG_BIN" -n --glob '*.html' 'https?://|wss?://' "$DIST_DIR" >/dev/null 2>&1; then
   die "built preview HTML contains a remote navigation or asset origin"
 fi
 # Bundlers and React may include generic preload/error helper strings in the
 # compiled JavaScript. Assert application transport markers instead of
 # rejecting those framework internals as network integration.
-if rg -n --glob '*.js' '[/](v1|api)[/]|graphql|XMLHttpRequest|WebSocket|@tauri-apps/api|invoke\s*\(' "$DIST_DIR" >/dev/null 2>&1; then
+if "$RG_BIN" -n --glob '*.js' '[/](v1|api)[/]|graphql|XMLHttpRequest|WebSocket|@tauri-apps/api|invoke\s*\(' "$DIST_DIR" >/dev/null 2>&1; then
   die "built preview contains external transport or remote integration"
 fi
 
