@@ -7,7 +7,11 @@ export type LinearGraphQLErrorKind =
   | "http"
   | "graphql"
   | "invalid_response"
-  | "network";
+  | "network"
+  | "out_of_scope"
+  | "scope_not_configured"
+  | "cursor_progress"
+  | "truncated_relationships";
 
 /**
  * An intentionally small, credential-safe error from the Linear boundary.

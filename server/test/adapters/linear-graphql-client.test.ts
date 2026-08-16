@@ -46,7 +46,10 @@ const issueNode = {
   assignee: null,
   priority: 2,
   updatedAt: "2026-08-16T09:00:00.000Z",
-  relations: { nodes: [{ type: "blocks", relatedIssue: { id: "issue-2" } }] },
+  relations: {
+    nodes: [{ type: "blocks", relatedIssue: { id: "issue-2" } }],
+    pageInfo: { hasNextPage: false, endCursor: null },
+  },
 };
 
 describe("Linear GraphQL read adapter", () => {
@@ -63,6 +66,7 @@ describe("Linear GraphQL read adapter", () => {
     const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }));
     const request: LinearCandidateRequest = {
       teamID: "team-filecopia",
+      projectID: "project-filecopia",
       updatedAt: "2026-08-15T00:00:00.000Z",
     };
     const result = await adapter.listCandidates(request);
@@ -74,6 +78,7 @@ describe("Linear GraphQL read adapter", () => {
       first: 50,
       after: null,
       teamID: "team-filecopia",
+      projectID: "project-filecopia",
       updatedAt: "2026-08-15T00:00:00.000Z",
     });
     expect(requests[1]?.body.variables).toMatchObject({ first: 50, after: "cursor-1" });
@@ -104,7 +109,11 @@ describe("Linear GraphQL read adapter", () => {
     };
 
     const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }));
-    const result = await adapter.listCandidates({ teamID: "team-filecopia", cursor: "cursor-9" });
+    const result = await adapter.listCandidates({
+      teamID: "team-filecopia",
+      projectID: "project-filecopia",
+      cursor: "cursor-9",
+    });
 
     expect(requests[0]?.body.variables).toMatchObject({ first: 50, after: "cursor-9" });
     expect(result).toMatchObject({ complete: false, issues: [], error: { kind: "graphql" } });
@@ -135,7 +144,7 @@ describe("Linear GraphQL read adapter", () => {
     };
 
     const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }));
-    const result = await adapter.listCandidates({ teamID: "team-filecopia" });
+    const result = await adapter.listCandidates({ teamID: "team-filecopia", projectID: "project-filecopia" });
 
     expect(result.complete).toBe(false);
     expect(result.issues).toHaveLength(1);
@@ -144,11 +153,77 @@ describe("Linear GraphQL read adapter", () => {
 
   it("reads one issue through the same safe projection", async () => {
     const fetchImpl = async () => response({ data: { issue: issueNode } });
-    const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }));
+    const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }), {
+      teamID: "team-filecopia",
+      projectID: "project-filecopia",
+    });
 
     await expect(adapter.readIssue(issueID("issue-1"))).resolves.toMatchObject({
       identifier: "FIL-1",
       sourceRevision: "2026-08-16T09:00:00.000Z",
     });
+  });
+
+  it("rejects a direct read outside the configured team and project scope", async () => {
+    const fetchImpl = async () => response({
+      data: { issue: { ...issueNode, team: { id: "team-other" } } },
+    });
+    const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }), {
+      teamID: "team-filecopia",
+      projectID: "project-filecopia",
+    });
+
+    await expect(adapter.readIssue(issueID("issue-1"))).rejects.toMatchObject({ kind: "out_of_scope" });
+  });
+
+  it("rejects a direct read outside the configured project even on the right team", async () => {
+    const fetchImpl = async () => response({
+      data: { issue: { ...issueNode, project: { id: "project-other" } } },
+    });
+    const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }), {
+      teamID: "team-filecopia",
+      projectID: "project-filecopia",
+    });
+
+    await expect(adapter.readIssue(issueID("issue-1"))).rejects.toMatchObject({ kind: "out_of_scope" });
+  });
+
+  it("marks a poll incomplete when Linear reports no cursor progress", async () => {
+    const fetchImpl = async () => response(page([issueNode], true, ""));
+    const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }));
+
+    const result = await adapter.listCandidates({ teamID: "team-filecopia", projectID: "project-filecopia" });
+
+    expect(result).toMatchObject({ complete: false, error: { kind: "cursor_progress" } });
+    expect(result.issues).toHaveLength(1);
+  });
+
+  it("marks a poll incomplete when the next cursor repeats", async () => {
+    const fetchImpl = async () => response(page([issueNode], true, "cursor-1"));
+    const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }));
+
+    const result = await adapter.listCandidates({
+      teamID: "team-filecopia",
+      projectID: "project-filecopia",
+      cursor: "cursor-1",
+    });
+
+    expect(result).toMatchObject({ complete: false, error: { kind: "cursor_progress" } });
+    expect(result.issues).toHaveLength(1);
+  });
+
+  it("marks a poll incomplete when relationships have another page", async () => {
+    const fetchImpl = async () => response(page([{
+      ...issueNode,
+      relations: {
+        ...issueNode.relations,
+        pageInfo: { hasNextPage: true, endCursor: "relation-1" },
+      },
+    }]));
+    const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }));
+
+    const result = await adapter.listCandidates({ teamID: "team-filecopia", projectID: "project-filecopia" });
+
+    expect(result).toMatchObject({ complete: false, issues: [], error: { kind: "truncated_relationships" } });
   });
 });

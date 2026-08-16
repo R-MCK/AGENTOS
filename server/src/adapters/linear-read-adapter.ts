@@ -9,12 +9,22 @@ import {
 
 export type LinearCandidateRequest = Readonly<{
   teamID: string;
+  projectID: string;
   cursor?: string | null;
   updatedAt?: ISOTimestamp | string | null;
 }>;
 
+export type LinearReadScope = Readonly<{
+  teamID: string;
+  projectID: string;
+}>;
+
+export type LinearReadAdapterOptions = Readonly<LinearGraphQLClientOptions & LinearReadScope & {
+  client?: LinearGraphQLExecutor;
+}>;
+
 export type LinearPollError = Readonly<{
-  kind: "rate_limited" | "http" | "graphql" | "invalid_response" | "network";
+  kind: LinearGraphQLError["kind"];
   status?: number;
   retryAfterSeconds?: number;
 }>;
@@ -40,16 +50,38 @@ export interface LinearReadAdapter extends LinearReadAdapterContract {}
 /** Filtered, paginated FileCopia issue reader backed by Linear GraphQL. */
 export class LinearGraphQLReadAdapter implements LinearReadAdapter {
   private readonly client: LinearGraphQLExecutor;
+  private readonly configuredScope?: LinearReadScope;
 
-  constructor(client?: LinearGraphQLExecutor | LinearGraphQLClientOptions) {
-    this.client = client !== undefined && "execute" in client
-      ? client
-      : new LinearGraphQLClient((client ?? {}) as LinearGraphQLClientOptions);
+  constructor(
+    client?: LinearGraphQLExecutor | LinearGraphQLClientOptions | LinearReadAdapterOptions,
+    scope?: LinearReadScope,
+  ) {
+    if (client !== undefined && "execute" in client) {
+      this.client = client;
+      this.configuredScope = scope;
+      return;
+    }
+
+    if (client !== undefined && "teamID" in client && "projectID" in client) {
+      this.configuredScope = { teamID: client.teamID, projectID: client.projectID };
+      this.client = client.client ?? new LinearGraphQLClient(client);
+      return;
+    }
+
+    this.configuredScope = scope;
+    this.client = new LinearGraphQLClient((client ?? {}) as LinearGraphQLClientOptions);
   }
 
   async listCandidates(request: LinearCandidateRequest): Promise<LinearPollResult> {
     const issues: LinearIssueObservation[] = [];
     let cursor = request.cursor ?? null;
+
+    if (
+      this.configuredScope !== undefined &&
+      (request.teamID !== this.configuredScope.teamID || request.projectID !== this.configuredScope.projectID)
+    ) {
+      return { issues, complete: false, nextCursor: cursor, error: { kind: "out_of_scope" } };
+    }
 
     while (true) {
       try {
@@ -59,22 +91,27 @@ export class LinearGraphQLReadAdapter implements LinearReadAdapter {
             first: 50,
             after: cursor,
             teamID: request.teamID,
+            projectID: request.projectID,
             updatedAt: request.updatedAt ?? null,
           },
         );
         const page = pageFrom(data);
-        issues.push(...page.nodes.map(mapIssue));
+        issues.push(...page.nodes.map((node) => mapIssue(node, request)));
 
         if (!page.pageInfo.hasNextPage) {
           return { issues, complete: true, nextCursor: null };
         }
 
-        if (page.pageInfo.endCursor === null) {
+        if (
+          page.pageInfo.endCursor === null ||
+          page.pageInfo.endCursor.trim().length === 0 ||
+          page.pageInfo.endCursor === cursor
+        ) {
           return {
             issues,
             complete: false,
             nextCursor: cursor,
-            error: { kind: "invalid_response" },
+            error: { kind: "cursor_progress" },
           };
         }
         cursor = page.pageInfo.endCursor;
@@ -90,11 +127,14 @@ export class LinearGraphQLReadAdapter implements LinearReadAdapter {
   }
 
   async readIssue(id: LinearIssueID): Promise<LinearIssueObservation> {
+    if (this.configuredScope === undefined) {
+      throw new LinearGraphQLError("scope_not_configured");
+    }
     const data = await this.client.execute<LinearIssueData>(READ_ISSUE_QUERY, { id });
     if (!isRecord(data) || !isRecord(data.issue)) {
       throw new LinearGraphQLError("invalid_response");
     }
-    return mapIssue(data.issue);
+    return mapIssue(data.issue, this.configuredScope);
   }
 }
 
@@ -103,9 +143,10 @@ export class LinearGraphQLReadAdapter implements LinearReadAdapter {
 export const LinearReadAdapter = LinearGraphQLReadAdapter;
 
 export const LIST_ISSUES_QUERY = `
-query FileCopiaIssues($first: Int!, $after: String, $teamID: ID!, $updatedAt: DateTime) {
+query FileCopiaIssues($first: Int!, $after: String, $teamID: ID!, $projectID: ID!, $updatedAt: DateTime) {
   issues(first: $first, after: $after, filter: {
     team: { id: { eq: $teamID } }
+    project: { id: { eq: $projectID } }
     updatedAt: { gte: $updatedAt }
   }) {
     nodes {
@@ -119,7 +160,10 @@ query FileCopiaIssues($first: Int!, $after: String, $teamID: ID!, $updatedAt: Da
       assignee { id }
       priority
       updatedAt
-      relations(first: 50) { nodes { type relatedIssue { id } } }
+      relations(first: 50) {
+        nodes { type relatedIssue { id } }
+        pageInfo { hasNextPage endCursor }
+      }
     }
     pageInfo { hasNextPage endCursor }
   }
@@ -138,7 +182,10 @@ query FileCopiaIssue($id: ID!) {
     assignee { id }
     priority
     updatedAt
-    relations(first: 50) { nodes { type relatedIssue { id } } }
+    relations(first: 50) {
+      nodes { type relatedIssue { id } }
+      pageInfo { hasNextPage endCursor }
+    }
   }
 }`;
 
@@ -172,13 +219,16 @@ function pageFrom(data: LinearIssuesData): IssuePage {
   return { nodes, pageInfo: { hasNextPage, endCursor } };
 }
 
-function mapIssue(value: unknown): LinearIssueObservation {
+function mapIssue(value: unknown, scope: LinearReadScope): LinearIssueObservation {
   if (!isRecord(value)) throw new LinearGraphQLError("invalid_response");
   const id = stringField(value, "id");
   const identifier = stringField(value, "identifier");
   const title = stringField(value, "title");
   const teamID = nestedStringField(value, "team", "id");
   const projectID = nestedStringField(value, "project", "id");
+  if (teamID !== scope.teamID || projectID !== scope.projectID) {
+    throw new LinearGraphQLError("out_of_scope");
+  }
   const state = value.state;
   if (!isRecord(state)) throw new LinearGraphQLError("invalid_response");
   const status = stringField(state, "name");
@@ -223,8 +273,14 @@ function mapLabels(value: unknown): readonly string[] {
 
 function mapRelationships(value: unknown): readonly IssueRelationship[] {
   if (value === undefined || value === null) return [];
-  if (!isRecord(value) || !Array.isArray(value.nodes)) {
+  if (!isRecord(value) || !Array.isArray(value.nodes) || !isRecord(value.pageInfo)) {
     throw new LinearGraphQLError("invalid_response");
+  }
+  if (typeof value.pageInfo.hasNextPage !== "boolean") {
+    throw new LinearGraphQLError("invalid_response");
+  }
+  if (value.pageInfo.hasNextPage) {
+    throw new LinearGraphQLError("truncated_relationships");
   }
   return value.nodes.map((relationship) => {
     if (!isRecord(relationship)) throw new LinearGraphQLError("invalid_response");
