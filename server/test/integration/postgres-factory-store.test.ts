@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
-import { episodeID, isoTimestamp, issueID, shadowDecisionID, shadowEvaluationID } from "../../src/domain/ids.js";
+import { admissionSnapshotID, episodeID, isoTimestamp, issueID, shadowDecisionID, shadowEvaluationID } from "../../src/domain/ids.js";
 import { PostgresFactoryStore } from "../../src/store/postgres-factory-store.js";
 import {
   createIsolatedIntegrationDatabase,
@@ -242,7 +242,51 @@ describe("PostgresFactoryStore", () => {
     await store.recordShadowEvaluation(evaluation, [decision]);
     await expect(store.recordShadowEvaluation({ ...evaluation, capacity: 2 }, [decision])).rejects.toThrow(/different payload digest/);
   });
+
+  it("returns the most recently materialized complete evaluation when frozen facts share a source timestamp", async () => {
+    await store.observeIssue(issue());
+    const firstSnapshot = admissionSnapshot({ id: admissionSnapshotID("snapshot-latest-one") });
+    const secondSnapshot = admissionSnapshot({ id: admissionSnapshotID("snapshot-latest-two"), baseSHA: "later-frozen-fact" });
+    await store.recordAdmissionSnapshot(firstSnapshot);
+    await store.recordAdmissionSnapshot(secondSnapshot);
+    const first = evaluationFor(firstSnapshot, "evaluation-latest-one");
+    const second = evaluationFor(secondSnapshot, "evaluation-latest-two");
+    await store.recordShadowEvaluation(first, [decisionFor(first, firstSnapshot, "decision-latest-one")]);
+    await store.recordShadowEvaluation(second, [decisionFor(second, secondSnapshot, "decision-latest-two")]);
+
+    expect((await store.latestCompleteShadowEvaluation())?.value.id).toBe(second.id);
+  });
 });
+
+function evaluationFor(snapshot: ReturnType<typeof admissionSnapshot>, suffix: string) {
+  return {
+    id: shadowEvaluationID(suffix),
+    evaluatedAt: snapshot.frozenAt,
+    capacity: 1,
+    admissionSnapshotIDs: [snapshot.id],
+    activeReservationsDigest: "a".repeat(64),
+  } as const;
+}
+
+function decisionFor(
+  evaluation: ReturnType<typeof evaluationFor>,
+  snapshot: ReturnType<typeof admissionSnapshot>,
+  suffix: string,
+) {
+  return {
+    id: shadowDecisionID(suffix),
+    evaluationID: evaluation.id,
+    admissionSnapshotID: snapshot.id,
+    issueID: snapshot.issueID,
+    episodeID: snapshot.episodeID,
+    createdAt: evaluation.evaluatedAt,
+    outcome: "PASS" as const,
+    action: "would_dispatch" as const,
+    hypotheticalSlot: 1,
+    evidenceDigest: suffix,
+    findings: [],
+  } as const;
+}
 
 function canonicalRecord<T>(value: T): Readonly<{ value: T; payloadDigest: string }> {
   return { value, payloadDigest: canonicalDigest(value) };

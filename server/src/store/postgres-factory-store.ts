@@ -193,7 +193,7 @@ export class PostgresFactoryStore implements FactoryStore {
 
   async latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null> {
     const result = await this.pool.query<PayloadRow<ShadowEvaluation>>(
-      "SELECT payload, payload_digest FROM shadow_evaluations ORDER BY evaluated_at DESC, id DESC LIMIT 1",
+      "SELECT payload, payload_digest FROM shadow_evaluations ORDER BY created_at DESC, id DESC LIMIT 1",
     );
     const row = result.rows[0];
     return row === undefined ? null : canonicalFromRow(row);

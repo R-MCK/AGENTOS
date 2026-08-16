@@ -2,14 +2,14 @@
 
 ## Status
 
-Completed in commits `132ebad` (implementation and tests) and the report commit that follows. The factory remains strictly `shadow` and read-only; no provider, Linear, GitHub, runner, Swift, or activation capability changed.
+Completed in the Task 11 implementation/report commits on `codex/filecopia-factory`. The factory remains strictly `shadow` and read-only; no provider, Linear, GitHub, runner, Swift, or activation capability changed.
 
 ## RED → GREEN evidence
 
 1. **RED:** `npm test -- shadow-evaluation-identity.test.ts` failed because `shadow-evaluation-identity` did not exist.
 2. **GREEN:** the focused identity, factory, and HTTP suites pass: `19` tests across `3` files.
 3. **GREEN:** full unit suite: `77` tests across `13` files.
-4. **GREEN:** guarded PostgreSQL/Temporal integration suite: `13` tests across `3` files; each PostgreSQL suite used a fresh guarded `agentos_test_*` database.
+4. **GREEN:** guarded PostgreSQL/Temporal integration suite: `14` tests across `3` files; each PostgreSQL suite used a fresh guarded `agentos_test_*` database.
 5. **GREEN:** guarded acceptance: `1` test passed. `npm run typecheck`, `npm run build`, and `git diff --check` passed.
 
 ## Data model and behaviour
@@ -27,5 +27,6 @@ Completed in commits `132ebad` (implementation and tests) and the report commit 
 ## Self-review and concerns
 
 - Reviewed the committed diff against Task 11 and the approved foundation boundaries: no mutation route or live adapter was added; transport IDs remain bounded and opaque; snapshot reads are bounded independently of historical event count.
+- The review added a regression for changed frozen facts sharing one source timestamp; current selection uses durable materialization order rather than a hash tie-breaker.
 - Migration adds non-null links and intentionally fails closed if a pre-Task-11 database contains unlinked legacy decisions. This foundation has only isolated test databases; a separately approved production migration would need an explicit historical-backfill policy rather than fabricating links.
 - Cross-run active reservations remain deliberately deferred; their digest is modeled as an empty read-only input in this foundation and must be supplied by later approved execution work.
