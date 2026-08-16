@@ -12,6 +12,7 @@ export function issue(
     issueID: issueID("issue-1"),
     identifier: "FIL-1",
     teamID: "team-filecopia",
+    projectID: "project-filecopia",
     labels: ["triaged"],
     assigneeID: null,
     statusType: "started",

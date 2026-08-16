@@ -3,6 +3,7 @@ import type { ISOTimestamp } from "./ids.js";
 
 /** The configured FileCopia scope for the shadow foundation. */
 export const FILECOPIA_TEAM_ID = "team-filecopia";
+export const FILECOPIA_PROJECT_ID = "project-filecopia";
 
 export type EligibilityDecision = Readonly<{
   eligible: boolean;
@@ -11,6 +12,7 @@ export type EligibilityDecision = Readonly<{
 
 export type EligibilityPolicyOptions = Readonly<{
   teamID?: string;
+  projectID?: string;
 }>;
 
 export type EligibleCandidate = Pick<LinearIssueObservation, "identifier" | "priority"> &
@@ -32,6 +34,10 @@ export function evaluateEligibility(
   options: EligibilityPolicyOptions = {},
 ): EligibilityDecision {
   if (issue.teamID !== (options.teamID ?? FILECOPIA_TEAM_ID)) {
+    return { eligible: false, reason: "outside_filecopia" };
+  }
+
+  if (issue.projectID !== (options.projectID ?? FILECOPIA_PROJECT_ID)) {
     return { eligible: false, reason: "outside_filecopia" };
   }
 

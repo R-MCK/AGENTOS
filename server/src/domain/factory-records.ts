@@ -43,6 +43,7 @@ export type LinearIssueObservation = Readonly<{
   issueID: LinearIssueID;
   identifier: string;
   teamID: string;
+  projectID: string;
   title?: string;
   description?: string | null;
   acceptanceCriteria?: string | null;

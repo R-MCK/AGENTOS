@@ -12,6 +12,7 @@ describe("FileCopia eligibility policy", () => {
     expect(evaluateEligibility(issue({ labels: ["triage-complete"] })).eligible).toBe(false);
     expect(evaluateEligibility(issue({ assigneeID: "user-1" })).eligible).toBe(false);
     expect(evaluateEligibility(issue({ teamID: "other" })).eligible).toBe(false);
+    expect(evaluateEligibility(issue({ projectID: "project-other" })).eligible).toBe(false);
     expect(evaluateEligibility(issue({ statusType: "completed" })).eligible).toBe(false);
   });
 
@@ -19,6 +20,13 @@ describe("FileCopia eligibility policy", () => {
     expect(evaluateEligibility(issue({ labels: ["Triaged"] })).eligible).toBe(false);
     expect(evaluateEligibility(issue({ statusType: "canceled" })).eligible).toBe(false);
     expect(evaluateEligibility(issue({ statusType: "cancelled" })).eligible).toBe(false);
+  });
+
+  it("enforces the configured team and project scope", () => {
+    expect(evaluateEligibility(
+      issue({ teamID: "team-configured", projectID: "project-configured" }),
+      { teamID: "team-configured", projectID: "project-configured" },
+    ).eligible).toBe(true);
   });
 
   it("orders priority, eligibility start, then identifier", () => {
@@ -44,6 +52,30 @@ describe("FileCopia eligibility policy", () => {
     expect(candidates.sort(compareEligibleCandidates).map((x) => x.identifier)).toEqual([
       "FIL-1",
       "FIL-2",
+    ]);
+  });
+
+  it("orders same-priority candidates by oldest eligibility start", () => {
+    const candidates = [
+      candidate({ identifier: "FIL-2", priority: 2, eligibilityStartedAt: isoTimestamp("2026-08-16T10:00:00.000Z") }),
+      candidate({ identifier: "FIL-1", priority: 2, eligibilityStartedAt: isoTimestamp("2026-08-16T09:00:00.000Z") }),
+    ];
+
+    expect(candidates.sort(compareEligibleCandidates).map((x) => x.identifier)).toEqual([
+      "FIL-1",
+      "FIL-2",
+    ]);
+  });
+
+  it("orders same-priority same-start candidates by identifier", () => {
+    const candidates = [
+      candidate({ identifier: "FIL-10", priority: 2 }),
+      candidate({ identifier: "FIL-9", priority: 2 }),
+    ];
+
+    expect(candidates.sort(compareEligibleCandidates).map((x) => x.identifier)).toEqual([
+      "FIL-10",
+      "FIL-9",
     ]);
   });
 });
