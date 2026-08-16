@@ -67,13 +67,74 @@ describe("PostgresFactoryStore", () => {
     expect(await store.eventsAfter(0)).toEqual([]);
   });
 
-  it("returns the winning canonical result for a duplicate observation", async () => {
+  it("returns the winning canonical result for an identical duplicate observation", async () => {
     const first = await store.observeIssue(issue({ title: "canonical title" }));
-    const replay = await store.observeIssue(issue({ title: "ignored replay title" }));
+    const replay = await store.observeIssue(issue({ title: "canonical title" }));
 
     expect(replay.observation.value.title).toBe("canonical title");
     expect(replay.episode).toEqual(first.episode);
     expect(await store.eventsAfter(0)).toHaveLength(1);
+  });
+
+  it("fails closed when a duplicate observation revision has a different canonical payload", async () => {
+    await store.observeIssue(issue({ title: "canonical title" }));
+
+    await expect(store.observeIssue(issue({ title: "different title" }))).rejects.toThrow(/different payload digest/);
+    expect(await store.eventsAfter(0)).toHaveLength(1);
+  });
+
+  it("re-evaluates an incomplete observation when an identical complete poll later confirms it", async () => {
+    const observation = issue();
+    await store.observeIssue(observation, { complete: false });
+
+    const complete = await store.observeIssue(observation, { complete: true });
+    const replay = await store.observeIssue(observation, { complete: true });
+
+    expect(complete.transition.kind).toBe("open");
+    expect(replay.transition.kind).toBe("continue");
+    expect(await store.openEpisodeCount()).toBe(1);
+    expect((await store.eventsAfter(0)).map((event) => event.kind)).toEqual(["eligibility_episode_opened"]);
+  });
+
+  it("re-evaluates an incomplete ineligible observation and closes an existing episode once", async () => {
+    await store.observeIssue(issue());
+    const ineligible = issue({
+      labels: [],
+      sourceRevision: "rev-ineligible",
+      observedAt: isoTimestamp("2026-08-16T09:01:00.000Z"),
+    });
+    await store.observeIssue(ineligible, { complete: false });
+
+    const complete = await store.observeIssue(ineligible, { complete: true });
+    const replay = await store.observeIssue(ineligible, { complete: true });
+
+    expect(complete.transition.kind).toBe("close");
+    expect(replay.transition.kind).toBe("none");
+    expect(await store.openEpisodeCount()).toBe(0);
+    expect((await store.eventsAfter(0)).map((event) => event.kind)).toEqual([
+      "eligibility_episode_opened",
+      "eligibility_episode_closed",
+    ]);
+  });
+
+  it("reconciles absence only from complete polls and creates a new episode after return", async () => {
+    const initial = issue();
+    await store.observeIssue(initial);
+
+    await store.reconcileCompletePoll([], isoTimestamp("2026-08-16T09:01:00.000Z"));
+    await store.reconcileCompletePoll([], isoTimestamp("2026-08-16T09:01:00.000Z"));
+    expect(await store.openEpisodeCount()).toBe(0);
+
+    const returned = await store.observeIssue(issue({
+      sourceRevision: "rev-returned",
+      observedAt: isoTimestamp("2026-08-16T09:02:00.000Z"),
+    }));
+    expect(returned.episode?.value.id).toBe(2);
+    expect((await store.eventsAfter(0)).map((event) => event.kind)).toEqual([
+      "eligibility_episode_opened",
+      "eligibility_episode_closed",
+      "eligibility_episode_opened",
+    ]);
   });
 
   it("does not close an open episode after an incomplete poll", async () => {

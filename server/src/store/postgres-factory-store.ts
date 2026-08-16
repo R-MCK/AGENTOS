@@ -13,6 +13,7 @@ import {
   controlPlaneEventID,
   isoTimestamp,
   type AdmissionSnapshotID,
+  type ISOTimestamp,
   type LinearIssueID,
   type ShadowDecisionID,
   type ShadowEvaluationID,
@@ -53,6 +54,7 @@ export class PostgresFactoryStore implements FactoryStore {
       // FOR UPDATE alone has no row to lock.
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [observation.issueID]);
 
+      const observationDigest = digest(observation);
       const inserted = await client.query<PayloadRow<LinearIssueObservation>>(
         `INSERT INTO linear_issue_observations
           (issue_id, source_revision, observed_at, payload, payload_digest)
@@ -64,20 +66,24 @@ export class PostgresFactoryStore implements FactoryStore {
           observation.sourceRevision,
           observation.observedAt,
           JSON.stringify(observation),
-          digest(observation),
+          observationDigest,
         ],
       );
 
       if (inserted.rowCount === 0) {
         const canonical = await this.observationFor(client, observation.issueID, observation.sourceRevision);
-        const episode = await this.currentEpisodeForUpdate(client, observation.issueID);
+        if (canonical.payloadDigest !== observationDigest) {
+          throw new Error("canonical observation identifier was reused with a different payload digest");
+        }
+        const active = await this.currentEpisodeForUpdate(client, canonical.value.issueID);
+        const previous = active ?? await this.latestEpisodeForUpdate(client, canonical.value.issueID);
+        const transition = trackEpisode(canonical.value, previous?.value ?? null, poll);
+        const episode = await this.applyEpisodeTransition(client, canonical.value, previous, transition);
         await client.query("COMMIT");
         return {
           observation: canonical,
           episode,
-          transition: episode === null
-            ? { kind: "none", reason: "ineligible" }
-            : { kind: "continue", episode: episode.value },
+          transition,
         };
       }
 
@@ -89,6 +95,51 @@ export class PostgresFactoryStore implements FactoryStore {
       const canonicalObservation = inserted.rows[0];
       if (canonicalObservation === undefined) throw new Error("canonical observation was not returned after insert");
       return { observation: canonicalFromRow(canonicalObservation), episode, transition };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async reconcileCompletePoll(
+    presentIssueIDs: readonly LinearIssueID[],
+    completedAt: ISOTimestamp,
+  ): Promise<void> {
+    const present = new Set(presentIssueIDs);
+    if (present.size !== presentIssueIDs.length || [...present].some((issueID) => issueID.length === 0)) {
+      throw new Error("complete poll reconciliation requires unique non-empty issue IDs");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const open = await client.query<PayloadRow<EligibilityEpisode>>(
+        `SELECT payload, payload_digest
+         FROM eligibility_episodes
+         WHERE ended_at IS NULL
+         ORDER BY issue_id ASC, id ASC
+         FOR UPDATE`,
+      );
+      for (const row of open.rows) {
+        const episode = canonicalFromRow(row).value;
+        if (present.has(episode.issueID)) continue;
+        const closed: EligibilityEpisode = { ...episode, endedAt: completedAt };
+        const updated = await client.query(
+          `UPDATE eligibility_episodes
+           SET ended_at = $1, payload = $2::jsonb, payload_digest = $3
+           WHERE issue_id = $4 AND id = $5 AND ended_at IS NULL`,
+          [closed.endedAt, JSON.stringify(closed), digest(closed), closed.issueID, closed.id],
+        );
+        if (updated.rowCount !== 1) throw new Error("open eligibility episode changed during complete poll reconciliation");
+        await this.appendEvent(client, "eligibility_episode_closed", "eligibility_episode", `${closed.issueID}:${closed.id}`, {
+          episodeID: closed.id,
+          issueID: closed.issueID,
+          sourceRevision: closed.sourceRevision,
+          reason: "absent_from_complete_poll",
+        });
+      }
+      await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;

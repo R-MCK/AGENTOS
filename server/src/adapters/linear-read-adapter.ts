@@ -159,7 +159,10 @@ query FileCopiaIssues($first: Int!, $after: String, $teamID: ID!, $projectID: ID
       team { id }
       project { id }
       state { name type }
-      labels { nodes { name } }
+      labels(first: 50) {
+        nodes { name }
+        pageInfo { hasNextPage endCursor }
+      }
       assignee { id }
       priority
       updatedAt
@@ -181,7 +184,10 @@ query FileCopiaIssue($id: ID!) {
     team { id }
     project { id }
     state { name type }
-    labels { nodes { name } }
+    labels(first: 50) {
+      nodes { name }
+      pageInfo { hasNextPage endCursor }
+    }
     assignee { id }
     priority
     updatedAt
@@ -267,6 +273,17 @@ function mapIssue(value: unknown, scope: LinearReadScope): LinearIssueObservatio
 function mapLabels(value: unknown): readonly string[] {
   if (!isRecord(value) || !Array.isArray(value.nodes)) {
     throw new LinearGraphQLError("invalid_response");
+  }
+  const pageInfo = value.pageInfo;
+  if (!isRecord(pageInfo) || typeof pageInfo.hasNextPage !== "boolean") {
+    throw new LinearGraphQLError("truncated_labels");
+  }
+  if (
+    (pageInfo.endCursor !== null && typeof pageInfo.endCursor !== "string")
+    || (typeof pageInfo.endCursor === "string" && pageInfo.endCursor.trim().length === 0)
+    || pageInfo.hasNextPage
+  ) {
+    throw new LinearGraphQLError("truncated_labels");
   }
   return value.nodes.map((label) => {
     if (!isRecord(label)) throw new LinearGraphQLError("invalid_response");

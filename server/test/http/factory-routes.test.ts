@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { createApp } from "../../src/http/app.js";
 import type { CanonicalRecord, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
 import type { AdmissionSnapshot, ControlPlaneEvent, EligibilityEpisode, LinearIssueObservation, ShadowDecision, ShadowEvaluation } from "../../src/domain/factory-records.js";
-import type { AdmissionSnapshotID, LinearIssueID, ShadowDecisionID, ShadowEvaluationID } from "../../src/domain/ids.js";
+import type { AdmissionSnapshotID, ISOTimestamp, LinearIssueID, ShadowDecisionID, ShadowEvaluationID } from "../../src/domain/ids.js";
 import { admissionSnapshot, issue } from "../support/factory-fixtures.js";
 import { admissionSnapshotID, episodeID, shadowDecisionID, shadowEvaluationID, isoTimestamp } from "../../src/domain/ids.js";
 import type { PollResult } from "../../src/factory/episode-tracker.js";
@@ -291,6 +291,9 @@ class MemoryFactoryStore implements FactoryStore {
   }
 
   async observeIssue(_observation: ReturnType<typeof issue>, _poll?: PollResult): Promise<ObserveIssueResult> {
+    throw new Error("not used by read-only API");
+  }
+  async reconcileCompletePoll(_presentIssueIDs: readonly LinearIssueID[], _completedAt: ISOTimestamp): Promise<void> {
     throw new Error("not used by read-only API");
   }
 

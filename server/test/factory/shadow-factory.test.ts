@@ -15,6 +15,7 @@ import {
   episodeID,
   isoTimestamp,
   issueID,
+  type ISOTimestamp,
   type LinearIssueID,
   shadowDecisionID,
   type AdmissionSnapshotID,
@@ -58,6 +59,18 @@ describe("FileCopia shadow factory", () => {
     expect(summary.wouldDispatch).toEqual([]);
     expect(summary.pollComplete).toBe(false);
     expect(await store.openEpisodes()).toHaveLength(1);
+  });
+
+  it("reconciles absence only after a complete exact-scope poll", async () => {
+    const linear = new FakeLinearReadAdapter([issue()]);
+    const store = new MemoryFactoryStore();
+    const shadowFactory = factory(linear, store, new FixedAdmissionFactsProvider());
+
+    await shadowFactory.evaluateOnce();
+    linear.nextResult = { complete: false, issues: [] };
+    await shadowFactory.evaluateOnce();
+
+    expect(store.completePollReconciliations).toEqual([[issue().issueID]]);
   });
 
   it("never dispatches a partial poll even when it contains an eligible candidate", async () => {
@@ -301,6 +314,7 @@ class MemoryFactoryStore implements FactoryStore {
   readonly decisionRecords = new Map<ShadowDecisionID, CanonicalRecord<ShadowDecision>>();
   readonly evaluationRecords = new Map<ShadowEvaluationID, CanonicalRecord<ShadowEvaluation>>();
   episodeOpenEvents = 0;
+  readonly completePollReconciliations: LinearIssueID[][] = [];
 
   get snapshots(): readonly AdmissionSnapshot[] {
     return [...this.snapshotRecords.values()].map((record) => record.value);
@@ -353,6 +367,10 @@ class MemoryFactoryStore implements FactoryStore {
 
   async openEpisodeCount(): Promise<number> {
     return (await this.openEpisodes()).length;
+  }
+
+  async reconcileCompletePoll(issueIDs: readonly LinearIssueID[], _completedAt: ISOTimestamp): Promise<void> {
+    this.completePollReconciliations.push([...issueIDs]);
   }
 
   async recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> {

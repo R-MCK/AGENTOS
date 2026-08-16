@@ -11,6 +11,7 @@ export type LinearGraphQLErrorKind =
   | "out_of_scope"
   | "scope_not_configured"
   | "cursor_progress"
+  | "truncated_labels"
   | "truncated_relationships";
 
 /**

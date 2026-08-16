@@ -6,7 +6,7 @@ import type {
   ShadowDecision,
   ShadowEvaluation,
 } from "../domain/factory-records.js";
-import type { AdmissionSnapshotID, LinearIssueID, ShadowDecisionID, ShadowEvaluationID } from "../domain/ids.js";
+import type { AdmissionSnapshotID, ISOTimestamp, LinearIssueID, ShadowDecisionID, ShadowEvaluationID } from "../domain/ids.js";
 import type { EpisodeTransition, PollResult } from "../factory/episode-tracker.js";
 
 export type ObserveIssueResult = Readonly<{
@@ -30,6 +30,8 @@ export const MAX_OBSERVATION_ISSUES = 250;
 /** Canonical persistence boundary for the strictly read-only shadow factory. */
 export interface FactoryStore {
   observeIssue(observation: LinearIssueObservation, poll?: PollResult): Promise<ObserveIssueResult>;
+  /** Closes only open episodes omitted from one complete, exact-scope source poll. */
+  reconcileCompletePoll(presentIssueIDs: readonly LinearIssueID[], completedAt: ISOTimestamp): Promise<void>;
   openEpisodes(): Promise<readonly CanonicalRecord<EligibilityEpisode>[]>;
   openEpisodeCount(): Promise<number>;
   recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>>;

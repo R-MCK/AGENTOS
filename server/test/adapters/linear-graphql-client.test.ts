@@ -42,7 +42,10 @@ const issueNode = {
   team: { id: "team-filecopia" },
   project: { id: "project-filecopia" },
   state: { name: "Todo", type: "unstarted" },
-  labels: { nodes: [{ name: "triaged" }] },
+  labels: {
+    nodes: [{ name: "triaged" }],
+    pageInfo: { hasNextPage: false, endCursor: null },
+  },
   assignee: null,
   priority: 2,
   updatedAt: "2026-08-16T09:00:00.000Z",
@@ -162,6 +165,58 @@ describe("Linear GraphQL read adapter", () => {
       identifier: "FIL-1",
       sourceRevision: "2026-08-16T09:00:00.000Z",
     });
+  });
+
+  it("treats truncated labels as incomplete for list polls and fails direct reads closed", async () => {
+    const truncatedLabels = {
+      ...issueNode,
+      labels: {
+        nodes: [{ name: "triaged" }],
+        pageInfo: { hasNextPage: true, endCursor: "label-cursor-1" },
+      },
+    };
+    const listAdapter = new LinearReadAdapter(new LinearGraphQLClient({
+      fetch: async () => response(page([truncatedLabels])),
+    }));
+    const directAdapter = new LinearReadAdapter(new LinearGraphQLClient({
+      fetch: async () => response({ data: { issue: truncatedLabels } }),
+    }), { teamID: "team-filecopia", projectID: "project-filecopia" });
+
+    await expect(listAdapter.listCandidates({ teamID: "team-filecopia", projectID: "project-filecopia" }))
+      .resolves.toMatchObject({ complete: false, issues: [], error: { kind: "truncated_labels" } });
+    await expect(directAdapter.readIssue(issueID("issue-1"))).rejects.toMatchObject({ kind: "truncated_labels" });
+  });
+
+  it("rejects malformed label pagination evidence rather than inferring triaged eligibility", async () => {
+    const missingCursor = {
+      ...issueNode,
+      labels: {
+        nodes: [{ name: "triaged" }],
+        pageInfo: { hasNextPage: true, endCursor: null },
+      },
+    };
+    const adapter = new LinearReadAdapter(new LinearGraphQLClient({
+      fetch: async () => response(page([missingCursor])),
+    }));
+
+    await expect(adapter.listCandidates({ teamID: "team-filecopia", projectID: "project-filecopia" }))
+      .resolves.toMatchObject({ complete: false, issues: [], error: { kind: "truncated_labels" } });
+  });
+
+  it("rejects an empty label cursor even when the provider says labels are complete", async () => {
+    const inconsistentLabels = {
+      ...issueNode,
+      labels: {
+        nodes: [{ name: "triaged" }],
+        pageInfo: { hasNextPage: false, endCursor: "" },
+      },
+    };
+    const adapter = new LinearReadAdapter(new LinearGraphQLClient({
+      fetch: async () => response(page([inconsistentLabels])),
+    }));
+
+    await expect(adapter.listCandidates({ teamID: "team-filecopia", projectID: "project-filecopia" }))
+      .resolves.toMatchObject({ complete: false, issues: [], error: { kind: "truncated_labels" } });
   });
 
   it("rejects a direct read outside the configured team and project scope", async () => {

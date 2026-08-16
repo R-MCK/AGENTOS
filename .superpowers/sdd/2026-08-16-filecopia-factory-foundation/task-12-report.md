@@ -1,0 +1,32 @@
+# Task 12 — Complete-poll reconciliation and complete label evidence
+
+## Status
+
+Completed. The shadow factory remains strictly `shadow` and read-only: this task added no Linear mutation, GitHub, runner, provider, IAM, deployment, or activation authority.
+
+## TDD evidence
+
+1. **RED — labels:** `npm test -- linear-graphql-client.test.ts` initially had two expected failures: a `labels.pageInfo.hasNextPage: true` response was accepted by both list and direct reads, and a missing label cursor was accepted. A later regression for an empty label cursor also failed as expected.
+2. **GREEN — labels:** the focused adapter suite passes (`15` tests). Both Linear queries now request `labels(first: 50) { nodes pageInfo { hasNextPage endCursor } }`; list polls become incomplete and direct reads reject with `truncated_labels` if label completeness cannot be proved.
+3. **RED — observations/reconciliation:** guarded `postgres-factory-store.test.ts` initially had four expected failures: changed duplicate payloads replayed, complete replays did not re-evaluate incomplete observations, incomplete ineligible observations did not close an open episode on later complete confirmation, and `reconcileCompletePoll` did not exist. The focused shadow-factory test also proved that the complete-poll reconciliation call was missing.
+4. **GREEN — observations/reconciliation:** duplicate revisions now compare canonical payload digests and fail closed on mismatch. Payload-identical duplicates run the episode tracker again under the current poll completeness, preserving exact complete replay idempotency.
+
+## Implementation
+
+- Added `FactoryStore.reconcileCompletePoll(presentIssueIDs, completedAt)`. PostgreSQL executes one transaction, locks open episodes in `issue_id, id` order, and closes only those absent from the supplied complete scope. Every new closure emits one ordered canonical `eligibility_episode_closed` event with `reason: absent_from_complete_poll`; a replay finds no open row and emits nothing.
+- `ShadowFactory` observes the returned source projection first, calls absence reconciliation only after `poll.complete === true`, and never calls it for incomplete/truncated/incremental polls. An issue that returns after absence closure consequently opens the next episode.
+- Linear label pagination is now explicit evidence. Any `hasNextPage`, absent/malformed pagination metadata, or empty cursor fails closed as `truncated_labels`; normal complete labels retain `triaged` eligibility. Existing relationship/cursor/scope safeguards remain intact.
+
+## Validation
+
+- Focused green: adapter `15` tests; shadow factory `12` tests; guarded PostgreSQL store `18` tests.
+- Full unit: `82` tests across `13` files passed (Temporal ephemeral server required the approved local execution permission).
+- Guarded integration: `20` tests across `3` files passed, using generated `agentos_test_*` databases only.
+- Guarded acceptance: `1` test passed.
+- `npm run typecheck`, `npm run build`, and `git diff --check` passed.
+
+## Self-review and concerns
+
+- Complete-poll reconciliation accepts only the issue IDs supplied by the read adapter after it has proven a full exact-scope poll. The store method itself intentionally has no incomplete-poll variant, so absence cannot be inferred through an incomplete path.
+- The reconciliation transaction serializes and locks all current open rows before deterministic closure. It is idempotent for repeated complete results; later work that introduces concurrent independent poll schedulers should retain a single-poller/ordering policy rather than infer temporal freshness from provider timestamps.
+- The source boundary preserves redaction and read-only authority. Provider response content, credentials, and label text beyond the existing safe projection are not added to events or summaries.

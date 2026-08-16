@@ -82,6 +82,11 @@ export class ShadowFactory {
       return summary(this.options.now(), false, poll.issues.length, []);
     }
 
+    await this.options.store.reconcileCompletePoll(
+      poll.issues.map((issue) => issue.issueID),
+      this.options.now(),
+    );
+
     const candidates = observed
       .filter(isEligibleCandidate)
       .sort(compareObservedCandidates);
