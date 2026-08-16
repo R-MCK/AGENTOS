@@ -36,6 +36,7 @@ final class WorkMapStore {
     @ObservationIgnored private var eventTask: Task<Void, Never>?
     @ObservationIgnored private var settlingTask: Task<Void, Never>?
     @ObservationIgnored private var dragSession: DragSession?
+    @ObservationIgnored private var resetProjectID: UUID?
 
     init(
         repository: any WorkMapRepository,
@@ -146,7 +147,7 @@ final class WorkMapStore {
             target: target,
             layout: dragSession.startingLayout,
             pinnedNodeIDs: dragSession.startingLayout.pinnedNodeIDs,
-            edges: projection.edges,
+            edges: physicsEdges,
             visibleNodeIDs: Set(layout.positions.keys),
             taskAnchorIDs: taskAnchorIDs
         )
@@ -182,7 +183,7 @@ final class WorkMapStore {
             target: projected,
             layout: layout,
             pinnedNodeIDs: layout.pinnedNodeIDs,
-            edges: projection.edges,
+            edges: physicsEdges,
             visibleNodeIDs: Set(layout.positions.keys),
             taskAnchorIDs: taskAnchorIDs
         )
@@ -198,6 +199,8 @@ final class WorkMapStore {
 
     func pin(_ nodeID: WorkMapNodeID) {
         guard let point = layout.positions[nodeID] else { return }
+        settlingTask?.cancel()
+        settlingTask = nil
         persistPin(nodeID, at: point)
         layout.pinnedNodeIDs.insert(nodeID)
     }
@@ -211,30 +214,41 @@ final class WorkMapStore {
     }
 
     func requestResetLayout() {
-        guard hasPinsInCurrentProject else { return }
+        guard let projectID = currentLayoutProjectID,
+              !presentationPreferences.pins(for: projectID).isEmpty
+        else { return }
+        resetProjectID = projectID
         isResetConfirmationPresented = true
     }
 
     func cancelResetLayout() {
+        resetProjectID = nil
         isResetConfirmationPresented = false
     }
 
     func confirmResetLayout() {
-        guard isResetConfirmationPresented, hasPinsInCurrentProject else { return }
+        guard isResetConfirmationPresented,
+              let projectID = resetProjectID,
+              !presentationPreferences.pins(for: projectID).isEmpty
+        else { return }
+        resetProjectID = nil
         isResetConfirmationPresented = false
-        resetLayout()
+        resetLayout(projectID: projectID)
     }
 
     private var hasPinsInCurrentProject: Bool {
-        let projectID: UUID?
+        guard let projectID = currentLayoutProjectID else { return false }
+        return !presentationPreferences.pins(for: projectID).isEmpty
+    }
+
+    private var currentLayoutProjectID: UUID? {
         switch mode {
         case .constellation:
-            projectID = nil
+            guard let selectedNode, selectedNode.kind == .project else { return nil }
+            return selectedNode.projectID
         case .project(let nodeID):
-            projectID = projection.nodes.first(where: { $0.id == nodeID })?.projectID
+            return projection.nodes.first(where: { $0.id == nodeID })?.projectID
         }
-        guard let projectID else { return false }
-        return !presentationPreferences.pins(for: projectID).isEmpty
     }
 
     private func saveViewport() {
@@ -242,12 +256,9 @@ final class WorkMapStore {
         preferences.save(presentationPreferences)
     }
 
-    private func resetLayout() {
+    private func resetLayout(projectID: UUID) {
         settlingTask?.cancel()
         settlingTask = nil
-        guard case .project(let projectNodeID) = mode,
-              let projectID = projection.nodes.first(where: { $0.id == projectNodeID })?.projectID
-        else { return }
         let prefix = "\(projectID.uuidString)::"
         presentationPreferences.pins = presentationPreferences.pins.filter { !$0.key.hasPrefix(prefix) }
         preferences.save(presentationPreferences)
@@ -329,6 +340,19 @@ final class WorkMapStore {
 
     private var taskAnchorIDs: Set<WorkMapNodeID> {
         Set(projection.nodes.lazy.filter { $0.kind == .taskRun }.map(\.id))
+    }
+
+    private var physicsEdges: [WorkMapEdge] {
+        guard mode == .constellation else { return projection.edges }
+        return CrossProjectEdgeExtractor.edges(in: projection).enumerated().map { index, edge in
+            WorkMapEdge(
+                id: WorkMapEdgeID(rawValue: "constellation-interaction:\(index):\(edge.sourceID.rawValue):\(edge.targetID.rawValue)"),
+                sourceID: edge.sourceID,
+                targetID: edge.targetID,
+                relationship: edge.relationship,
+                updatedAt: .distantPast
+            )
+        }
     }
 
     private func persistPin(_ nodeID: WorkMapNodeID, at point: WorkMapPoint) {

@@ -71,7 +71,11 @@ struct WorkMapNodeView: View {
         .focusable()
         .focused($isKeyboardFocused)
         .onKeyPress { press in
-            guard let action = ProjectCardKeyboardIntent.action(for: press.key, modifiers: press.modifiers) else {
+            guard let action = ProjectCardKeyboardIntent.action(
+                for: press.key,
+                modifiers: press.modifiers,
+                canFocus: focus != nil
+            ) else {
                 return .ignored
             }
             switch action {

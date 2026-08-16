@@ -7,17 +7,18 @@ import Testing
 struct ProjectConstellationHelperTests {
     @Test("Unmodified Return selects and unmodified Space focuses")
     func keyboardSelectionIntents() {
-        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: []) == .select)
-        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: []) == .focus)
+        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [], canFocus: true) == .select)
+        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [], canFocus: true) == .focus)
+        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [], canFocus: false) == nil)
     }
 
     @Test("Modified activation keys and unrelated keys propagate")
     func modifiedKeyboardIntents() {
-        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [.command]) == nil)
-        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [.shift]) == nil)
-        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [.option]) == nil)
-        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [.control]) == nil)
-        #expect(ProjectCardKeyboardIntent.action(for: KeyEquivalent("x"), modifiers: []) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [.command], canFocus: true) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: .return, modifiers: [.shift], canFocus: true) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [.option], canFocus: true) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: .space, modifiers: [.control], canFocus: true) == nil)
+        #expect(ProjectCardKeyboardIntent.action(for: KeyEquivalent("x"), modifiers: [], canFocus: true) == nil)
     }
 
     @available(macOS, deprecated: 12.0, message: "Exercises SwiftUI's deprecated function modifier")

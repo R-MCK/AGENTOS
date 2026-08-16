@@ -23,7 +23,7 @@ struct WorkMapView: View {
                         isPinned: store.layout.pinnedNodeIDs.contains(selectedNode.id),
                         canFollow: false,
                         canFocus: selectedNode.kind == .project && store.mode == .constellation,
-                        canPin: store.mode != .constellation,
+                        canPin: true,
                         follow: {},
                         focus: { store.focusProject(selectedNode.id) },
                         togglePin: {
@@ -60,7 +60,7 @@ struct WorkMapView: View {
                 store.cancelResetLayout()
             }
         } message: {
-            Text("This removes saved positions for the focused project and restores its canonical layout.")
+            Text("This removes saved positions for the current project and restores its canonical layout.")
         }
     }
 

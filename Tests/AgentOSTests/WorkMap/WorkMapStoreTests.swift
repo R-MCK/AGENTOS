@@ -278,6 +278,69 @@ struct WorkMapStoreTests {
         store.updateDrag(node.id, translation: .init(x: 0, y: 0))
         #expect(store.layout.positions[node.id] == displayedDuringSettle)
     }
+
+    @Test("Pinning during settling freezes and persists the displayed position")
+    func pinDuringSettle() async throws {
+        let preferences = ephemeralPreferences()
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: preferences)
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        store.focusProject(project.id)
+        let node = try #require(store.projection.nodes.first {
+            $0.projectID == project.projectID && $0.id != project.id && store.layout.positions[$0.id] != nil
+        })
+
+        store.beginDrag(node.id)
+        store.updateDrag(node.id, translation: .init(x: 20, y: 0))
+        store.endDrag(
+            node.id,
+            translation: .init(x: 20, y: 0),
+            predictedEndTranslation: .init(x: 80, y: 0),
+            reduceMotion: false
+        )
+        await Task.yield()
+        let displayed = try #require(store.layout.positions[node.id])
+        store.pin(node.id)
+        try await Task.sleep(for: .milliseconds(40))
+
+        let key = WorkMapPresentationPreferences.pinKey(projectID: node.projectID, nodeID: node.id)
+        #expect(store.layout.positions[node.id] == displayed)
+        #expect(preferences.load().pins[key] == displayed)
+    }
+
+    @Test("Selected constellation project pins can be confirmed and reset")
+    func constellationPinAndReset() async throws {
+        let preferences = ephemeralPreferences()
+        let store = WorkMapStore(repository: PreviewWorkMapRepository(), preferences: preferences)
+        await store.load()
+        let project = try #require(store.projection.nodes.first { $0.kind == .project })
+        let connectedID = try #require(
+            CrossProjectEdgeExtractor.edges(in: store.projection)
+                .first { $0.sourceID == project.id || $0.targetID == project.id }
+                .map { $0.sourceID == project.id ? $0.targetID : $0.sourceID }
+        )
+        let start = try #require(store.layout.positions[project.id])
+        let connectedStart = try #require(store.layout.positions[connectedID])
+
+        let translation = WorkMapPoint(x: connectedStart.x - start.x, y: connectedStart.y - start.y)
+        store.beginDrag(project.id)
+        store.updateDrag(project.id, translation: translation)
+        let connectedYield = try #require(store.layout.positions[connectedID])
+        store.pin(project.id)
+        store.select(project.id)
+
+        let dragged = try #require(store.layout.positions[project.id])
+        #expect(abs(dragged.x - connectedStart.x) < 0.000_001)
+        #expect(abs(dragged.y - connectedStart.y) < 0.000_001)
+        #expect(connectedYield != connectedStart)
+        #expect(hypot(connectedYield.x - connectedStart.x, connectedYield.y - connectedStart.y) <= 24.000_001)
+        #expect(store.canResetLayout)
+        store.requestResetLayout()
+        #expect(store.isResetConfirmationPresented)
+        store.confirmResetLayout()
+        #expect(!store.canResetLayout)
+        #expect(preferences.load().pins(for: project.projectID).isEmpty)
+    }
 }
 
 private func ephemeralPreferences() -> WorkMapPreferencesStore {

@@ -13,6 +13,89 @@ enum WorkMapGestureClassifier {
     }
 }
 
+enum WorkMapPointerIntentAction: Equatable, Sendable {
+    case pressed(Bool)
+    case beginDrag
+    case updateDrag
+    case endDrag
+    case scheduleClick(Int)
+    case cancelClick(Int)
+    case select
+    case focus
+}
+
+struct WorkMapPointerIntentRouter: Sendable {
+    private enum Phase: Equatable, Sendable {
+        case idle
+        case pressed
+        case dragging
+    }
+
+    static let doubleClickInterval = 0.25
+
+    private var phase = Phase.idle
+    private var pendingClick: (id: Int, endedAt: TimeInterval)?
+    private var nextClickID = 1
+
+    mutating func changed(dx: Double, dy: Double) -> [WorkMapPointerIntentAction] {
+        var actions: [WorkMapPointerIntentAction] = []
+        if phase == .idle {
+            phase = .pressed
+            actions.append(.pressed(true))
+        }
+
+        if phase == .pressed, WorkMapGestureClassifier.classify(dx: dx, dy: dy) == .drag {
+            if let pendingClick {
+                actions.append(.cancelClick(pendingClick.id))
+                self.pendingClick = nil
+            }
+            phase = .dragging
+            actions.append(.beginDrag)
+        }
+        if phase == .dragging {
+            actions.append(.updateDrag)
+        }
+        return actions
+    }
+
+    mutating func ended(at timestamp: TimeInterval, canFocus: Bool) -> [WorkMapPointerIntentAction] {
+        switch phase {
+        case .idle:
+            return []
+        case .dragging:
+            phase = .idle
+            return [.pressed(false), .endDrag]
+        case .pressed:
+            phase = .idle
+            guard canFocus else {
+                var actions: [WorkMapPointerIntentAction] = [.pressed(false)]
+                if let pendingClick {
+                    actions.append(.cancelClick(pendingClick.id))
+                    self.pendingClick = nil
+                }
+                actions.append(.select)
+                return actions
+            }
+
+            if let pendingClick, timestamp - pendingClick.endedAt <= Self.doubleClickInterval {
+                self.pendingClick = nil
+                return [.pressed(false), .cancelClick(pendingClick.id), .focus]
+            }
+
+            let id = nextClickID
+            nextClickID += 1
+            pendingClick = (id, timestamp)
+            return [.pressed(false), .scheduleClick(id)]
+        }
+    }
+
+    mutating func commitClick(_ id: Int) -> [WorkMapPointerIntentAction] {
+        guard pendingClick?.id == id else { return [] }
+        pendingClick = nil
+        return [.select]
+    }
+}
+
 enum WorkMapViewportTransform {
     static let scaleRange = 0.35...2.5
 
@@ -57,34 +140,60 @@ struct WorkMapNodeGestureModifier: ViewModifier {
     let beginDrag: () -> Void
     let updateDrag: (DragGesture.Value) -> Void
     let endDrag: (DragGesture.Value) -> Void
-    @State private var isDragging = false
+    @State private var intentRouter = WorkMapPointerIntentRouter()
+    @State private var pendingClickTask: Task<Void, Never>?
+    @State private var isPressed = false
 
     func body(content: Content) -> some View {
-        let drag = DragGesture(minimumDistance: 0, coordinateSpace: .local)
+        content
+            .scaleEffect(isPressed ? 0.985 : 1)
+            .animation(.easeOut(duration: 0.08), value: isPressed)
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { value in
-                let classification = WorkMapGestureClassifier.classify(
+                handle(intentRouter.changed(
                     dx: value.translation.width,
                     dy: value.translation.height
-                )
-                guard isDragging || classification == .drag else { return }
-                if !isDragging {
-                    isDragging = true
-                    beginDrag()
-                }
-                updateDrag(value)
+                ), value: value)
             }
             .onEnded { value in
-                guard isDragging else { return }
-                isDragging = false
-                endDrag(value)
-            }
-        let exclusiveTaps = TapGesture(count: 2)
-            .onEnded { focus?() }
-            .exclusively(before: TapGesture(count: 1).onEnded(select))
+                handle(
+                    intentRouter.ended(
+                        at: value.time.timeIntervalSinceReferenceDate,
+                        canFocus: focus != nil
+                    ),
+                    value: value
+                )
+            })
+            .onDisappear { pendingClickTask?.cancel() }
+    }
 
-        content
-            .gesture(exclusiveTaps)
-            .simultaneousGesture(drag)
+    private func handle(_ actions: [WorkMapPointerIntentAction], value: DragGesture.Value?) {
+        for action in actions {
+            switch action {
+            case .pressed(let pressed):
+                isPressed = pressed
+            case .beginDrag:
+                beginDrag()
+            case .updateDrag:
+                if let value { updateDrag(value) }
+            case .endDrag:
+                if let value { endDrag(value) }
+            case .scheduleClick(let id):
+                pendingClickTask?.cancel()
+                pendingClickTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard !Task.isCancelled else { return }
+                    handle(intentRouter.commitClick(id), value: nil)
+                }
+            case .cancelClick:
+                pendingClickTask?.cancel()
+                pendingClickTask = nil
+            case .select:
+                select()
+            case .focus:
+                focus?()
+            }
+        }
     }
 }
 

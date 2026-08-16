@@ -83,3 +83,33 @@ No plan or progress-ledger files were edited.
 
 - The native automation boundary above is explicit; automated coverage provides the direct proof for interruption, Reduce Motion, viewport purity, persistence, and confirmation semantics.
 - Thinkbox continuity capture was not performed because the assigned worktree scope does not grant write access to the external vault. This report is the durable handoff inside the project.
+
+## Fix Round 1
+
+Scoped review reported four important interaction gaps and one minor feedback issue. All five are addressed:
+
+1. Constellation project cards now use the same 8-point drag/store/physics pipeline as focused nodes. Cross-project neighbours yield through synthesized presentation-only interaction edges, project pins persist, the stable scene centre prevents recentering, and a selected constellation project exposes reset through the toolbar/inspector confirmation path.
+2. Independent tap and drag recognizers were replaced by one explicit `WorkMapPointerIntentRouter`. It owns press, pending single-click, double-click, and drag phases and emits exactly one terminal selection, focus, or drag outcome. Pure tests cover `7.99` versus `8`, single click, double click, drag, and no-focus behavior.
+3. Pinning cancels an active settling task before reading and persisting the displayed point. A regression test waits after pinning and proves neither the layout nor persisted pin diverges.
+4. Space is handled only when the node has a focus action. Focused child nodes now return `.ignored`, preserving appropriate native behavior rather than swallowing a no-op.
+5. Pointer-down immediately applies restrained `0.985` compression through router-owned pressed state. Keyboard actions never mutate that state, and the pure router tests prove press begins and ends only on pointer sequences.
+
+Fix-round validation:
+
+- Red: focused compilation failed on the intentionally absent intent router and `canFocus` keyboard policy; the first constellation regression also proved no cross-project neighbour yielded.
+- Green focused: 29 tests passed across gestures, constellation helpers, and store behavior.
+- Green full: 73 tests across 12 suites passed with 0 failures.
+- `./script/build_and_run.sh --verify`: PASS; bundle built and launched.
+- Bounded native check: the launched app's sidebar remained accessible and exposed Work Map; no additional fix-round pointer claim is made because AX row activation did not navigate from Overview.
+- `git diff --check`: PASS.
+
+### Fix Round 1 Apple and Emil self-review
+
+| Before | After | Why |
+|---|---|---|
+| Constellation cards looked pressable but could not be spatially rearranged. | Project cards drag 1:1 through the same physical pipeline, with connected neighbour yield and stable centering. | Makes both approved graph levels equally direct and preserves spatial memory. |
+| Project pin/reset controls were restricted to focused graphs. | Constellation projects can be pinned, visibly show pin state, and reset the selected project's pins after confirmation. | Gives users ownership without weakening destructive-action safeguards. |
+| Platform tap slop competed with a simultaneous zero-distance drag. | One explicit state machine owns the exact 8-point threshold and all click/double-click/drag outcomes. | Makes intent deterministic and testable instead of depending on recognizer arbitration. |
+| Pinning while a spring ran could persist one point while the card continued moving. | Pin cancels settling first and freezes the displayed point before persistence. | Keeps the visible result and saved state identical. |
+| Space could be marked handled when no focus action existed. | Space propagates when focus is unavailable; Return still selects. | Preserves Task 5 keyboard semantics and native expectations. |
+| Pointer-down feedback was absent after gesture unification. | A brief, restrained compression starts on pointer-down and clears on release/drag end. | Restores tactility without adding bounce or animating keyboard activation. |

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ProjectConstellationView: View {
     let store: WorkMapStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var projectNodes: [WorkMapNode] {
         store.projection.nodes
@@ -16,9 +17,9 @@ struct ProjectConstellationView: View {
     var body: some View {
         GeometryReader { geometry in
             let transform = ConstellationTransform(
-                positions: projectNodes.compactMap { store.layout.positions[$0.id] },
                 size: geometry.size,
-                viewport: store.viewport
+                viewport: store.viewport,
+                sceneCentre: store.layoutCentre
             )
 
             ZStack(alignment: .topLeading) {
@@ -68,8 +69,28 @@ struct ProjectConstellationView: View {
                                 projects: projectNodes
                             ),
                             isSelected: store.selectedNodeID == project.id,
+                            isPinned: store.layout.pinnedNodeIDs.contains(project.id),
                             select: { store.select(project.id) },
-                            focus: { store.focusProject(project.id) }
+                            focus: { store.focusProject(project.id) },
+                            beginDrag: { store.beginDrag(project.id) },
+                            updateDrag: { value in
+                                store.updateDrag(project.id, translation: sceneTranslation(value.translation))
+                            },
+                            endDrag: { value in
+                                store.endDrag(
+                                    project.id,
+                                    translation: sceneTranslation(value.translation),
+                                    predictedEndTranslation: sceneTranslation(value.predictedEndTranslation),
+                                    reduceMotion: reduceMotion
+                                )
+                            },
+                            togglePin: {
+                                if store.layout.pinnedNodeIDs.contains(project.id) {
+                                    store.unpin(project.id)
+                                } else {
+                                    store.pin(project.id)
+                                }
+                            }
                         )
                         .position(transform.point(position))
                     }
@@ -83,6 +104,13 @@ struct ProjectConstellationView: View {
         }
         .background(.background)
     }
+
+    private func sceneTranslation(_ translation: CGSize) -> WorkMapPoint {
+        WorkMapPoint(
+            x: translation.width / store.viewport.scale,
+            y: translation.height / store.viewport.scale
+        )
+    }
 }
 
 private struct ProjectClusterButton: View {
@@ -90,9 +118,13 @@ private struct ProjectClusterButton: View {
     let nodes: [WorkMapNode]
     let relationshipSummaries: [String]
     let isSelected: Bool
+    let isPinned: Bool
     let select: () -> Void
     let focus: () -> Void
-    @GestureState private var isPressed = false
+    let beginDrag: () -> Void
+    let updateDrag: (DragGesture.Value) -> Void
+    let endDrag: (DragGesture.Value) -> Void
+    let togglePin: () -> Void
     @FocusState private var isKeyboardFocused: Bool
 
     private var summary: ProjectSummary {
@@ -117,6 +149,13 @@ private struct ProjectClusterButton: View {
                     }
 
                     Spacer(minLength: 4)
+
+                    if isPinned {
+                        Image(systemName: "pin.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel("Pinned")
+                    }
 
                     Text(project.status.displayName)
                         .font(.caption2.weight(.semibold))
@@ -170,27 +209,22 @@ private struct ProjectClusterButton: View {
                     .padding(-4)
             }
         }
-        .shadow(color: .black.opacity(isPressed ? 0.04 : 0.1), radius: 8, y: 3)
-        .scaleEffect(isPressed ? 0.98 : 1)
+        .shadow(color: .black.opacity(0.1), radius: 8, y: 3)
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .gesture(
-            TapGesture(count: 2)
-                .exclusively(before: TapGesture(count: 1))
-                .onEnded { gesture in
-                    switch gesture {
-                    case .first:
-                        focus()
-                    case .second:
-                        select()
-                    }
-                }
+        .workMapNodeGesture(
+            select: select,
+            focus: focus,
+            beginDrag: beginDrag,
+            updateDrag: updateDrag,
+            endDrag: endDrag
         )
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .updating($isPressed) { _, pressed, _ in
-                    pressed = true
-                }
-        )
+        .contextMenu {
+            Button("Inspect", systemImage: "sidebar.right", action: select)
+            Button("Focus", systemImage: "viewfinder", action: focus)
+            Button(isPinned ? "Unpin Position" : "Pin Position", systemImage: isPinned ? "pin.slash" : "pin") {
+                togglePin()
+            }
+        }
         .focusable()
         .focused($isKeyboardFocused)
         .onKeyPress { press in
@@ -221,6 +255,9 @@ private struct ProjectClusterButton: View {
         }
         .accessibilityAction(named: "Focus Project") {
             focus()
+        }
+        .accessibilityAction(named: isPinned ? "Unpin Position" : "Pin Position") {
+            togglePin()
         }
     }
 }
@@ -332,13 +369,14 @@ enum ProjectCardKeyboardIntent {
 
     static func action(
         for key: KeyEquivalent,
-        modifiers: EventModifiers
+        modifiers: EventModifiers,
+        canFocus: Bool = true
     ) -> ProjectCardKeyboardAction? {
         let meaningfulModifiers = modifiers.subtracting(benignModifiers)
         guard meaningfulModifiers.isEmpty else { return nil }
 
         if key == .return { return .select }
-        if key == .space { return .focus }
+        if key == .space, canFocus { return .focus }
         return nil
     }
 }
@@ -458,26 +496,15 @@ private struct ConstellationArrowhead {
 }
 
 private struct ConstellationTransform {
-    let positions: [WorkMapPoint]
     let size: CGSize
     let viewport: WorkMapViewport
+    let sceneCentre: WorkMapPoint
 
     func point(_ point: WorkMapPoint) -> CGPoint {
         CGPoint(
-            x: size.width / 2 + (point.x - centre.x) * viewport.scale + viewport.offset.x,
-            y: size.height / 2 + (point.y - centre.y) * viewport.scale + viewport.offset.y
+            x: size.width / 2 + (point.x - sceneCentre.x) * viewport.scale + viewport.offset.x,
+            y: size.height / 2 + (point.y - sceneCentre.y) * viewport.scale + viewport.offset.y
         )
-    }
-
-    private var centre: WorkMapPoint {
-        guard let first = positions.first else { return .init(x: 0, y: 0) }
-        let xRange = positions.dropFirst().reduce((first.x, first.x)) { range, point in
-            (min(range.0, point.x), max(range.1, point.x))
-        }
-        let yRange = positions.dropFirst().reduce((first.y, first.y)) { range, point in
-            (min(range.0, point.y), max(range.1, point.y))
-        }
-        return WorkMapPoint(x: (xRange.0 + xRange.1) / 2, y: (yRange.0 + yRange.1) / 2)
     }
 }
 

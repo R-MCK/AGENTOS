@@ -7,8 +7,46 @@ struct WorkMapGestureClassifierTests {
     @Test("Eight points distinguishes click from drag")
     func dragThreshold() {
         #expect(WorkMapGestureClassifier.classify(dx: 5, dy: 5) == .clickCandidate)
-        #expect(WorkMapGestureClassifier.classify(dx: 7.999, dy: 0) == .clickCandidate)
+        #expect(WorkMapGestureClassifier.classify(dx: 7.99, dy: 0) == .clickCandidate)
         #expect(WorkMapGestureClassifier.classify(dx: 8, dy: 0) == .drag)
+    }
+
+    @Test("Intent router emits exactly one single-click outcome")
+    func singleClickIsExclusive() {
+        var router = WorkMapPointerIntentRouter()
+        #expect(router.changed(dx: 0, dy: 0) == [.pressed(true)])
+        #expect(router.changed(dx: 7.99, dy: 0).isEmpty)
+        let pending = router.ended(at: 1, canFocus: true)
+        #expect(pending == [.pressed(false), .scheduleClick(1)])
+        #expect(router.commitClick(1) == [.select])
+        #expect(router.commitClick(1).isEmpty)
+    }
+
+    @Test("Intent router emits focus, never select, for a double click")
+    func doubleClickIsExclusive() {
+        var router = WorkMapPointerIntentRouter()
+        _ = router.changed(dx: 0, dy: 0)
+        #expect(router.ended(at: 1, canFocus: true) == [.pressed(false), .scheduleClick(1)])
+        #expect(router.changed(dx: 0, dy: 0) == [.pressed(true)])
+        #expect(router.ended(at: 1.2, canFocus: true) == [.pressed(false), .cancelClick(1), .focus])
+        #expect(router.commitClick(1).isEmpty)
+    }
+
+    @Test("Intent router emits drag only at the exact threshold")
+    func dragIsExclusive() {
+        var router = WorkMapPointerIntentRouter()
+        #expect(router.changed(dx: 0, dy: 0) == [.pressed(true)])
+        #expect(router.changed(dx: 7.99, dy: 0).isEmpty)
+        #expect(router.changed(dx: 8, dy: 0) == [.beginDrag, .updateDrag])
+        #expect(router.changed(dx: 12, dy: 0) == [.updateDrag])
+        #expect(router.ended(at: 1, canFocus: true) == [.pressed(false), .endDrag])
+    }
+
+    @Test("Nodes without focus do not defer click or claim a focus action")
+    func noFocusFallsBackToSelection() {
+        var router = WorkMapPointerIntentRouter()
+        _ = router.changed(dx: 0, dy: 0)
+        #expect(router.ended(at: 1, canFocus: false) == [.pressed(false), .select])
     }
 
     @Test("Pan changes only viewport offset")
