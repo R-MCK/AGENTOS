@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { Pool } from "pg";
+import { Pool } from "pg";
 import { admissionSnapshotID, episodeID, isoTimestamp, issueID, shadowDecisionID, shadowEvaluationID } from "../../src/domain/ids.js";
 import { PostgresFactoryStore } from "../../src/store/postgres-factory-store.js";
 import { applyMigrations } from "../../src/store/migrate.js";
@@ -66,6 +66,40 @@ describe("PostgresFactoryStore", () => {
     expect(first).not.toBeNull();
     expect(concurrent).toBeNull();
     await first?.release();
+
+    const later = await store.tryAcquirePollExecutionLease();
+    expect(later).not.toBeNull();
+    await later?.release();
+  });
+
+  it("does not queue a poll lease behind a saturated max-1 pool and clears the local gate", async () => {
+    const singleConnectionPool = await maxOnePoolForCurrentDatabase(pool);
+    const singleConnectionStore = new PostgresFactoryStore(singleConnectionPool);
+    try {
+      const nonPollClient = await singleConnectionPool.connect();
+      let queuedAttempt: Promise<Awaited<ReturnType<PostgresFactoryStore["tryAcquirePollExecutionLease"]>>> | undefined;
+      try {
+        queuedAttempt = singleConnectionStore.tryAcquirePollExecutionLease();
+        expect(await settlesPromptly(queuedAttempt)).toBeNull();
+      } finally {
+        nonPollClient.release();
+        await queuedAttempt?.then((lease) => lease?.release());
+      }
+
+      const later = await singleConnectionStore.tryAcquirePollExecutionLease();
+      expect(later).not.toBeNull();
+      await later?.release();
+    } finally {
+      await singleConnectionPool.end();
+    }
+  });
+
+  it("clears the local gate after a lease-acquisition error", async () => {
+    const endedPool = await maxOnePoolForCurrentDatabase(pool);
+    await endedPool.end();
+    const unavailableStore = new PostgresFactoryStore(endedPool);
+
+    await expect(unavailableStore.tryAcquirePollExecutionLease()).rejects.toThrow();
 
     const later = await store.tryAcquirePollExecutionLease();
     expect(later).not.toBeNull();
@@ -431,4 +465,19 @@ function canonicalJSON(value: unknown): string {
     .sort()
     .map((key) => `${JSON.stringify(key)}:${canonicalJSON(record[key])}`)
     .join(",")}}`;
+}
+
+async function maxOnePoolForCurrentDatabase(source: Pool): Promise<Pool> {
+  const databaseName = (await source.query<{ database_name: string }>("SELECT current_database() AS database_name")).rows[0]?.database_name;
+  if (databaseName === undefined) throw new Error("integration database did not report its name");
+  const url = new URL(process.env.DATABASE_URL ?? "postgresql://agentos:agentos@127.0.0.1:55432/agentos");
+  url.pathname = `/${databaseName}`;
+  return new Pool({ connectionString: url.toString(), max: 1 });
+}
+
+async function settlesPromptly<T>(promise: Promise<T>): Promise<T | "timed_out"> {
+  return Promise.race([
+    promise,
+    new Promise<"timed_out">((resolve) => { setTimeout(() => resolve("timed_out"), 50); }),
+  ]);
 }

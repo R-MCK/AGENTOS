@@ -43,13 +43,31 @@ type EventRow = Readonly<{
 const FACTORY_POLL_LOCK_KEY_1 = 1_635_776_253;
 const FACTORY_POLL_LOCK_KEY_2 = -915_274_631;
 
+// The PostgreSQL advisory lock fences other processes. This synchronous gate
+// prevents a second poll in this process from ever entering pg-pool's wait
+// queue while the first poll owns its dedicated advisory-lock session.
+let pollLeaseAcquisitionOrHoldInProgress = false;
+
+function poolCannotProvidePollLeaseImmediately(pool: Pool): boolean {
+  return pool.waitingCount > 0 || (pool.idleCount === 0 && pool.totalCount >= pool.options.max);
+}
+
 /** PostgreSQL implementation of the canonical, shadow-only state boundary. */
 export class PostgresFactoryStore implements FactoryStore {
   constructor(private readonly pool: Pool) {}
 
   async tryAcquirePollExecutionLease(): Promise<PollExecutionLease | null> {
-    const client = await this.pool.connect();
+    if (pollLeaseAcquisitionOrHoldInProgress) return null;
+    pollLeaseAcquisitionOrHoldInProgress = true;
+
+    if (poolCannotProvidePollLeaseImmediately(this.pool)) {
+      pollLeaseAcquisitionOrHoldInProgress = false;
+      return null;
+    }
+
+    let client: PoolClient | undefined;
     try {
+      client = await this.pool.connect();
       const result = await client.query<{ acquired: boolean }>(
         "SELECT pg_try_advisory_lock($1::integer, $2::integer) AS acquired",
         [FACTORY_POLL_LOCK_KEY_1, FACTORY_POLL_LOCK_KEY_2],
@@ -57,12 +75,20 @@ export class PostgresFactoryStore implements FactoryStore {
       const acquired = result.rows[0]?.acquired;
       if (acquired !== true) {
         client.release();
+        pollLeaseAcquisitionOrHoldInProgress = false;
         return null;
       }
     } catch (error) {
-      client.release(error instanceof Error ? error : new Error("poll execution lease acquisition failed"));
+      client?.release(error instanceof Error ? error : new Error("poll execution lease acquisition failed"));
+      pollLeaseAcquisitionOrHoldInProgress = false;
       throw error;
     }
+
+    if (client === undefined) {
+      pollLeaseAcquisitionOrHoldInProgress = false;
+      throw new Error("poll execution lease client was not acquired");
+    }
+    const leaseClient = client;
 
     let released = false;
     return {
@@ -70,17 +96,19 @@ export class PostgresFactoryStore implements FactoryStore {
         if (released) return;
         released = true;
         try {
-          const result = await client.query<{ released: boolean }>(
+          const result = await leaseClient.query<{ released: boolean }>(
             "SELECT pg_advisory_unlock($1::integer, $2::integer) AS released",
             [FACTORY_POLL_LOCK_KEY_1, FACTORY_POLL_LOCK_KEY_2],
           );
           if (result.rows[0]?.released !== true) {
             throw new Error("poll execution lease was not held by its owning session");
           }
-          client.release();
+          leaseClient.release();
         } catch (error) {
-          client.release(error instanceof Error ? error : new Error("poll execution lease release failed"));
+          leaseClient.release(error instanceof Error ? error : new Error("poll execution lease release failed"));
           throw error;
+        } finally {
+          pollLeaseAcquisitionOrHoldInProgress = false;
         }
       },
     };

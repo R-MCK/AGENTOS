@@ -39,3 +39,12 @@ Completed. The shadow factory remains strictly `shadow` and read-only: this task
 4. **Validation:** focused shadow factory `13` tests, focused guarded store `19` tests, and focused acceptance `2` tests passed. Full unit `83` tests, guarded integration `22` tests, guarded acceptance `2` tests, typecheck, build, and diff check passed.
 
 The lease is control-plane coordination only. It introduces no provider mutation capability and retains all complete-poll transaction and absence semantics from Task 12.
+
+## Fix Round 2 — non-queuing pool acquisition gate
+
+1. **RED:** with a `max: 1` guarded PostgreSQL pool fully occupied by non-poll work, `tryAcquirePollExecutionLease()` remained pending for the pool client. The new regression observed `timed_out` rather than the required immediate `null` result.
+2. **GREEN:** a process-wide synchronous acquisition/held gate is set before awaiting `pool.connect()`. A second in-process attempt, an already-waiting pool, or a pool with no idle capacity at its maximum returns `null` immediately; `ShadowFactory` continues to turn that typed store outcome into `ShadowPollInProgressError` before any Linear read. The existing session-level advisory lock remains the cross-process fence.
+3. **Cleanup evidence:** the max-1 regression releases the non-poll client and proves a later lease succeeds; a separate ended-pool acquisition error proves the local gate resets after failure and does not prevent a later healthy lease. Release uses `finally` to reset the gate even if PostgreSQL unlock/release fails.
+4. **Validation:** focused guarded PostgreSQL store `21` tests and focused factory acceptance `2` tests passed. Full unit `83` tests, guarded integration `24` tests, guarded acceptance `2` tests, typecheck, build, and diff check passed.
+
+The gate does not add authority or provider calls. It prevents stale poll work from entering the connection queue while preserving the transaction and read-only/shadow boundaries established by the prior remediation.
