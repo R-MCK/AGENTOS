@@ -1,0 +1,267 @@
+import type { LinearIssueObservation, IssueRelationship } from "../domain/factory-records.js";
+import { isoTimestamp, issueID, type ISOTimestamp, type LinearIssueID } from "../domain/ids.js";
+import {
+  LinearGraphQLError,
+  LinearGraphQLClient,
+  type LinearGraphQLExecutor,
+  type LinearGraphQLClientOptions,
+} from "./linear-graphql-client.js";
+
+export type LinearCandidateRequest = Readonly<{
+  teamID: string;
+  cursor?: string | null;
+  updatedAt?: ISOTimestamp | string | null;
+}>;
+
+export type LinearPollError = Readonly<{
+  kind: "rate_limited" | "http" | "graphql" | "invalid_response" | "network";
+  status?: number;
+  retryAfterSeconds?: number;
+}>;
+
+export type LinearPollResult = Readonly<{
+  issues: readonly LinearIssueObservation[];
+  complete: boolean;
+  nextCursor?: string | null;
+  error?: LinearPollError;
+}>;
+
+export interface LinearReadAdapterContract {
+  listCandidates(request: LinearCandidateRequest): Promise<LinearPollResult>;
+  readIssue(id: LinearIssueID): Promise<LinearIssueObservation>;
+}
+
+/**
+ * Read-only Linear source boundary. The interface deliberately contains no
+ * assignment, status, comment, release, or other mutation operation.
+ */
+export interface LinearReadAdapter extends LinearReadAdapterContract {}
+
+/** Filtered, paginated FileCopia issue reader backed by Linear GraphQL. */
+export class LinearGraphQLReadAdapter implements LinearReadAdapter {
+  private readonly client: LinearGraphQLExecutor;
+
+  constructor(client?: LinearGraphQLExecutor | LinearGraphQLClientOptions) {
+    this.client = client !== undefined && "execute" in client
+      ? client
+      : new LinearGraphQLClient((client ?? {}) as LinearGraphQLClientOptions);
+  }
+
+  async listCandidates(request: LinearCandidateRequest): Promise<LinearPollResult> {
+    const issues: LinearIssueObservation[] = [];
+    let cursor = request.cursor ?? null;
+
+    while (true) {
+      try {
+        const data = await this.client.execute<LinearIssuesData>(
+          LIST_ISSUES_QUERY,
+          {
+            first: 50,
+            after: cursor,
+            teamID: request.teamID,
+            updatedAt: request.updatedAt ?? null,
+          },
+        );
+        const page = pageFrom(data);
+        issues.push(...page.nodes.map(mapIssue));
+
+        if (!page.pageInfo.hasNextPage) {
+          return { issues, complete: true, nextCursor: null };
+        }
+
+        if (page.pageInfo.endCursor === null) {
+          return {
+            issues,
+            complete: false,
+            nextCursor: cursor,
+            error: { kind: "invalid_response" },
+          };
+        }
+        cursor = page.pageInfo.endCursor;
+      } catch (error) {
+        return {
+          issues,
+          complete: false,
+          nextCursor: cursor,
+          error: safePollError(error),
+        };
+      }
+    }
+  }
+
+  async readIssue(id: LinearIssueID): Promise<LinearIssueObservation> {
+    const data = await this.client.execute<LinearIssueData>(READ_ISSUE_QUERY, { id });
+    if (!isRecord(data) || !isRecord(data.issue)) {
+      throw new LinearGraphQLError("invalid_response");
+    }
+    return mapIssue(data.issue);
+  }
+}
+
+// Keep a convenient value export alongside the interface type without
+// merging the implementation's private state into the read contract.
+export const LinearReadAdapter = LinearGraphQLReadAdapter;
+
+export const LIST_ISSUES_QUERY = `
+query FileCopiaIssues($first: Int!, $after: String, $teamID: ID!, $updatedAt: DateTime) {
+  issues(first: $first, after: $after, filter: {
+    team: { id: { eq: $teamID } }
+    updatedAt: { gte: $updatedAt }
+  }) {
+    nodes {
+      id
+      identifier
+      title
+      team { id }
+      project { id }
+      state { name type }
+      labels { nodes { name } }
+      assignee { id }
+      priority
+      updatedAt
+      relations(first: 50) { nodes { type relatedIssue { id } } }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
+
+export const READ_ISSUE_QUERY = `
+query FileCopiaIssue($id: ID!) {
+  issue(id: $id) {
+    id
+    identifier
+    title
+    team { id }
+    project { id }
+    state { name type }
+    labels { nodes { name } }
+    assignee { id }
+    priority
+    updatedAt
+    relations(first: 50) { nodes { type relatedIssue { id } } }
+  }
+}`;
+
+type LinearIssuesData = Readonly<{
+  issues: unknown;
+}>;
+
+type LinearIssueData = Readonly<{
+  issue: unknown;
+}>;
+
+type IssuePage = Readonly<{
+  nodes: readonly unknown[];
+  pageInfo: Readonly<{ hasNextPage: boolean; endCursor: string | null }>;
+}>;
+
+function pageFrom(data: LinearIssuesData): IssuePage {
+  if (!isRecord(data) || !isRecord(data.issues)) {
+    throw new LinearGraphQLError("invalid_response");
+  }
+  const nodes = data.issues.nodes;
+  const pageInfo = data.issues.pageInfo;
+  if (!Array.isArray(nodes) || !isRecord(pageInfo)) {
+    throw new LinearGraphQLError("invalid_response");
+  }
+  const hasNextPage = pageInfo.hasNextPage;
+  const endCursor = pageInfo.endCursor;
+  if (typeof hasNextPage !== "boolean" || (endCursor !== null && typeof endCursor !== "string")) {
+    throw new LinearGraphQLError("invalid_response");
+  }
+  return { nodes, pageInfo: { hasNextPage, endCursor } };
+}
+
+function mapIssue(value: unknown): LinearIssueObservation {
+  if (!isRecord(value)) throw new LinearGraphQLError("invalid_response");
+  const id = stringField(value, "id");
+  const identifier = stringField(value, "identifier");
+  const title = stringField(value, "title");
+  const teamID = nestedStringField(value, "team", "id");
+  const projectID = nestedStringField(value, "project", "id");
+  const state = value.state;
+  if (!isRecord(state)) throw new LinearGraphQLError("invalid_response");
+  const status = stringField(state, "name");
+  const statusType = stringField(state, "type");
+  const updatedAt = isoTimestamp(stringField(value, "updatedAt"));
+
+  const labels = mapLabels(value.labels);
+  const assignee = value.assignee;
+  const assigneeID = assignee === null ? null : nestedStringField(value, "assignee", "id");
+  const priority = value.priority === null ? null : value.priority;
+  if (priority !== null && (typeof priority !== "number" || !Number.isFinite(priority))) {
+    throw new LinearGraphQLError("invalid_response");
+  }
+
+  return {
+    issueID: issueID(id),
+    identifier,
+    teamID,
+    projectID,
+    title,
+    labels,
+    assigneeID,
+    status,
+    statusType,
+    priority,
+    sourceRevision: updatedAt,
+    observedAt: updatedAt,
+    updatedAt,
+    relationships: mapRelationships(value.relations ?? value.issueRelations),
+  };
+}
+
+function mapLabels(value: unknown): readonly string[] {
+  if (!isRecord(value) || !Array.isArray(value.nodes)) {
+    throw new LinearGraphQLError("invalid_response");
+  }
+  return value.nodes.map((label) => {
+    if (!isRecord(label)) throw new LinearGraphQLError("invalid_response");
+    return stringField(label, "name");
+  });
+}
+
+function mapRelationships(value: unknown): readonly IssueRelationship[] {
+  if (value === undefined || value === null) return [];
+  if (!isRecord(value) || !Array.isArray(value.nodes)) {
+    throw new LinearGraphQLError("invalid_response");
+  }
+  return value.nodes.map((relationship) => {
+    if (!isRecord(relationship)) throw new LinearGraphQLError("invalid_response");
+    const relatedIssue = relationship.relatedIssue;
+    if (!isRecord(relatedIssue)) throw new LinearGraphQLError("invalid_response");
+    return {
+      issueID: issueID(stringField(relatedIssue, "id")),
+      kind: stringField(relationship, "type"),
+    };
+  });
+}
+
+function stringField(value: Record<string, unknown>, field: string): string {
+  const result = value[field];
+  if (typeof result !== "string" || result.length === 0) {
+    throw new LinearGraphQLError("invalid_response");
+  }
+  return result;
+}
+
+function nestedStringField(value: Record<string, unknown>, objectField: string, field: string): string {
+  const nested = value[objectField];
+  if (!isRecord(nested)) throw new LinearGraphQLError("invalid_response");
+  return stringField(nested, field);
+}
+
+function safePollError(error: unknown): LinearPollError {
+  if (error instanceof LinearGraphQLError) {
+    return {
+      kind: error.kind,
+      ...(error.status === undefined ? {} : { status: error.status }),
+      ...(error.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: error.retryAfterSeconds }),
+    };
+  }
+  return { kind: "invalid_response" };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
