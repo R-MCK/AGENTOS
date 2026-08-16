@@ -9,6 +9,7 @@ import {
 /** Deterministic read-only source fake for shadow-factory contract tests. */
 export class FakeLinearReadAdapter implements LinearReadAdapterContract {
   readonly readCalls: LinearIssueID[] = [];
+  readonly candidateRequests: LinearCandidateRequest[] = [];
   nextResult?: LinearPollResult;
 
   constructor(
@@ -18,7 +19,8 @@ export class FakeLinearReadAdapter implements LinearReadAdapterContract {
     this.nextResult = nextResult;
   }
 
-  async listCandidates(_request: LinearCandidateRequest): Promise<LinearPollResult> {
+  async listCandidates(request: LinearCandidateRequest): Promise<LinearPollResult> {
+    this.candidateRequests.push({ ...request });
     if (this.nextResult !== undefined) return this.nextResult;
     return { issues: this.issues, complete: true, nextCursor: null };
   }

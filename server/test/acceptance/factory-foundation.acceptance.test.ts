@@ -83,18 +83,29 @@ describe("FileCopia shadow factory foundation", () => {
         const snapshot = (await app.inject({ method: "GET", url: "/v1/factory/snapshot" })).json() as {
           mode: string;
           authority: string;
-          decisions: Array<{ disposition: string; admissionKey: string }>;
+          decisions: Array<{ disposition: string; admissionKeyDigest: string; identifier: string }>;
         };
 
         expect(snapshot.mode).toBe("shadow");
         expect(snapshot.authority).toBe("read_only");
         expect(snapshot.decisions.filter((decision) => decision.disposition === "would_dispatch")).toHaveLength(3);
         expect(snapshot.decisions.filter((decision) => decision.disposition === "held")).toHaveLength(2);
-        expect(new Set(snapshot.decisions.map((decision) => decision.admissionKey)).size).toBe(5);
+        expect(new Set(snapshot.decisions.map((decision) => decision.admissionKeyDigest)).size).toBe(5);
+        expect(snapshot.decisions.every((decision) => /^[a-f0-9]{64}$/.test(decision.admissionKeyDigest))).toBe(true);
+        expect(snapshot.decisions.map((decision) => decision.identifier)).not.toContain("OUT-OF-SCOPE");
+        expect(fakeLinear.candidateRequests.length).toBeGreaterThanOrEqual(2);
+        expect(fakeLinear.candidateRequests).toEqual(expect.arrayContaining([
+          { teamID: "team-filecopia", projectID: "project-filecopia" },
+        ]));
+        expect(fakeLinear.candidateRequests.every((request) => (
+          request.teamID === "team-filecopia" && request.projectID === "project-filecopia"
+        ))).toBe(true);
         expect("execute" in fakeLinear).toBe(false);
         expect("github" in shadowFactory).toBe(false);
         expect("runner" in shadowFactory).toBe(false);
+        expect(await store.openEpisodeCount()).toBe(5);
         expect((await store.eventsAfter(0)).filter((event) => event.kind === "shadow_decision_recorded")).toHaveLength(5);
+        expect(JSON.stringify(await store.eventsAfter(0))).not.toContain("issue-out-of-scope");
       } finally {
         await app.close();
       }
@@ -112,6 +123,10 @@ function candidates(): readonly LinearIssueObservation[] {
     candidate("issue-safe-3", "FIL-103", 3),
     candidate("issue-dependency", "FIL-104", 4),
     candidate("issue-unknown", "FIL-105", 5),
+    {
+      ...candidate("issue-out-of-scope", "OUT-OF-SCOPE", 0),
+      teamID: "team-not-filecopia",
+    },
   ];
 }
 

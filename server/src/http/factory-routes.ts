@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type {
   AdmissionFinding,
@@ -33,7 +34,7 @@ export type SafeFinding = Readonly<{
 
 export type SafeDecision = Readonly<{
   id: string;
-  issueID: string;
+  issueIDDigest: string;
   identifier: string;
   title: string;
   episodeID: number;
@@ -41,8 +42,8 @@ export type SafeDecision = Readonly<{
   action: ShadowDecision["action"];
   /** A transport-safe normalized view: all non-dispatch outcomes remain held. */
   disposition: "would_dispatch" | "held";
-  /** Stable, episode-scoped canonical admission identity. */
-  admissionKey: string;
+  /** Opaque SHA-256 representation of the stable internal admission key. */
+  admissionKeyDigest: string;
   hypotheticalSlot: number | null;
   evidenceDigest: string;
   admissionOutcome: ShadowDecision["outcome"];
@@ -51,7 +52,7 @@ export type SafeDecision = Readonly<{
 }>;
 
 type SafeCandidate = Readonly<{
-  issueID: string;
+  issueIDDigest: string;
   identifier: string;
   title: string;
   episodeID: number;
@@ -73,7 +74,7 @@ type SnapshotResponse = Readonly<{
   openEpisodes: number;
   truncated: boolean;
   incomplete: boolean;
-  omittedCandidateIDs: readonly string[];
+  omittedCandidateDigests: readonly string[];
 }>;
 
 type SafeEvent = Readonly<{
@@ -112,7 +113,7 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
       })
       .map((decision) => decision.value.issueID);
     const candidates = decisions.map((decision) => ({
-      issueID: decision.issueID,
+      issueIDDigest: decision.issueIDDigest,
       identifier: decision.identifier,
       title: decision.title,
       episodeID: decision.episodeID,
@@ -135,7 +136,7 @@ export function registerFactoryRoutes(app: FastifyInstance, options: FactoryRout
       openEpisodes: await options.store.openEpisodeCount(),
       truncated,
       incomplete: omittedCandidateIDs.length > 0,
-      omittedCandidateIDs,
+      omittedCandidateDigests: omittedCandidateIDs.map(opaqueDigest),
     };
     return reply.send(response);
   });
@@ -234,17 +235,17 @@ function safeDecision(
     ? decision.outcome
     : outcomeFromFindings(snapshot.value.checks);
   return {
-    id: decision.id,
-    issueID: decision.issueID,
+    id: truncate(decision.id),
+    issueIDDigest: opaqueDigest(decision.issueID),
     identifier: truncate(observation.identifier),
     title: truncate(observation.title as string),
     episodeID: decision.episodeID,
     outcome: decision.outcome,
     action: decision.action,
     disposition: decision.action === "would_dispatch" ? "would_dispatch" : "held",
-    admissionKey: admissionKey(decision.issueID, decision.episodeID),
+    admissionKeyDigest: opaqueDigest(admissionKey(decision.issueID, decision.episodeID)),
     hypotheticalSlot: decision.hypotheticalSlot ?? null,
-    evidenceDigest: decision.evidenceDigest,
+    evidenceDigest: truncate(decision.evidenceDigest),
     admissionOutcome,
     overlapFindings: findings.filter((finding) => finding.name.includes("overlap") || finding.name.includes("dependency") || finding.name.includes("branch")),
     findings,
@@ -294,14 +295,14 @@ function safeFinding(finding: AdmissionFinding): SafeFinding {
 
 function safeEvent(event: ControlPlaneEvent): SafeEvent {
   return {
-    id: event.id,
+    id: truncate(event.id),
     sequence: event.sequence,
     occurredAt: event.occurredAt,
     kind: truncate(event.kind),
     aggregateType: truncate(event.aggregateType),
     aggregateID: truncate(event.aggregateID),
     payload: safePayload(event.payload),
-    payloadDigest: event.payloadDigest,
+    payloadDigest: truncate(event.payloadDigest),
   };
 }
 
@@ -324,7 +325,7 @@ function safePayload(payload: JSONValue): Record<string, unknown> {
   for (const key of allowed) {
     const value = record[key];
     if (typeof value === "string") {
-      result[key] = truncate(value);
+      result[key === "issueID" ? "issueIDDigest" : key] = key === "issueID" ? opaqueDigest(value) : truncate(value);
     }
     else if (typeof value === "number" && Number.isSafeInteger(value)) result[key] = value;
   }
@@ -362,4 +363,8 @@ function hasSequenceGap(events: readonly ControlPlaneEvent[], after: number): bo
 
 function truncate(value: string): string {
   return value.length > MAX_TEXT_LENGTH ? `${value.slice(0, MAX_TEXT_LENGTH)}…` : value;
+}
+
+function opaqueDigest(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
 }

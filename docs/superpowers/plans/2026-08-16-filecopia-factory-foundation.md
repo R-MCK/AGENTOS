@@ -722,33 +722,44 @@ git commit -m "feat: expose read-only factory shadow state"
 
 - [x] **Step 1: Write the acceptance test**
 
-Use five fixed candidates: three safe, one dependency-blocked, and one `UNKNOWN` policy result. Run the Temporal workflow twice with the same workflow/admission inputs and assert:
+Use five fixed in-scope candidates (three safe, one dependency-blocked, and
+one `UNKNOWN` policy result), plus an out-of-scope fixture returned by the
+fake. Record every candidate request and prove each uses the exact configured
+FileCopia team/project; the out-of-scope issue must open no episode or
+decision. Run the Temporal workflow twice with the same workflow/admission
+inputs and assert:
 
 ```ts
 expect(snapshot.mode).toBe("shadow");
 expect(snapshot.authority).toBe("read_only");
 expect(snapshot.decisions.filter((x) => x.disposition === "would_dispatch")).toHaveLength(3);
 expect(snapshot.decisions.filter((x) => x.disposition === "held")).toHaveLength(2);
-expect(new Set(snapshot.decisions.map((x) => x.admissionKey)).size).toBe(5);
+expect(new Set(snapshot.decisions.map((x) => x.admissionKeyDigest)).size).toBe(5);
 expect("execute" in fakeLinear).toBe(false);
 expect("github" in shadowFactory).toBe(false);
 expect("runner" in shadowFactory).toBe(false);
 ```
 
-- [x] **Step 2: Run the full server suite**
+- [x] **Step 2: Run the validated server suite**
 
 ```bash
-docker compose -f compose.factory.yaml up -d postgres temporal
 cd server
-npm ci
-npm run migrate
 npm test
 npm run test:integration
 npm run typecheck
 npm run build
 ```
 
-Expected: all unit, contract, integration, recovery, and acceptance tests PASS.
+`npm ci` — **NOT RUN**. The exact lockfile dependencies were already present;
+this was not represented as a green verification result.
+
+`npm run migrate` — **NOT RUN**. Its default target is the non-disposable
+`agentos` database, so running it as part of integration acceptance would
+violate the `agentos_test_*` guard. Each PostgreSQL test instead creates,
+migrates, resets, and removes its own guarded disposable database.
+
+Expected: the recorded unit, contract, integration, recovery, and acceptance
+commands PASS; the two commands above remain explicitly NOT RUN.
 
 - [x] **Step 3: Prove the existing Swift client still passes**
 
@@ -791,9 +802,10 @@ git commit -m "test: verify factory shadow foundation"
 - `npm run test:acceptance` passed: one end-to-end proof used five fixed
   FileCopia candidates, two identical Temporal executions, a disposable
   `agentos_test_*` database, and the injected read-only HTTP API. It recorded
-  three `would_dispatch` and two held decisions, five distinct admission keys,
-  and no `execute`, GitHub, or runner capability.
-- `npm test` passed: 12 files / 71 tests. `npm run test:integration` passed:
+  three `would_dispatch` and two held decisions, five distinct opaque
+  admission-key digests, exact FileCopia candidate requests, no eligible
+  out-of-scope episode, and no `execute`, GitHub, or runner capability.
+- `npm test` passed: 12 files / 72 tests. `npm run test:integration` passed:
   3 files / 12 tests, including PostgreSQL canonical persistence, restart
   recovery (one terminal result and one canonical decision event after a
   worker stop/restart), and the acceptance proof. The integration config runs
@@ -803,11 +815,11 @@ git commit -m "test: verify factory shadow foundation"
   regression, `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift
   test`, passed 123 Swift Testing cases in 15 suites and one XCTest performance
   case.
-- `npm ci` was not repeated because the pinned dependencies were already
-  present. `npm run migrate` was deliberately not run as an integration step:
-  its default target is `agentos`; all database tests instead invoke the
-  guarded helper, which creates and removes a fresh `agentos_test_*` database
-  and refuses non-local or non-isolated targets.
+- **NOT RUN:** `npm ci`, because the pinned dependencies were already present;
+  it is not a passed acceptance command. **NOT RUN:** default-target `npm run
+  migrate`, because it targets `agentos`; all database tests instead invoke
+  the guarded helper, which creates and removes a fresh `agentos_test_*`
+  database and refuses non-local or non-isolated targets.
 - Residual `UNKNOWN` remains fail-closed and represented by a held decision.
   Live Linear authority, a worker host, runner dispatch, GitHub/PR mutation,
   canary activation, capacity activation, merge, deployment, and Done remain

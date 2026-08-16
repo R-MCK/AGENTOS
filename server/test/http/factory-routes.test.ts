@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { createApp } from "../../src/http/app.js";
 import type { CanonicalRecord, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
 import type { AdmissionSnapshot, ControlPlaneEvent, EligibilityEpisode, LinearIssueObservation, ShadowDecision } from "../../src/domain/factory-records.js";
@@ -37,8 +38,9 @@ describe("read-only factory HTTP API", () => {
     expect(response.json().candidates[0]).toMatchObject({ identifier: "FIL-1", title: "Canonical title", hypotheticalSlot: 1 });
     expect(response.json().decisions[0]).toMatchObject({
       disposition: "would_dispatch",
-      admissionKey: "linear:issue-1:1",
     });
+    expect(response.json().decisions[0].admissionKeyDigest).toMatch(/^[a-f0-9]{64}$/);
+    expect(response.json().decisions[0]).not.toHaveProperty("admissionKey");
     expect(response.json()).not.toHaveProperty("description");
     expect(response.json()).not.toHaveProperty("environmentVariables");
     expect(response.json()).not.toHaveProperty("worktree");
@@ -121,10 +123,71 @@ describe("read-only factory HTTP API", () => {
     expect(response.statusCode).toBe(400);
     const safe = await app.inject({ method: "GET", url: "/v1/events" });
     expect(safe.statusCode).toBe(200);
-    expect(safe.json().events[0].payload).toEqual({ issueID: "issue-1", title: "Safe title" });
+    expect(safe.json().events[0].payload).toEqual({
+      issueIDDigest: digest("issue-1"),
+      title: "Safe title",
+    });
+    await app.close();
+  });
+
+  it("bounds long external identifiers and exposes only an opaque admission-key digest", async () => {
+    const longIssueID = `issue-${"x".repeat(4_096)}`;
+    const longDecisionID = `decision-${"y".repeat(4_096)}`;
+    const store = new MemoryFactoryStore();
+    const snapshot = admissionSnapshot({
+      id: admissionSnapshotID(`snapshot-${"z".repeat(4_096)}`),
+      issueID: longIssueID as LinearIssueID,
+      episodeID: episodeID(1),
+    });
+    const decision: ShadowDecision = {
+      id: longDecisionID as ShadowDecisionID,
+      issueID: longIssueID as LinearIssueID,
+      episodeID: episodeID(1),
+      createdAt: isoTimestamp("2026-08-16T10:00:00.000Z"),
+      outcome: "PASS",
+      action: "would_dispatch",
+      hypotheticalSlot: 1,
+      evidenceDigest: "e".repeat(4_096),
+      findings: [],
+    };
+    store.addObservation(issue({ issueID: longIssueID as LinearIssueID, identifier: "FIL-LONG", title: "Safe title" }));
+    store.addSnapshot(snapshot);
+    store.addDecision(decision);
+    store.events.push(
+      event(1, "shadow_decision_recorded", { decisionID: longDecisionID, issueID: longIssueID, episodeID: 1 }),
+      event(2, "admission_snapshot_recorded", { snapshotID: snapshot.id, issueID: longIssueID, episodeID: 1 }),
+    );
+    const app = createApp({ store });
+
+    const response = await app.inject({ method: "GET", url: "/v1/factory/snapshot" });
+    const body = response.json();
+    const events = await app.inject({ method: "GET", url: "/v1/events" });
+
+    expect(response.statusCode).toBe(200);
+    expect(events.statusCode).toBe(200);
+    expect(body.decisions[0]?.admissionKeyDigest).toMatch(/^[a-f0-9]{64}$/);
+    expect(body.decisions[0]).not.toHaveProperty("admissionKey");
+    for (const transport of [body, events.json()]) {
+      expect(JSON.stringify(transport)).not.toContain(longIssueID);
+      expect(JSON.stringify(transport)).not.toContain(longDecisionID);
+      for (const value of stringsIn(transport)) expect(value.length).toBeLessThanOrEqual(501);
+    }
     await app.close();
   });
 });
+
+function* stringsIn(value: unknown): Generator<string> {
+  if (typeof value === "string") {
+    yield value;
+    return;
+  }
+  if (value === null || typeof value !== "object") return;
+  for (const nested of Array.isArray(value) ? value : Object.values(value)) yield* stringsIn(nested);
+}
+
+function digest(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
 
 function event(sequence: number, kind: string, payload: Record<string, unknown>): ControlPlaneEvent {
   return {
