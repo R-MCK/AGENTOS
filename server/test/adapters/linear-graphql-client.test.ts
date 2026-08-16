@@ -230,6 +230,26 @@ describe("Linear GraphQL read adapter", () => {
     expect(result).toMatchObject({ complete: false, error: { kind: "cursor_progress" } });
   });
 
+  it("treats a supplied resume cursor as already seen", async () => {
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls += 1;
+      return calls === 1
+        ? response(page([issueNode], true, "cursor-b"))
+        : response(page([issueNode], true, "cursor-a"));
+    };
+    const adapter = new LinearReadAdapter(new LinearGraphQLClient({ fetch: fetchImpl }));
+
+    const result = await adapter.listCandidates({
+      teamID: "team-filecopia",
+      projectID: "project-filecopia",
+      cursor: "cursor-a",
+    });
+
+    expect(calls).toBe(2);
+    expect(result).toMatchObject({ complete: false, error: { kind: "cursor_progress" } });
+  });
+
   it("marks a poll incomplete when relationships have another page", async () => {
     const fetchImpl = async () => response(page([{
       ...issueNode,

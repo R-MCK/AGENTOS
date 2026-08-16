@@ -89,3 +89,19 @@ Cursor fencing now tracks every non-empty non-null `endCursor` seen during one `
 - Diff check: `git diff --check` — passed.
 
 No other behavior or mutation capability changed.
+
+## Fix Round 3
+
+### Finding addressed
+
+The cursor history now seeds with a non-empty supplied resume cursor. A resumed poll beginning at `cursor-a` and returning `cursor-b`, then `cursor-a`, therefore stops at the repeated cursor with `complete: false` and safe `cursor_progress` classification.
+
+### Evidence
+
+- RED: with the new regression and an unseeded cursor set, the resumed `cursor-a -> cursor-b -> cursor-a` case made 3 requests instead of stopping at 2 (1 failed, 11 passed).
+- GREEN: `cd server && npm test -- linear-graphql-client.test.ts` — 1 test file and 12 tests passed.
+- Full suite: `cd server && npm test` — 8 test files and 50 tests passed.
+- Typecheck/build: `cd server && npm run typecheck && npm run build` — passed.
+- Diff check: `git diff --check` — passed.
+
+No other behavior or mutation capability changed.

@@ -75,7 +75,7 @@ export class LinearGraphQLReadAdapter implements LinearReadAdapter {
   async listCandidates(request: LinearCandidateRequest): Promise<LinearPollResult> {
     const issues: LinearIssueObservation[] = [];
     let cursor = request.cursor ?? null;
-    const seenEndCursors = new Set<string>();
+    const seenEndCursors = new Set<string>(cursor === null ? [] : [cursor]);
 
     if (
       this.configuredScope !== undefined &&
