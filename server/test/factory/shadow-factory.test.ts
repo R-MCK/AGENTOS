@@ -90,6 +90,18 @@ describe("FileCopia shadow factory", () => {
     expect(store.decisions).toHaveLength(1);
   });
 
+  it("owns canonical replay identity when the facts provider returns fresh snapshot IDs", async () => {
+    const linear = new FakeLinearReadAdapter([issue()]);
+    const store = new MemoryFactoryStore();
+    const shadowFactory = factory(linear, store, new FreshIDAdmissionFactsProvider());
+
+    await shadowFactory.evaluateOnce();
+    await shadowFactory.evaluateOnce();
+
+    expect(store.snapshots).toHaveLength(1);
+    expect(store.decisions).toHaveLength(1);
+  });
+
   it("holds UNKNOWN admission facts and does not allocate a hypothetical slot", async () => {
     const linear = new FakeLinearReadAdapter([issue()]);
     const store = new MemoryFactoryStore();
@@ -183,6 +195,16 @@ class FixedAdmissionFactsProvider implements AdmissionFactsProvider {
       checks: this.options.checks ?? [{ name: "policy", outcome: "PASS" }],
       predictedChangedFiles: this.options.pathsByIssue?.[candidate.issueID] ?? [],
     };
+  }
+}
+
+class FreshIDAdmissionFactsProvider extends FixedAdmissionFactsProvider {
+  private count = 0;
+
+  override async freeze(candidate: LinearIssueObservation): Promise<AdmissionSnapshot> {
+    const snapshot = await super.freeze(candidate);
+    this.count += 1;
+    return { ...snapshot, id: admissionSnapshotID(`provider-allocated-${this.count}`) };
   }
 }
 

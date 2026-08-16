@@ -11,7 +11,7 @@ import type {
   LinearIssueObservation,
   ShadowDecision,
 } from "../domain/factory-records.js";
-import { shadowDecisionID, type ISOTimestamp } from "../domain/ids.js";
+import { admissionSnapshotID, shadowDecisionID, type ISOTimestamp } from "../domain/ids.js";
 import { buildShadowSchedule } from "../domain/shadow-scheduler.js";
 import type { FactoryStore } from "../store/factory-store.js";
 import type { AdmissionFactsProvider } from "./admission-facts-provider.js";
@@ -50,6 +50,7 @@ export type ShadowFactoryOptions = Readonly<{
 type ObservedCandidate = Readonly<{
   observation: LinearIssueObservation;
   episodeID: number;
+  admissionKey: string;
   eligibilityStartedAt: ISOTimestamp;
 }>;
 
@@ -123,6 +124,7 @@ export class ShadowFactory {
       observed.push({
         observation: result.observation.value,
         episodeID: episode.id,
+        admissionKey: episode.admissionKey,
         eligibilityStartedAt: episode.startedAt,
       });
     }
@@ -132,7 +134,13 @@ export class ShadowFactory {
   private async freezeCanonicalSnapshot(candidate: ObservedCandidate): Promise<AdmissionSnapshot> {
     const snapshot = await this.options.admissionFacts.freeze(candidate.observation);
     assertSnapshotMatchesCandidate(snapshot, candidate);
-    return (await this.options.store.recordAdmissionSnapshot(snapshot)).value;
+    return (await this.options.store.recordAdmissionSnapshot({
+      ...snapshot,
+      // Admission providers supply facts, not canonical identity. Keeping the
+      // identity under factory control makes replay idempotent even if a
+      // provider allocates a fresh transient snapshot ID for each read.
+      id: admissionSnapshotID(`admission:${candidate.admissionKey}:${candidate.observation.sourceRevision}`),
+    })).value;
   }
 }
 
