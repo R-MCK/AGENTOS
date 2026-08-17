@@ -38,12 +38,24 @@ function compareOptions(left: WorkMapFilterOption, right: WorkMapFilterOption): 
   return left.label.localeCompare(right.label) || left.value.localeCompare(right.value)
 }
 
+const opaqueIdentifier = /^[a-f0-9]{64}$/
+const fallbackLabelByKind: Readonly<Record<WorkMapNodeKind, string>> = {
+  project: "Project", shadow_ticket: "Shadow ticket", task_run: "Task run", agent_attempt: "Agent attempt",
+  gate: "Gate", artifact: "Artifact", runner: "Runner", human_input: "Human input",
+  history_group: "Earlier history", overflow_group: "Additional matching work",
+}
+
+function humanText(value: string): string | null {
+  const trimmed = value.trim()
+  return trimmed && !opaqueIdentifier.test(trimmed) ? trimmed : null
+}
+
 /** Never make an implementation identifier the visible label for a filter option. */
 export function workMapNodeFilterLabel(node: GraphNode): string {
-  const title = node.title.trim()
-  const identifier = node.label.trim()
-  if (!title || title === node.id) return identifier && identifier !== node.id ? identifier : "Unnamed work"
-  return identifier && identifier !== title && identifier !== node.id ? `${title} (${identifier})` : title
+  const title = humanText(node.title)
+  const identifier = humanText(node.label)
+  if (title && identifier && identifier !== title) return `${title} (${identifier})`
+  return title ?? identifier ?? fallbackLabelByKind[node.kind]
 }
 
 function selectedOption(nodes: readonly GraphNode[], id: string | null): WorkMapFilterOption | null {
@@ -63,19 +75,25 @@ export function availableWorkMapEntityOptions(snapshot: WorkMapSnapshot, filter:
   const options = graph.nodes.flatMap(node => {
     if (node.kind !== config.kind) return []
     const candidateFilter = { ...filter, [key]: node.id }
-    const candidateProjection = projectWorkMap(snapshot, candidateFilter, { requestedGroupID: null }, now, {
-      maxNodes: Math.max(DEFAULT_RENDER_BUDGET.maxNodes, snapshot.nodes.length + 1),
-      maxEdges: Math.max(DEFAULT_RENDER_BUDGET.maxEdges, snapshot.edges.length + 1),
-    })
+    const candidateProjection = projectWorkMap(snapshot, candidateFilter, { requestedGroupID: null }, now, DEFAULT_RENDER_BUDGET)
     return candidateProjection.nodeIDs.has(node.id) ? [{ value: node.id, label: workMapNodeFilterLabel(node) }] : []
   })
   if (selected && !options.some(option => option.value === selected.value)) options.push(selected)
   return options.sort(compareOptions)
 }
 
-export function availableWorkMapProjectOptions(snapshot: WorkMapSnapshot): readonly WorkMapFilterOption[] {
-  return createWorkMapGraph(snapshot).nodes
-    .filter(node => node.kind === "project")
-    .map(node => ({ value: node.projectID, label: workMapNodeFilterLabel(node) }))
-    .sort(compareOptions)
+/**
+ * There are normally few projects; each candidate uses the same 250/500 bounded
+ * projection as the renderer, keeping this intersection check predictable.
+ */
+export function availableWorkMapProjectOptions(snapshot: WorkMapSnapshot, filter: WorkMapFilter, now: Date): readonly WorkMapFilterOption[] {
+  const graph = createWorkMapGraph(snapshot)
+  const selected = filter.projectID
+  return graph.nodes.flatMap(node => {
+    if (node.kind !== "project") return []
+    const candidateFilter = { ...filter, projectID: node.projectID }
+    const candidateProjection = projectWorkMap(snapshot, candidateFilter, { requestedGroupID: null }, now, DEFAULT_RENDER_BUDGET)
+    const available = candidateProjection.nodeIDs.has(node.id)
+    return available || node.projectID === selected ? [{ value: node.projectID, label: workMapNodeFilterLabel(node) }] : []
+  }).sort(compareOptions)
 }

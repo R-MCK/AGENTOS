@@ -16,8 +16,7 @@ import { WorkMapResetLayoutDialog } from "./WorkMapResetLayoutDialog"
 export function WorkMapControls({ controller }: { controller: WorkMapController }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const snapshot = controller.sessionState.snapshot?.workMap
-  const now = useMemo(() => new Date(), [])
-  const projectOptions = useMemo(() => snapshot ? availableWorkMapProjectOptions(snapshot) : [], [snapshot])
+  const projectOptions = useMemo(() => snapshot ? availableWorkMapProjectOptions(snapshot, controller.filter, controller.projectionNow) : [], [controller.filter, controller.projectionNow, snapshot])
   const filterForEntityOptions = useMemo(() => {
     const scene = controller.scene
     if (!snapshot || scene.kind !== "project") return controller.filter
@@ -26,8 +25,8 @@ export function WorkMapControls({ controller }: { controller: WorkMapController 
   }, [controller.filter, controller.scene, snapshot])
   const entityOptions = useMemo(() => new Map(workMapEntityFilters.map(config => [
     config.key,
-    snapshot ? availableWorkMapEntityOptions(snapshot, filterForEntityOptions, config.key, now) : [],
-  ])), [filterForEntityOptions, now, snapshot])
+    snapshot ? availableWorkMapEntityOptions(snapshot, filterForEntityOptions, config.key, controller.projectionNow) : [],
+  ])), [controller.projectionNow, filterForEntityOptions, snapshot])
   const activeFilterCount = controller.filter.statuses.size + controller.filter.kinds.size + [
     controller.filter.projectID,
     controller.filter.taskID,

@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen } from "@testing-library/react"
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -77,5 +77,24 @@ describe("WorkMapControls", () => {
     expect(result.current.filter).toMatchObject({ timeRange: "live", projectID: null, taskID: null, agentID: null, runnerID: null, gateID: null })
     expect(result.current.filter.statuses).toEqual(new Set())
     expect(result.current.filter.kinds).toEqual(new Set())
+  })
+
+  it("uses the controller projection clock, not the wall clock, for 24-hour entity availability", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+    const fixture = createWorkMapBudgetFixture()
+    const session = new ControlPlaneSession({
+      loadSnapshot: vi.fn(async () => fixture),
+      events: vi.fn(async after => parseControlPlaneEventPage({ schema: "agentos.control-plane.events", version: 1, after, nextAfter: after, events: [], hasMore: false, gapDetected: false, reconnectRequired: false })),
+    })
+    await session.load()
+    const { result } = renderHook(() => useWorkMapController({ session, storage: storage(), now: () => new Date("2030-01-01T00:00:00.000Z") }))
+    act(() => result.current.updateFilter({ timeRange: "24h" }))
+    render(<WorkMapControls controller={result.current} />)
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }))
+
+    expect(result.current.projectionNow).toEqual(new Date("2030-01-01T00:00:00.000Z"))
+    expect(screen.queryByLabelText("Task")).not.toBeInTheDocument()
+    vi.useRealTimers()
   })
 })

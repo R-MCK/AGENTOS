@@ -71,6 +71,7 @@ function controller(overrides: Partial<WorkMapController> = {}): WorkMapControll
     canResetLayout: false,
     expansion: { requestedGroupID: null },
     filter: { timeRange: "all", query: "", statuses: new Set(), kinds: new Set(), projectID: null, taskID: null, agentID: null, runnerID: null, gateID: null },
+    projectionNow: new Date("2026-08-17T12:00:00.000Z"),
     viewport: { scale: 1, offset: { x: 0, y: 0 } }, viewportPointerAnchor: { x: 0, y: 0 },
     preferences: { reducedMotion: false, increasedContrast: false, reducedTransparency: false },
     status: { code: "loaded", copy: "Current control-plane snapshot." },

@@ -39,6 +39,8 @@ export type WorkMapController = Readonly<{
   canResetLayout: boolean
   expansion: WorkMapProjectionExpansion
   filter: WorkMapFilter
+  /** The exact clock used to calculate the current projection and filter options. */
+  projectionNow: Date
   viewport: WorkMapViewport
   /** True only while the renderer may adapt the initial/recentred project frame to measured stage bounds. */
   isViewportAutoFramed?: boolean
@@ -148,6 +150,11 @@ function sessionStatus(state: ControlPlaneSessionState, layoutStatus: WorkMapLay
   }
 }
 
+/** Re-sample the injected clock only when the inputs that rebuild a projection change. */
+function projectionTimestamp(clock: () => Date, _snapshot: ControlPlaneSessionState["snapshot"], _filter: WorkMapFilter | null, _expansion: WorkMapProjectionExpansion, _budget: WorkMapRenderBudget): Date {
+  return clock()
+}
+
 function useBrowserPreferences(matchMediaOverride?: (query: string) => MediaQueryList): WorkMapBrowserPreferences {
   const query = useMemo(() => matchMediaOverride ?? (typeof window === "undefined" ? undefined : window.matchMedia?.bind(window)), [matchMediaOverride])
   const [preferences, setPreferences] = useState<WorkMapBrowserPreferences>(() => {
@@ -241,8 +248,9 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
     if (!project || (filter.projectID !== null && filter.projectID !== project.projectID)) return null
     return { ...filter, projectID: project.projectID }
   }, [filter, scene, snapshot])
-  const baseProjection = useMemo(() => snapshot && sceneFilter ? projectWorkMap(snapshot.workMap, sceneFilter, { requestedGroupID: null }, nowRef.current(), budget) : emptyProjection, [budget, sceneFilter, snapshot])
-  const projection = useMemo(() => snapshot && sceneFilter ? projectWorkMap(snapshot.workMap, sceneFilter, expansion, nowRef.current(), budget) : emptyProjection, [budget, expansion, sceneFilter, snapshot])
+  const projectionNow = useMemo(() => projectionTimestamp(nowRef.current, snapshot, sceneFilter, expansion, budget), [budget, expansion, sceneFilter, snapshot])
+  const baseProjection = useMemo(() => snapshot && sceneFilter ? projectWorkMap(snapshot.workMap, sceneFilter, { requestedGroupID: null }, projectionNow, budget) : emptyProjection, [budget, projectionNow, sceneFilter, snapshot])
+  const projection = useMemo(() => snapshot && sceneFilter ? projectWorkMap(snapshot.workMap, sceneFilter, expansion, projectionNow, budget) : emptyProjection, [budget, expansion, projectionNow, sceneFilter, snapshot])
   const [layout, setLayout] = useState<WorkMapLayout>(() => ({ positions: {}, pinnedNodeIDs: new Set() }))
 
   useEffect(() => {
@@ -502,7 +510,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   const hasActiveFilters = filter.timeRange !== DEFAULT_WORK_MAP_FILTER.timeRange || filter.query !== "" || filter.statuses.size > 0 || filter.kinds.size > 0 || filter.projectID !== null || filter.taskID !== null || filter.agentID !== null || filter.runnerID !== null || filter.gateID !== null
 
   return {
-    scene, projection, renderedProjection, layout, layoutStatus, selectedNodeID, selectedNode, localFocusNodeID, followedNodeID, followedNode, keyboardFocusedNodeID, hasActiveFilters, canResetLayout: layoutStatus === "paused" || layout.pinnedNodeIDs.size > 0, expansion, filter, viewport, isViewportAutoFramed: viewportAutoFramed, viewportPointerAnchor, preferences,
+    scene, projection, renderedProjection, layout, layoutStatus, selectedNodeID, selectedNode, localFocusNodeID, followedNodeID, followedNode, keyboardFocusedNodeID, hasActiveFilters, canResetLayout: layoutStatus === "paused" || layout.pinnedNodeIDs.size > 0, expansion, filter, projectionNow, viewport, isViewportAutoFramed: viewportAutoFramed, viewportPointerAnchor, preferences,
     status: sessionStatus(currentSession, layoutStatus), sessionState: currentSession,
     select, establishKeyboardFocus, moveSelection, focus, focusProject, showFullProject, handleEscape, setFilter: setFilterAndPersist, updateFilter, clearFilters,
     setViewport, panViewport, zoomViewport, recordViewportPointerAnchor, recenterViewport, frameViewport, pin, unpin, followSelected, stopFollowing, checkpointLayout, applyConfirmedLayout, resetLayout,
