@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
+import { userEvent } from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
 import { createShadowControlPlaneFixture } from "@/data/control-plane-fixtures"
@@ -14,8 +15,8 @@ function controller(overrides: Partial<WorkMapController> = {}): WorkMapControll
     scene: { kind: "project", projectNodeID: project.id }, projection, renderedProjection: projection,
     layout: { positions: { [project.id]: { x: 0, y: 0 }, [ticket.id]: { x: 100, y: 0 } }, pinnedNodeIDs: new Set() }, layoutStatus: "ready",
     selectedNodeID: ticket.id, selectedNode: ticket, localFocusNodeID: null, followedNodeID: null, followedNode: null, keyboardFocusedNodeID: ticket.id,
-    hasActiveFilters: false, canResetLayout: true, expansion: { requestedGroupID: null }, filter: { timeRange: "all", query: "", statuses: new Set(), kinds: new Set(), projectID: null, taskID: null, agentID: null, runnerID: null, gateID: null }, viewport: { scale: 1, offset: { x: 0, y: 0 } }, preferences: { reducedMotion: true, increasedContrast: false, reducedTransparency: false }, status: { code: "loaded", copy: "Current control-plane snapshot." }, sessionState: { status: "loaded", snapshot: createShadowControlPlaneFixture(), confirmedSequence: 1, reconnectRequired: false, reason: null },
-    select: vi.fn(), establishKeyboardFocus: vi.fn(), moveSelection: vi.fn(() => true), focus: vi.fn(() => true), focusProject: vi.fn(() => true), showFullProject: vi.fn(), handleEscape: vi.fn(), setFilter: vi.fn(), updateFilter: vi.fn(), clearFilters: vi.fn(), setViewport: vi.fn(), panViewport: vi.fn(), zoomViewport: vi.fn(), recenterViewport: vi.fn(), pin: vi.fn(), unpin: vi.fn(), followSelected: vi.fn(), stopFollowing: vi.fn(), checkpointLayout: vi.fn(), resetLayout: vi.fn(), syncSession: vi.fn(), retry: vi.fn(async () => undefined),
+    hasActiveFilters: false, canResetLayout: true, expansion: { requestedGroupID: null }, filter: { timeRange: "all", query: "", statuses: new Set(), kinds: new Set(), projectID: null, taskID: null, agentID: null, runnerID: null, gateID: null }, viewport: { scale: 1, offset: { x: 0, y: 0 } }, viewportPointerAnchor: { x: 0, y: 0 }, preferences: { reducedMotion: true, increasedContrast: false, reducedTransparency: false }, status: { code: "loaded", copy: "Current control-plane snapshot." }, sessionState: { status: "loaded", snapshot: createShadowControlPlaneFixture(), confirmedSequence: 1, reconnectRequired: false, reason: null },
+    select: vi.fn(), establishKeyboardFocus: vi.fn(), moveSelection: vi.fn(() => true), focus: vi.fn(() => true), focusProject: vi.fn(() => true), showFullProject: vi.fn(), handleEscape: vi.fn(), setFilter: vi.fn(), updateFilter: vi.fn(), clearFilters: vi.fn(), setViewport: vi.fn(), panViewport: vi.fn(), zoomViewport: vi.fn(), recordViewportPointerAnchor: vi.fn(), recenterViewport: vi.fn(), pin: vi.fn(), unpin: vi.fn(), followSelected: vi.fn(), stopFollowing: vi.fn(), checkpointLayout: vi.fn(), resetLayout: vi.fn(), syncSession: vi.fn(), retry: vi.fn(async () => undefined),
     ...overrides,
   }
 }
@@ -100,6 +101,36 @@ describe("Work Map interactions", () => {
     expect(value.checkpointLayout).toHaveBeenLastCalledWith(expect.objectContaining({ [ticket.id]: { x: 100, y: 0 } }))
   })
 
+  it("caps release velocity in scene points after applying the viewport scale", () => {
+    const value = controller({ preferences: { reducedMotion: false, increasedContrast: false, reducedTransparency: false }, viewport: { offset: { x: 0, y: 0 }, scale: 2 } })
+    render(<WorkMapView controller={value} />)
+    const node = screen.getByRole("button", { name: /shadow ticket: held work/i })
+    pointer(node, "pointerdown", { button: 0, isPrimary: true, pointerId: 16, clientX: 0, clientY: 0 })
+    pointer(node, "pointermove", { isPrimary: true, pointerId: 16, clientX: 1000, clientY: 0 })
+    pointer(node, "pointerup", { isPrimary: true, pointerId: 16, clientX: 1400, clientY: 0 })
+    expect(vi.mocked(value.checkpointLayout).mock.calls.at(-1)?.[0][ticket.id]!.x).toBeLessThan(310)
+  })
+
+  it("uses the last graph pointer anchor for toolbar zoom and immediately settles under Reduced Motion", () => {
+    let value: WorkMapController
+    const recordViewportPointerAnchor = vi.fn((anchor: { x: number; y: number }) => { (value as unknown as { viewportPointerAnchor: { x: number; y: number } }).viewportPointerAnchor = anchor })
+    value = controller({ recordViewportPointerAnchor })
+    render(<WorkMapView controller={value} />)
+    const viewport = screen.getByTestId("work-map-stage").parentElement!
+    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue({ x: 100, y: 50, left: 100, top: 50, right: 500, bottom: 450, width: 400, height: 400, toJSON: () => ({}) })
+    pointer(viewport, "pointermove", { isPrimary: true, pointerId: 17, clientX: 280, clientY: 300 })
+    expect(recordViewportPointerAnchor).toHaveBeenLastCalledWith({ x: -20, y: 50 })
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }))
+    expect(value.zoomViewport).toHaveBeenLastCalledWith(1.1, { x: -20, y: 50 })
+
+    const node = screen.getByRole("button", { name: /shadow ticket: held work/i })
+    pointer(node, "pointerdown", { button: 0, isPrimary: true, pointerId: 18, clientX: 280, clientY: 300 })
+    pointer(node, "pointermove", { isPrimary: true, pointerId: 18, clientX: 300, clientY: 300 })
+    const countBeforeRelease = vi.mocked(value.checkpointLayout).mock.calls.length
+    pointer(node, "pointerup", { isPrimary: true, pointerId: 18, clientX: 320, clientY: 300 })
+    expect(value.checkpointLayout).toHaveBeenCalledTimes(countBeforeRelease)
+  })
+
   it("clears cancelled or lost captures without suppressing a later click or applying release inertia", () => {
     const value = controller()
     render(<WorkMapView controller={value} />)
@@ -151,12 +182,30 @@ describe("Work Map interactions", () => {
     expect(paused.resetLayout).toHaveBeenCalledOnce()
   })
 
-  it("keeps natural Tab order and restores the invoking node after an exact Escape unwind", () => {
+  it("offers visible follow and stop controls for the selected node", () => {
+    const value = controller()
+    const { rerender } = render(<WorkMapView controller={value} />)
+    fireEvent.click(screen.getByRole("button", { name: "Follow selected node" }))
+    expect(value.followSelected).toHaveBeenCalledOnce()
+    const following = controller({ followedNodeID: ticket.id, followedNode: ticket })
+    rerender(<WorkMapView controller={following} />)
+    fireEvent.click(screen.getByRole("button", { name: "Stop following" }))
+    expect(following.stopFollowing).toHaveBeenCalledOnce()
+  })
+
+  it("keeps natural Tab traversal, restores context-menu focus, and restores the invoking node after exact Escape", async () => {
     const value = controller()
     const requestFrame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { callback(0); return 1 })
+    const user = userEvent.setup()
     render(<WorkMapView controller={value} />)
     const nodes = screen.getAllByRole("button", { name: /(?:project|shadow ticket):/i })
     expect(nodes.map(node => node.getAttribute("data-work-map-node-id"))).toEqual([project.id, ticket.id])
+    nodes[0]!.focus()
+    await user.tab()
+    expect(document.activeElement).toBe(nodes[1])
+    fireEvent.contextMenu(nodes[1]!)
+    await user.click(screen.getByRole("menuitem", { name: "Inspect" }))
+    expect(nodes[1]).toHaveFocus()
     nodes[1]!.focus()
     fireEvent.keyDown(nodes[1]!, { key: "Escape" })
     expect(value.handleEscape).toHaveBeenCalledOnce()

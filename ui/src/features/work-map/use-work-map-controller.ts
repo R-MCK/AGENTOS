@@ -40,6 +40,7 @@ export type WorkMapController = Readonly<{
   expansion: WorkMapProjectionExpansion
   filter: WorkMapFilter
   viewport: WorkMapViewport
+  viewportPointerAnchor: WorkMapPoint
   preferences: WorkMapBrowserPreferences
   status: Readonly<{ code: WorkMapStatusCode; copy: string }>
   sessionState: ControlPlaneSessionState
@@ -56,6 +57,7 @@ export type WorkMapController = Readonly<{
   setViewport(viewport: WorkMapViewport): void
   panViewport(translation: WorkMapPoint): void
   zoomViewport(factor: number, anchor?: WorkMapPoint): void
+  recordViewportPointerAnchor(anchor: WorkMapPoint): void
   recenterViewport(): void
   pin(nodeID: string): void
   unpin(nodeID: string): void
@@ -220,6 +222,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   const [projectViewports, setProjectViewports] = useState<Readonly<Record<string, WorkMapViewport>>>(initialPreferences.projectViewports)
   const initialViewport = initialPreferences.constellationViewport
   const [viewport, setViewportState] = useState<WorkMapViewport>(initialViewport)
+  const [viewportPointerAnchor, setViewportPointerAnchor] = useState<WorkMapPoint>({ x: 0, y: 0 })
   const [layoutStatus, setLayoutStatus] = useState<WorkMapLayoutStatus>("ready")
   const checkpoints = useRef<Record<string, Readonly<Record<string, WorkMapPoint>>>>({})
   const lastFinite = useRef<WorkMapLayout>({ positions: {}, pinnedNodeIDs: new Set() })
@@ -395,6 +398,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   }, [persistViewport])
   const panViewport = useCallback((translation: WorkMapPoint) => setViewport(viewportAfterPan(viewport, translation)), [setViewport, viewport])
   const zoomViewport = useCallback((factor: number, anchor: WorkMapPoint = { x: 0, y: 0 }) => setViewport(viewportAfterZoom(viewport, factor, anchor)), [setViewport, viewport])
+  const recordViewportPointerAnchor = useCallback((anchor: WorkMapPoint) => { if (isFinitePoint(anchor)) setViewportPointerAnchor(anchor) }, [])
   const recenterViewport = useCallback(() => setViewport(DEFAULT_WORK_MAP_VIEWPORT), [setViewport])
 
   const pin = useCallback((nodeID: string) => {
@@ -454,10 +458,10 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   const hasActiveFilters = filter.timeRange !== DEFAULT_WORK_MAP_FILTER.timeRange || filter.query !== "" || filter.statuses.size > 0 || filter.kinds.size > 0 || filter.projectID !== null || filter.taskID !== null || filter.agentID !== null || filter.runnerID !== null || filter.gateID !== null
 
   return {
-    scene, projection, renderedProjection, layout, layoutStatus, selectedNodeID, selectedNode, localFocusNodeID, followedNodeID, followedNode, keyboardFocusedNodeID, hasActiveFilters, canResetLayout: layoutStatus === "paused" || layout.pinnedNodeIDs.size > 0, expansion, filter, viewport, preferences,
+    scene, projection, renderedProjection, layout, layoutStatus, selectedNodeID, selectedNode, localFocusNodeID, followedNodeID, followedNode, keyboardFocusedNodeID, hasActiveFilters, canResetLayout: layoutStatus === "paused" || layout.pinnedNodeIDs.size > 0, expansion, filter, viewport, viewportPointerAnchor, preferences,
     status: sessionStatus(currentSession, layoutStatus), sessionState: currentSession,
     select, establishKeyboardFocus, moveSelection, focus, focusProject, showFullProject, handleEscape, setFilter: setFilterAndPersist, updateFilter, clearFilters,
-    setViewport, panViewport, zoomViewport, recenterViewport, pin, unpin, followSelected, stopFollowing, checkpointLayout, resetLayout,
+    setViewport, panViewport, zoomViewport, recordViewportPointerAnchor, recenterViewport, pin, unpin, followSelected, stopFollowing, checkpointLayout, resetLayout,
     syncSession, retry,
   }
 }

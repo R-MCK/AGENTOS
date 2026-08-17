@@ -59,9 +59,10 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
     if (active.kind === "drag" && active.dragged) suppressNextClick(active.nodeID)
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     if (active.kind === "drag" && active.nodeID && active.dragged) {
-      const translation = { x: active.lastClient.x - active.startClient.x, y: active.lastClient.y - active.startClient.y }
+      const scale = controller.viewport.scale
+      const translation = { x: (active.lastClient.x - active.startClient.x) / scale, y: (active.lastClient.y - active.startClient.y) / scale }
       const releaseClient = pointAt(event.clientX, event.clientY)
-      const velocity = releaseVelocity(translation, { x: releaseClient.x - active.startClient.x, y: releaseClient.y - active.startClient.y })
+      const velocity = releaseVelocity(translation, { x: (releaseClient.x - active.startClient.x) / scale, y: (releaseClient.y - active.startClient.y) / scale })
       if (!controller.preferences.reducedMotion) {
         const current = controller.layout.positions[active.nodeID]
         const target = current ? { x: current.x + velocity.x, y: current.y + velocity.y } : null
@@ -86,19 +87,22 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
   const onNodePointerDown = useCallback((nodeID: string, event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.isPrimary === false || event.button !== 0 || gesture.current) return
     const client = pointAt(event.clientX, event.clientY)
+    controller.recordViewportPointerAnchor(client)
     const startScene = scenePointFromClient(client, controller.viewport)
     gesture.current = { pointerID: event.pointerId, kind: "drag", nodeID, startClient: client, startScene, startViewport: controller.viewport, startPositions: controller.layout.positions, lastClient: client, dragged: false }
     event.currentTarget.setPointerCapture?.(event.pointerId)
     if (event.pointerType === "touch") event.preventDefault()
-  }, [controller.layout.positions, controller.viewport, pointAt])
+  }, [controller, pointAt])
   const onPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (event.isPrimary === false || event.button !== 0 || gesture.current || (event.target as Element).closest("[data-work-map-node-id]")) return
     const client = pointAt(event.clientX, event.clientY)
+    controller.recordViewportPointerAnchor(client)
     gesture.current = { pointerID: event.pointerId, kind: "pan", nodeID: null, startClient: client, startScene: scenePointFromClient(client, controller.viewport), startViewport: controller.viewport, startPositions: controller.layout.positions, lastClient: client, dragged: false }
     event.currentTarget.setPointerCapture?.(event.pointerId)
     if (event.pointerType === "touch") event.preventDefault()
-  }, [controller.layout.positions, controller.viewport, pointAt])
+  }, [controller, pointAt])
   const onPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement | HTMLButtonElement>) => {
+    if (event.isPrimary !== false) controller.recordViewportPointerAnchor(pointAt(event.clientX, event.clientY))
     const active = gesture.current
     if (!active || active.pointerID !== event.pointerId) return
     const client = pointAt(event.clientX, event.clientY)
@@ -125,7 +129,9 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
   }, [finishGesture])
   const onWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
     event.preventDefault()
-    controller.zoomViewport(Math.exp(-event.deltaY * 0.001), pointAt(event.clientX, event.clientY))
+    const anchor = pointAt(event.clientX, event.clientY)
+    controller.recordViewportPointerAnchor(anchor)
+    controller.zoomViewport(Math.exp(-event.deltaY * 0.001), anchor)
   }, [controller, pointAt])
   const onNodeClick = useCallback((nodeID: string, event: React.MouseEvent<HTMLButtonElement>) => {
     // Browsers dispatch click after pointerup; a completed drag must not select.

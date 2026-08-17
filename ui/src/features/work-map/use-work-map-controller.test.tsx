@@ -85,6 +85,15 @@ describe("useWorkMapController", () => {
     expect(result.current.layout.positions[project.id]).toEqual(expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }))
   })
 
+  it("retains only a finite transient viewport pointer anchor for graph toolbar zoom", async () => {
+    const { result } = await loadedController()
+    expect(result.current.viewportPointerAnchor).toEqual({ x: 0, y: 0 })
+    act(() => result.current.recordViewportPointerAnchor({ x: 48, y: -22 }))
+    expect(result.current.viewportPointerAnchor).toEqual({ x: 48, y: -22 })
+    act(() => result.current.recordViewportPointerAnchor({ x: Number.NaN, y: 0 }))
+    expect(result.current.viewportPointerAnchor).toEqual({ x: 48, y: -22 })
+  })
+
   it("stops follow before checkpointing a pinned manual layout", async () => {
     const { result } = await loadedController()
     const project = result.current.projection.nodes.find(node => node.kind === "project")!

@@ -71,11 +71,11 @@ function controller(overrides: Partial<WorkMapController> = {}): WorkMapControll
     canResetLayout: false,
     expansion: { requestedGroupID: null },
     filter: { timeRange: "all", query: "", statuses: new Set(), kinds: new Set(), projectID: null, taskID: null, agentID: null, runnerID: null, gateID: null },
-    viewport: { scale: 1, offset: { x: 0, y: 0 } },
+    viewport: { scale: 1, offset: { x: 0, y: 0 } }, viewportPointerAnchor: { x: 0, y: 0 },
     preferences: { reducedMotion: false, increasedContrast: false, reducedTransparency: false },
     status: { code: "loaded", copy: "Current control-plane snapshot." },
     sessionState: { status: "loaded", snapshot: confirmedSnapshot, confirmedSequence: confirmedSnapshot.cursor.sequence, reconnectRequired: false, reason: null },
-    select: vi.fn(), establishKeyboardFocus: vi.fn(), moveSelection: vi.fn(), focus: vi.fn(), focusProject: vi.fn(), showFullProject: vi.fn(), handleEscape: vi.fn(), setFilter: vi.fn(), updateFilter: vi.fn(), clearFilters: vi.fn(), setViewport: vi.fn(), panViewport: vi.fn(), zoomViewport: vi.fn(), recenterViewport: vi.fn(), pin: vi.fn(), unpin: vi.fn(), followSelected: vi.fn(), stopFollowing: vi.fn(), checkpointLayout: vi.fn(), resetLayout: vi.fn(), syncSession: vi.fn(), retry: vi.fn().mockResolvedValue(undefined),
+    select: vi.fn(), establishKeyboardFocus: vi.fn(), moveSelection: vi.fn(), focus: vi.fn(), focusProject: vi.fn(), showFullProject: vi.fn(), handleEscape: vi.fn(), setFilter: vi.fn(), updateFilter: vi.fn(), clearFilters: vi.fn(), setViewport: vi.fn(), panViewport: vi.fn(), zoomViewport: vi.fn(), recordViewportPointerAnchor: vi.fn(), recenterViewport: vi.fn(), pin: vi.fn(), unpin: vi.fn(), followSelected: vi.fn(), stopFollowing: vi.fn(), checkpointLayout: vi.fn(), resetLayout: vi.fn(), syncSession: vi.fn(), retry: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   }
 }
