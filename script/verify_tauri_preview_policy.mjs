@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// Fail-closed static policy checks for the Tauri preview. This deliberately
-// examines application-owned source/artifacts only; it is not a claim to
-// inspect framework IPC inside Tauri's compiled executable or live traffic.
+// Fail-closed static policy checks for the Tauri preview. Production source is
+// a bounded language: no transport identifiers, dynamic imports/code creation,
+// or computed global access. This examines application-owned source/artifacts,
+// not framework IPC in Tauri's compiled executable or live network traffic.
 
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(scriptDir, "..");
@@ -22,13 +24,14 @@ const forbiddenIdentifiers = new Set([
   "invoke",
   "__TAURI_INTERNALS__",
 ]);
-const sourceExtensions = new Set([".ts", ".tsx"]);
+const sourceExtensions = new Set([".ts", ".tsx", ".js", ".jsx"]);
 const tauriSurfaceExtensions = new Set([".rs", ".toml", ".json", ".yaml", ".yml"]);
 const artifactExtensions = new Set([".js", ".mjs", ".cjs", ".html", ".css"]);
 
-const credentialAssignment = /\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|private[_-]?key|password)\b\s*(?::\s*[^=;\n\x22\x27\x60]+)?\s*[:=]\s*[\x22\x27\x60][^\x22\x27\x60\s]{8,}/i;
-const recognizableCredential = /(?:Bearer\s+[A-Za-z0-9._~-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:^|[^A-Za-z0-9_])(?:ghp_|github_pat_|sk-(?:proj-)?|rk-|pk_live_|xox[baprs]-)[A-Za-z0-9_=-]{8,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
-const artifactTransport = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|invoke|__TAURI_INTERNALS__)\b|@tauri-apps(?:\/|["\x27])/;
+const secretIdentifier = /^(?:api[_-]?key|access[_-]?token|client[_-]?secret|private[_-]?key|password)$/i;
+const credentialLexical = /(?:\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|private[_-]?key|password)\b|\bbearer\s+[A-Za-z0-9._~-]{8,}|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:^|[^A-Za-z0-9_])(?:ghp_|github_pat_|sk-(?:proj-)?|rk-|pk_live_|xox[baprs]-)[A-Za-z0-9_=-]{8,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/i;
+const artifactCredential = /(?:\bbearer\s+[A-Za-z0-9._~-]{8,}|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:^|[^A-Za-z0-9_])(?:ghp_|github_pat_|sk-(?:proj-)?|rk-|pk_live_|xox[baprs]-)[A-Za-z0-9_=-]{8,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/i;
+const globalRoots = new Set(["window", "globalThis", "self"]);
 const allowedArtifactOrigins = new Set([
   "https://react.dev/errors/",
   "https://base-ui.com/production-error",
@@ -42,6 +45,7 @@ const allowedArtifactOrigins = new Set([
   "http://[${e}]",
   "http://[${n.value}]",
 ]);
+const allowedArtifactOriginTemplates = new Set(["`http://[${e}]`", "`http://[${n.value}]`"]);
 
 function fail(message) {
   throw new Error(message);
@@ -67,26 +71,72 @@ function isProductionUiSource(file) {
 }
 
 function assertNoCredentials(text, label) {
-  if (credentialAssignment.test(text) || recognizableCredential.test(text)) {
+  if (credentialLexical.test(text)) {
     fail(`${label} contains an embedded credential pattern`);
   }
 }
 
+function assertNoArtifactCredentials(text, label) {
+  if (artifactCredential.test(text)) fail(`${label} contains an embedded credential pattern`);
+}
+
 function staticString(node) {
-  if (ts.isStringLiteralLike(node)) return node.text;
-  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-    const left = staticString(node.left);
-    const right = staticString(node.right);
+  const value = unwrapExpression(node);
+  if (ts.isStringLiteralLike(value)) return value.text;
+  if (ts.isTemplateExpression(value)) {
+    let text = value.head.text;
+    for (const span of value.templateSpans) {
+      const interpolation = staticString(span.expression);
+      if (interpolation === null) return null;
+      text += interpolation + span.literal.text;
+    }
+    return text;
+  }
+  if (ts.isBinaryExpression(value) && value.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = staticString(value.left);
+    const right = staticString(value.right);
     return left === null || right === null ? null : left + right;
+  }
+  if (ts.isCallExpression(value) && ts.isPropertyAccessExpression(value.expression) && value.expression.name.text === "join" && ts.isArrayLiteralExpression(unwrapExpression(value.expression.expression))) {
+    const separator = value.arguments.length === 0 ? "," : staticString(value.arguments[0]);
+    const items = unwrapExpression(value.expression.expression).elements.map(item => ts.isSpreadElement(item) ? null : staticString(item));
+    return separator === null || items.some(item => item === null) ? null : items.join(separator);
   }
   return null;
 }
 
-function assertNoTransportReferences(text, label) {
-  const source = ts.createSourceFile(label, text, ts.ScriptTarget.Latest, true, label.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+function unwrapExpression(node) {
+  let value = node;
+  while (ts.isParenthesizedExpression(value) || ts.isAsExpression(value) || ts.isTypeAssertionExpression(value) || ts.isNonNullExpression(value) || ts.isSatisfiesExpression(value)) value = value.expression;
+  return value;
+}
+
+function identifierText(node) {
+  return ts.isIdentifier(node) || ts.isStringLiteralLike(node) ? node.text : null;
+}
+
+function rootIdentifier(node) {
+  const value = unwrapExpression(node);
+  return ts.isIdentifier(value) ? value.text : null;
+}
+
+function assertNoTransportReferences(text, label, scriptKind, boundedSource = true) {
+  const source = ts.createSourceFile(label, text, ts.ScriptTarget.Latest, true, scriptKind);
   const visit = (node) => {
     if (ts.isStringLiteralLike(node) && node.text.startsWith("@tauri-apps/")) {
       fail(`${label} imports a Tauri transport API`);
+    }
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) fail(`${label} contains a dynamic import expression`);
+    if (boundedSource && ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "Function") fail(`${label} creates dynamic code with Function`);
+    if (boundedSource && ts.isIdentifier(node) && ["eval", "Function", "Reflect", "WebAssembly"].includes(node.text)) fail(`${label} references a dynamic-code primitive ${node.text}`);
+    if (boundedSource && ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "String" && ["fromCharCode", "raw"].includes(node.name.text)) {
+      fail(`${label} references a string-construction primitive`);
+    }
+    if (boundedSource && ts.isVariableDeclaration(node) && node.initializer && globalRoots.has(rootIdentifier(node.initializer))) {
+      fail(`${label} aliases a global root`);
+    }
+    if (ts.isElementAccessExpression(node) && globalRoots.has(rootIdentifier(node.expression))) {
+      fail(`${label} uses computed global access`);
     }
     if (ts.isPropertyAccessExpression(node) && forbiddenIdentifiers.has(node.name.text)) {
       fail(`${label} references forbidden transport property ${node.name.text}`);
@@ -97,26 +147,26 @@ function assertNoTransportReferences(text, label) {
     if (ts.isIdentifier(node) && forbiddenIdentifiers.has(node.text)) {
       fail(`${label} references forbidden transport identifier ${node.text}`);
     }
+    if (boundedSource && ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && secretIdentifier.test(node.name.text)) fail(`${label} declares a secret-like identifier`);
+    if (boundedSource && ts.isPropertyAssignment(node) && secretIdentifier.test(identifierText(node.name) ?? "")) fail(`${label} declares a secret-like property`);
+    if (boundedSource && (ts.isPropertyDeclaration(node) || ts.isPropertySignature(node)) && secretIdentifier.test(identifierText(node.name) ?? "")) fail(`${label} declares a secret-like property`);
+    if (boundedSource && ts.isBindingElement(node) && ts.isIdentifier(node.name) && secretIdentifier.test(node.name.text)) fail(`${label} binds a secret-like identifier`);
+    if (boundedSource && ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      const target = ts.isIdentifier(node.left) ? node.left.text : ts.isPropertyAccessExpression(node.left) ? node.left.name.text : null;
+      if (target !== null && secretIdentifier.test(target)) fail(`${label} assigns a secret-like identifier`);
+    }
     ts.forEachChild(node, visit);
   };
   visit(source);
 }
 
 function assertCapabilitiesDirectory(capabilitiesDir) {
-  const expected = path.resolve(capabilitiesDir, "default.json");
-  const files = [];
-  const visit = (entry) => {
-    const stat = fs.lstatSync(entry);
-    if (stat.isSymbolicLink()) fail(`${entry} must not be a symlink in a fail-closed policy scan`);
-    if (stat.isDirectory()) {
-      for (const child of fs.readdirSync(entry, { withFileTypes: true })) visit(path.join(entry, child.name));
-    } else if (stat.isFile()) {
-      files.push(entry);
-    }
-  };
-  visit(path.resolve(capabilitiesDir));
-  files.sort();
-  if (files.length !== 1 || files[0] !== expected) fail("capabilities directory must contain exactly default.json and no other regular file");
+  const directory = path.resolve(capabilitiesDir);
+  const entries = fs.readdirSync(directory);
+  if (entries.length !== 1 || entries[0] !== "default.json") fail("capabilities directory must contain only default.json");
+  const defaultPath = path.join(directory, "default.json");
+  const stat = fs.lstatSync(defaultPath);
+  if (!stat.isFile() || stat.isSymbolicLink()) fail("capabilities/default.json must be one regular non-symlink file");
 }
 
 function assertAllowedArtifactOrigins(text, label) {
@@ -124,6 +174,27 @@ function assertAllowedArtifactOrigins(text, label) {
   if (origins.some(origin => !allowedArtifactOrigins.has(origin))) {
     fail(`${label} contains a non-allow-listed remote origin`);
   }
+}
+
+function assertStaticArtifactOrigins(source, label) {
+  const visit = (node) => {
+    const value = staticString(node);
+    if (value !== null) assertAllowedArtifactOrigins(value, label);
+    if (ts.isTemplateExpression(node) && /^https?:\/\//.test(node.head.text) && !allowedArtifactOriginTemplates.has(node.getText(source))) {
+      fail(`${label} contains a dynamically constructed remote origin`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+}
+
+function assertArtifactJavaScript(text, label) {
+  const source = ts.createSourceFile(label, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  // Bundled framework internals may use reflection. The bounded source grammar
+  // above forbids application use; artifact parsing still rejects transport,
+  // computed global access, dynamic imports, and evaluated remote origins.
+  assertNoTransportReferences(text, label, ts.ScriptKind.JS, false);
+  assertStaticArtifactOrigins(source, label);
 }
 
 function assertFails(label, check) {
@@ -141,18 +212,37 @@ function selfTest() {
     "globalThis['fe' + 'tch']('/v1/control-plane/snapshot')",
     "window.fetch?.('/v1/control-plane/snapshot')",
     "const request = globalThis.fetch; request('/v1/control-plane/snapshot')",
+    "const g = globalThis; g['fetch']('/v1/control-plane/snapshot')",
+    "const { fetch: request } = globalThis; request('/v1/control-plane/snapshot')",
+    "self['localStorage']",
     "new window['WebSocket']('ws://localhost:5173')",
     "new EventSource('/v1/control-plane/events')",
     "new XMLHttpRequest()",
     "import { invoke as call } from '@tauri-apps/api/core'",
     "await import('@tauri-apps/api/core')",
-  ]) assertFails("a transport reference", () => assertNoTransportReferences(sample, "fixture.ts"));
+    "await import(['@tauri-apps', 'api'].join('/'))",
+    "eval('fetch')",
+    "new Function('return fetch')",
+    "Reflect.get(globalThis, 'fetch')",
+    "String.fromCharCode(102)",
+    "String.raw`fetch`",
+    "WebAssembly.compile(new Uint8Array())",
+  ]) assertFails("a transport or dynamic-code reference", () => assertNoTransportReferences(sample, "fixture.ts", ts.ScriptKind.TS));
 
-  assertNoTransportReferences('const note = "fetch"; // globalThis["fetch"]', "comment-only.ts");
+  assertNoTransportReferences('const note = "fetch"; // globalThis["fetch"]\nwindow.localStorage.getItem("preview")\nwindow.location.hash\nwindow.history.replaceState(null, "", "#/")', "comment-only.ts", ts.ScriptKind.TS);
   if (isProductionUiSource("App.test.tsx")) fail("self-test did not exclude a test file");
+  if (isProductionUiSource("legacy.jsx") === false) fail("self-test did not include JSX source");
+  assertFails("a TypeScript concatenated credential", () => assertNoTransportReferences('const apiKey = "redacted" + "-value";', "fixture.ts", ts.ScriptKind.TS));
+  assertFails("a secret-like property", () => assertNoTransportReferences('const value = { access_token: "redacted-value" };', "fixture.ts", ts.ScriptKind.TS));
   assertFails("a Rust credential sample", () => assertNoCredentials('const API_KEY: &str = "redacted-test-value";', "fixture.rs"));
+  assertFails("a case-insensitive bearer sample", () => assertNoCredentials('const note = "BEARER redacted-token";', "fixture.rs"));
+  assertFails("a JWT-shaped sample", () => assertNoCredentials('const note = "eyJabcdefgh.abcdefgh.abcdefgh";', "fixture.rs"));
   assertAllowedArtifactOrigins('const endpoint = `http://[${e}]`;', "vendor.js");
   assertFails("a bracketed IPv6 endpoint", () => assertAllowedArtifactOrigins('const endpoint = "http://[2001:db8::1]/";', "fixture.js"));
+  assertFails("an array-joined remote origin", () => assertArtifactJavaScript('const endpoint = ["https:", "", "example.invalid"].join("/");', "fixture.js"));
+  assertFails("an escaped remote origin", () => assertArtifactJavaScript('const endpoint = "\\x68\\x74\\x74\\x70\\x73://example.invalid";', "fixture.js"));
+  assertFails("a template remote origin", () => assertArtifactJavaScript('const host = "example.invalid"; const endpoint = `https://${host}`;', "fixture.js"));
+  assertFails("a dynamic import URL", () => assertArtifactJavaScript('import("https://example.invalid/module.js")', "fixture.js"));
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "agentos-tauri-policy-"));
   try {
@@ -160,6 +250,12 @@ function selfTest() {
     assertCapabilitiesDirectory(tempDir);
     fs.writeFileSync(path.join(tempDir, "unexpected.TOML"), "");
     assertFails("an extra capability file", () => assertCapabilitiesDirectory(tempDir));
+    fs.rmSync(path.join(tempDir, "unexpected.TOML"));
+    fs.mkdirSync(path.join(tempDir, "nested"));
+    assertFails("a nested capability directory", () => assertCapabilitiesDirectory(tempDir));
+    fs.rmSync(path.join(tempDir, "nested"), { recursive: true });
+    const fifoPath = path.join(tempDir, "unexpected.fifo");
+    if (spawnSync("mkfifo", [fifoPath]).status === 0) assertFails("a FIFO capability entry", () => assertCapabilitiesDirectory(tempDir));
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -172,7 +268,7 @@ function main() {
   if (mode === "source") {
     for (const file of regularFiles(paths, sourceExtensions).filter(isProductionUiSource)) {
       const text = fs.readFileSync(file, "utf8");
-      assertNoTransportReferences(text, file);
+      assertNoTransportReferences(text, file, file.endsWith(".tsx") ? ts.ScriptKind.TSX : file.endsWith(".jsx") ? ts.ScriptKind.JSX : file.endsWith(".js") ? ts.ScriptKind.JS : ts.ScriptKind.TS);
       assertNoCredentials(text, file);
     }
     return;
@@ -184,9 +280,9 @@ function main() {
   if (mode === "artifact") {
     for (const file of regularFiles(paths, artifactExtensions)) {
       const text = fs.readFileSync(file, "utf8");
-      if (artifactTransport.test(text)) fail(`${file} contains a forbidden transport token`);
-      assertNoCredentials(text, file);
-      assertAllowedArtifactOrigins(text, file);
+      assertNoArtifactCredentials(text, file);
+      if (file.endsWith(".js") || file.endsWith(".mjs") || file.endsWith(".cjs")) assertArtifactJavaScript(text, file);
+      else assertAllowedArtifactOrigins(text, file);
     }
     return;
   }
