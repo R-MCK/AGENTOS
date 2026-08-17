@@ -9,7 +9,7 @@ export type WorkMapProjection = Readonly<{ nodes: readonly GraphNode[]; edges: r
 export type WorkMapProjectionDiagnostics = { parentLinkVisits: number };
 export const DEFAULT_WORK_MAP_FILTER: WorkMapFilter = { timeRange: "live", query: "", statuses: new Set(), kinds: new Set(), projectID: null, taskID: null, agentID: null, runnerID: null, gateID: null };
 export const DEFAULT_RENDER_BUDGET: WorkMapRenderBudget = { maxNodes: 250, maxEdges: 500 };
-const LIVE = new Set<WorkMapNodeStatus>(["running", "waiting", "blocked", "unknown"]); const cmp = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+const LIVE = new Set<WorkMapNodeStatus>(["running", "waiting", "blocked", "unknown"]); const protectedHistoryStatuses = new Set<WorkMapNodeStatus>(["running", "waiting", "blocked", "restricted", "unknown"]); const cmp = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 type Counter = { parentLinkVisits: number };
 const empty = (): WorkMapProjection => ({ nodes: [], edges: [], nodeIDs: new Set(), expansionMembers: new Map(), expansionEdges: new Map() });
 
@@ -28,18 +28,25 @@ function bounded(graph: WorkMapGraph, visible: Set<string>, budget: WorkMapRende
   const maxNodes = Math.max(0, Math.floor(budget.maxNodes)), maxEdges = Math.max(0, Math.floor(budget.maxEdges)); if (!maxNodes) return empty(); const edges = graph.edges.filter(edge => visible.has(edge.sourceID) && visible.has(edge.targetID));
   if (visible.size <= maxNodes && edges.length <= maxEdges) { const nodes = graph.nodes.filter(node => visible.has(node.id)).sort((a, b) => cmp(a.id, b.id)); return { nodes, edges, nodeIDs: new Set(nodes.map(node => node.id)), expansionMembers: new Map(), expansionEdges: new Map() }; }
   if (continuation === null) {
-    const hidden = new Set<string>();
+    const hidden = new Set<string>(), hiddenProjectIDs = new Set<string>();
     for (const rootID of completedTaskRootIDs(graph, visible)) {
-      if (visible.size - hidden.size + 1 <= maxNodes) break;
-      descendants(rootID, graph).forEach(id => hidden.add(id));
+      if (visible.size - hidden.size + hiddenProjectIDs.size <= maxNodes) break;
+      const subtree = new Set([...descendants(rootID, graph)].filter(id => visible.has(id)));
+      if ([...subtree].some(id => protectedHistoryStatuses.has(graph.nodesByID.get(id)?.status ?? "unknown"))) continue;
+      subtree.forEach(id => { hidden.add(id); hiddenProjectIDs.add(graph.nodesByID.get(id)!.projectID); });
     }
     if (hidden.size) {
       const retained = new Set([...visible].filter(id => !hidden.has(id)));
-      const hiddenEdges = new Set(edges.filter(edge => hidden.has(edge.sourceID) || hidden.has(edge.targetID)).map(edge => edge.id));
-      const group = aggregate("history_group", hidden, hiddenEdges, graph, scopeProjectID, null);
-      const nodes = [...graph.nodes.filter(node => retained.has(node.id)), group].sort((a, b) => cmp(a.id, b.id));
+      const hiddenByProject = new Map<string, Set<string>>();
+      for (const id of hidden) { const projectID = graph.nodesByID.get(id)!.projectID; const members = hiddenByProject.get(projectID) ?? new Set<string>(); members.add(id); hiddenByProject.set(projectID, members); }
+      const groups = [...hiddenByProject.entries()].sort(([a], [b]) => cmp(a, b)).map(([projectID, members]) => {
+        // Cross-project operational links do not transfer aggregate ownership or provenance.
+        const provenance = new Set(edges.filter(edge => (members.has(edge.sourceID) || members.has(edge.targetID)) && graph.nodesByID.get(edge.sourceID)?.projectID === projectID && graph.nodesByID.get(edge.targetID)?.projectID === projectID).map(edge => edge.id));
+        return { group: aggregate("history_group", members, provenance, graph, projectID, null), members, provenance };
+      });
+      const nodes = [...graph.nodes.filter(node => retained.has(node.id)), ...groups.map(({ group }) => group)].sort((a, b) => cmp(a.id, b.id));
       const renderedEdges = edges.filter(edge => retained.has(edge.sourceID) && retained.has(edge.targetID)).slice(0, maxEdges);
-      if (nodes.length <= maxNodes && renderedEdges.length <= maxEdges) return { nodes, edges: renderedEdges, nodeIDs: new Set(nodes.map(node => node.id)), expansionMembers: new Map([[group.id, hidden]]), expansionEdges: new Map([[group.id, hiddenEdges]]) };
+      if (nodes.length <= maxNodes && renderedEdges.length <= maxEdges) return { nodes, edges: renderedEdges, nodeIDs: new Set(nodes.map(node => node.id)), expansionMembers: new Map(groups.map(({ group, members }) => [group.id, members])), expansionEdges: new Map(groups.map(({ group, provenance }) => [group.id, provenance])) };
     }
   }
   const capacity = Math.max(0, maxNodes - 1), keep = new Set<string>(); const rank = (node: GraphNode) => node.kind === "project" ? 0 : node.status === "blocked" ? 1 : node.status === "waiting" ? 2 : node.status === "unknown" ? 3 : node.status === "failed" ? 4 : node.status === "restricted" ? 5 : 6;

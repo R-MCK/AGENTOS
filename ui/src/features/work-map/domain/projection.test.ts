@@ -98,6 +98,65 @@ describe("projectWorkMap", () => {
     expect(result.edges.length).toBeLessThanOrEqual(50);
   });
 
+  it.each(["observed", "needs_attention"] as const)("keeps a completed root with a protected %s descendant out of history", stage => {
+    const source = createWorkMapBudgetFixture();
+    const selected = [source.workMap.nodes[0]!, source.workMap.nodes[1]!, ...source.workMap.nodes.slice(10, 22)];
+    const selectedIDs = new Set(selected.map(node => node.id));
+    const snapshot = { nodes: selected, edges: source.workMap.edges.filter(edge => selectedIDs.has(edge.sourceID) && selectedIDs.has(edge.targetID)) };
+    for (const node of snapshot.nodes) {
+      if (node.kind === "task_run" || node.kind === "agent_attempt") node.details.outcome = "PASS";
+      if (node.kind === "gate" || node.kind === "artifact") node.details.outcome = "PASS";
+      if (node.kind === "human_input") { node.details.status = "resolved"; node.details.outcome = "PASS"; }
+    }
+    const protectedAttempt = snapshot.nodes.find(node => node.kind === "agent_attempt")!;
+    protectedAttempt.details.stage = stage;
+    protectedAttempt.details.outcome = stage === "observed" ? "UNKNOWN" : "PASS";
+
+    const result = projectWorkMap(snapshot, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all" }, { requestedGroupID: null }, NOW, { maxNodes: 9, maxEdges: 50 });
+
+    expect(result.nodes.some(node => node.kind === "history_group")).toBe(false);
+    expect(result.nodeIDs).toContain(protectedAttempt.id);
+  });
+
+  it("partitions unfiltered completed history into explicit project-owned groups", () => {
+    const raw = structuredClone(createWorkMapBudgetFixture()) as unknown as Record<string, unknown>;
+    const otherProjectID = "f".repeat(64);
+    const projects = raw.projects as Array<Record<string, unknown>>;
+    projects.push({ id: otherProjectID, name: "Other", repository: "other/repo", defaultBranch: "main" });
+    const map = raw.workMap as { nodes: Array<Record<string, unknown>> };
+    const project = map.nodes.find(node => node.kind === "project")!;
+    map.nodes.push({ ...project, id: otherProjectID, projectID: otherProjectID, parentID: null, details: { ...(project.details as Record<string, unknown>), projectID: otherProjectID, name: "Other", repository: "other/repo" } });
+    const foreignTicket = map.nodes.find(node => node.kind === "shadow_ticket")!;
+    foreignTicket.projectID = otherProjectID; foreignTicket.parentID = otherProjectID;
+    const moved = new Set<string>([foreignTicket.id as string]);
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const node of map.nodes) if (moved.has(node.parentID as string) && node.projectID !== otherProjectID) { node.projectID = otherProjectID; moved.add(node.id as string); changed = true; }
+    }
+    for (const node of map.nodes) {
+      const details = node.details as Record<string, unknown>;
+      if (node.kind === "task_run" || node.kind === "agent_attempt") { details.stage = "observed"; details.outcome = "PASS"; }
+      if (node.kind === "gate" || node.kind === "artifact") details.outcome = "PASS";
+      if (node.kind === "human_input") { details.status = "resolved"; details.outcome = "PASS"; }
+    }
+    const snapshot = parseControlPlaneSnapshot(raw);
+    const result = projectWorkMap(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all" }, { requestedGroupID: null }, NOW, { maxNodes: 80, maxEdges: 500 });
+    const groups = result.nodes.filter(node => node.kind === "history_group");
+
+    expect(groups.map(group => group.projectID).sort()).toEqual([project.id as string, otherProjectID].sort());
+    for (const group of groups) {
+      expect([...result.expansionMembers.get(group.id)!].every(id => snapshot.workMap.nodes.find(node => node.id === id)?.projectID === group.projectID)).toBe(true);
+      expect([...result.expansionEdges.get(group.id)!].every(id => {
+        const edge = snapshot.workMap.edges.find(candidate => candidate.id === id)!;
+        const source = snapshot.workMap.nodes.find(node => node.id === edge.sourceID)!;
+        const target = snapshot.workMap.nodes.find(node => node.id === edge.targetID)!;
+        return source.projectID === group.projectID && target.projectID === group.projectID;
+      })).toBe(true);
+    }
+    expect(result.nodes.length).toBeLessThanOrEqual(80);
+    expect(result.edges.length).toBeLessThanOrEqual(500);
+  });
+
   it("expands overflow provenance only within the same hard node and edge budgets", () => {
     const snapshot = createWorkMapBudgetFixture();
     const budget = { maxNodes: 7, maxEdges: 8 };
