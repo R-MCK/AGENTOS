@@ -3,7 +3,9 @@ set -euo pipefail
 
 # Full local gate for the Tauri preview. All assertions are fail-closed and
 # target only the isolated ui/src-tauri build; this script never launches or
-# terminates either app and never talks to an external service.
+# terminates either app and never talks to an external service. Its source
+# allowlist and fresh ui/dist AST inventory are finite static checks, not live
+# traffic interception or inspection of framework IPC in the executable.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UI_DIR="$ROOT_DIR/ui"
