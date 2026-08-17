@@ -3,6 +3,7 @@ import { userEvent } from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { App } from "./App"
+import { createShadowControlPlaneFixture } from "./data/control-plane-fixtures"
 import { FixtureControlPlaneRepository } from "./repositories/fixture-control-plane-repository"
 
 beforeEach(() => {
@@ -61,5 +62,54 @@ describe("AgentOS shadow control-plane shell", () => {
     expect(await screen.findByRole("heading", { name: "Work Map" })).toBeInTheDocument()
     expect(screen.queryByText(/preview deferred/i)).not.toBeInTheDocument()
     expect(screen.getAllByText("Repository fixture — FileCopia shadow").length).toBeGreaterThanOrEqual(4)
+  })
+
+  it("keeps a confirmed Overview snapshot visible and marks it stale when a retry cannot refresh the repository", async () => {
+    const { fetchSpy, invokeSpy } = installTransportGuards()
+    let snapshotCalls = 0
+    const repository = new FixtureControlPlaneRepository("factory_shadow", {
+      snapshot: () => {
+        snapshotCalls += 1
+        if (snapshotCalls === 1) return createShadowControlPlaneFixture()
+        throw new Error("transport details must stay hidden")
+      },
+      events: after => ({ schema: "agentos.control-plane.events", version: 1, events: [], after, nextAfter: after, hasMore: false, gapDetected: false, reconnectRequired: false }),
+    })
+    const user = userEvent.setup()
+    render(<App repository={repository} />)
+    expect(await screen.findByRole("heading", { name: "Control centre" })).toBeInTheDocument()
+    expect(screen.getByText("FIL-642: Shadow admission is held for human review")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Retry refresh" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/last confirmed snapshot retained/i)
+    expect(screen.getByText("FIL-642: Shadow admission is held for human review")).toBeInTheDocument()
+    expect(screen.queryByText(/transport details/i)).not.toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(invokeSpy).not.toHaveBeenCalled()
+  })
+
+  it("makes reconciliation visible on another non-Work-Map route while retaining its confirmed snapshot", async () => {
+    let eventCalls = 0
+    const repository = new FixtureControlPlaneRepository("factory_shadow", {
+      snapshot: createShadowControlPlaneFixture,
+      events: after => {
+        eventCalls += 1
+        return eventCalls === 1
+          ? { schema: "agentos.control-plane.events", version: 1, events: [], after, nextAfter: after, hasMore: false, gapDetected: false, reconnectRequired: false }
+          : { schema: "agentos.control-plane.events", version: 1, events: [{ sequence: after + 2, occurredAt: "2026-08-17T12:00:00.000Z", kind: "projection_invalidated" }], after, nextAfter: after + 2, hasMore: false, gapDetected: true, reconnectRequired: true }
+      },
+    })
+    const user = userEvent.setup()
+    render(<App repository={repository} />)
+    await screen.findByRole("heading", { name: "Control centre" })
+    await user.click(screen.getByRole("button", { name: /^Projects/ }))
+    expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument()
+    expect(screen.getByText("FileCopia")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Retry refresh" }))
+
+    expect(await screen.findByRole("status", { name: /refreshing last confirmed snapshot/i })).toBeInTheDocument()
+    expect(screen.getByText("FileCopia")).toBeInTheDocument()
   })
 })
