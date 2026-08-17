@@ -19,4 +19,35 @@ describe("factory configuration", () => {
   it.each(["live", "canary", "production"])("rejects %s mode", (mode) => {
     expect(() => loadConfig({ ...base, FACTORY_MODE: mode })).toThrow(/shadow/);
   });
+
+  it("keeps the control-plane read channel disabled by default", () => {
+    expect(loadConfig(base)).toMatchObject({
+      host: "127.0.0.1",
+      exposeControlPlane: false,
+    });
+  });
+
+  it("permits read exposure only with the exact loopback development gate", () => {
+    expect(loadConfig({
+      ...base,
+      HOST: "127.0.0.1",
+      AGENTOS_LOCAL_READ_EXPOSURE: "unsafe_loopback_dev",
+    })).toMatchObject({
+      host: "127.0.0.1",
+      exposeControlPlane: true,
+    });
+
+    expect(() => loadConfig({
+      ...base,
+      HOST: "0.0.0.0",
+      AGENTOS_LOCAL_READ_EXPOSURE: "unsafe_loopback_dev",
+    })).toThrow(/127\.0\.0\.1/);
+  });
+
+  it("rejects approximate exposure opt-ins", () => {
+    expect(() => loadConfig({
+      ...base,
+      AGENTOS_LOCAL_READ_EXPOSURE: "unsafe_loopback",
+    })).toThrow(/unsafe_loopback_dev/);
+  });
 });
