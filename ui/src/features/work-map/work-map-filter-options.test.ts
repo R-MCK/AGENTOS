@@ -1,13 +1,36 @@
-import { createWorkMapBudgetFixture } from "@/data/control-plane-fixtures"
+import { createShadowControlPlaneFixture, createWorkMapBudgetFixture } from "@/data/control-plane-fixtures"
 import { parseControlPlaneSnapshot } from "@/domain/control-plane-v1"
 import { describe, expect, it } from "vitest"
 
 import { DEFAULT_WORK_MAP_FILTER } from "./domain/projection"
-import { availableWorkMapEntityOptions, availableWorkMapProjectOptions, workMapNodeFilterLabel } from "./work-map-filter-options"
+import { availableWorkMapEntityOptions, availableWorkMapKindOptions, availableWorkMapProjectOptions, availableWorkMapStatusOptions, workMapNodeFilterLabel } from "./work-map-filter-options"
 
 const NOW = new Date("2026-08-17T12:00:00.000Z")
 
 describe("Work Map filter options", () => {
+  it("does not advertise unavailable operational statuses or types in the shadow-only snapshot", () => {
+    const snapshot = createShadowControlPlaneFixture()
+
+    expect(availableWorkMapStatusOptions(snapshot.workMap, DEFAULT_WORK_MAP_FILTER, NOW).map(option => option.value).sort()).toEqual(["restricted", "unknown"])
+    expect(availableWorkMapKindOptions(snapshot.workMap, DEFAULT_WORK_MAP_FILTER, NOW).map(option => option.value).sort()).toEqual(["project", "shadow_ticket"])
+  })
+
+  it("cascades status and type choices through active query and entity intersections while retaining selected empty values", () => {
+    const snapshot = createWorkMapBudgetFixture()
+    const task = snapshot.workMap.nodes.find(node => node.kind === "task_run")!
+    const filter = { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all" as const, query: task.label!, taskID: task.id }
+
+    expect(availableWorkMapStatusOptions(snapshot.workMap, filter, NOW).map(option => option.value)).toEqual(["unknown"])
+    expect(availableWorkMapKindOptions(snapshot.workMap, filter, NOW).map(option => option.value)).toEqual(["task_run"])
+
+    const attentionTask = snapshot.workMap.nodes.find(node => node.kind === "task_run" && node.details.stage === "needs_attention")!
+    expect(availableWorkMapStatusOptions(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all", query: attentionTask.label! }, NOW).map(option => option.value)).toEqual(["blocked"])
+
+    const noMatch = { ...filter, query: "not present", statuses: new Set(["running" as const]), kinds: new Set(["runner" as const]) }
+    expect(availableWorkMapStatusOptions(snapshot.workMap, noMatch, NOW)).toEqual([{ value: "running", label: "Running (no matching work)", available: false }])
+    expect(availableWorkMapKindOptions(snapshot.workMap, noMatch, NOW)).toEqual([{ value: "runner", label: "Runners (no matching work)", available: false }])
+  })
+
   it("keeps project choices intersected with active filters while retaining a no-result selected project for recovery", () => {
     const raw = structuredClone(createWorkMapBudgetFixture()) as unknown as {
       projects: Array<Record<string, unknown>>

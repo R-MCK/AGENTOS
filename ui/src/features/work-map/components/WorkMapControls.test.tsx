@@ -2,7 +2,7 @@ import { act, fireEvent, render, renderHook, screen } from "@testing-library/rea
 import { userEvent } from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { createWorkMapBudgetFixture } from "@/data/control-plane-fixtures"
+import { createShadowControlPlaneFixture, createWorkMapBudgetFixture } from "@/data/control-plane-fixtures"
 import { parseControlPlaneEventPage } from "@/domain/control-plane-v1"
 import { ControlPlaneSession } from "@/repositories/control-plane-session"
 import { useWorkMapController } from "../use-work-map-controller"
@@ -31,6 +31,24 @@ async function controls() {
 }
 
 describe("WorkMapControls", () => {
+  it("exposes only supported shadow-snapshot status and type choices with grouped keyboard labels", async () => {
+    const session = new ControlPlaneSession({
+      loadSnapshot: vi.fn(async () => createShadowControlPlaneFixture()),
+      events: vi.fn(async after => parseControlPlaneEventPage({ schema: "agentos.control-plane.events", version: 1, after, nextAfter: after, events: [], hasMore: false, gapDetected: false, reconnectRequired: false })),
+    })
+    await session.load()
+    const { result } = renderHook(() => useWorkMapController({ session, storage: storage(), now: () => NOW }))
+    render(<WorkMapControls controller={result.current} />)
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }))
+
+    expect(screen.getByRole("group", { name: "Status" })).toBeInTheDocument()
+    expect(screen.getByRole("group", { name: "Type" })).toBeInTheDocument()
+    expect(screen.getByLabelText("Restricted")).toBeInTheDocument()
+    expect(screen.getByLabelText("Unknown")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Running")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Task runs")).not.toBeInTheDocument()
+  })
+
   it("applies status and type checkbox filters by keyboard and shows their active state", async () => {
     const { refresh, result, user } = await controls()
     const unknown = screen.getByLabelText("Unknown")
@@ -68,8 +86,8 @@ describe("WorkMapControls", () => {
     const taskOption = [...task.options].find(option => option.value !== "")!
     await user.selectOptions(task, taskOption.value)
     refresh()
-    await user.click(screen.getByLabelText("Needs attention"))
-    expect(result.current.filter.statuses).toEqual(new Set(["blocked"]))
+    await user.click(screen.getByLabelText("Unknown"))
+    expect(result.current.filter.statuses).toEqual(new Set(["unknown"]))
     expect(result.current.hasActiveFilters).toBe(true)
     refresh()
 

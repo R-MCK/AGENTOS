@@ -6,10 +6,10 @@ import { Input } from "@/components/ui/input"
 import type { WorkMapController } from "../use-work-map-controller"
 import {
   availableWorkMapEntityOptions,
+  availableWorkMapKindOptions,
   availableWorkMapProjectOptions,
+  availableWorkMapStatusOptions,
   workMapEntityFilters,
-  workMapKindOptions,
-  workMapStatusOptions,
 } from "../work-map-filter-options"
 import { WorkMapResetLayoutDialog } from "./WorkMapResetLayoutDialog"
 
@@ -17,6 +17,8 @@ export function WorkMapControls({ controller }: { controller: WorkMapController 
   const [filtersOpen, setFiltersOpen] = useState(false)
   const snapshot = controller.sessionState.snapshot?.workMap
   const projectOptions = useMemo(() => snapshot ? availableWorkMapProjectOptions(snapshot, controller.filter, controller.projectionNow) : [], [controller.filter, controller.projectionNow, snapshot])
+  const statusOptions = useMemo(() => snapshot ? availableWorkMapStatusOptions(snapshot, controller.filter, controller.projectionNow) : [], [controller.filter, controller.projectionNow, snapshot])
+  const kindOptions = useMemo(() => snapshot ? availableWorkMapKindOptions(snapshot, controller.filter, controller.projectionNow) : [], [controller.filter, controller.projectionNow, snapshot])
   const filterForEntityOptions = useMemo(() => {
     const scene = controller.scene
     if (!snapshot || scene.kind !== "project") return controller.filter
@@ -51,7 +53,7 @@ export function WorkMapControls({ controller }: { controller: WorkMapController 
         <fieldset className="work-map-filter-group">
           <legend>Status</legend>
           <div className="work-map-filter-options">
-            {workMapStatusOptions.map(option => <label key={option.value}><input checked={controller.filter.statuses.has(option.value)} onChange={event => {
+            {statusOptions.map(option => <label data-unavailable={String(!option.available)} key={option.value}><input checked={controller.filter.statuses.has(option.value)} onChange={event => {
               const statuses = new Set(controller.filter.statuses)
               if (event.target.checked) statuses.add(option.value)
               else statuses.delete(option.value)
@@ -62,7 +64,7 @@ export function WorkMapControls({ controller }: { controller: WorkMapController 
         <fieldset className="work-map-filter-group">
           <legend>Type</legend>
           <div className="work-map-filter-options">
-            {workMapKindOptions.map(option => <label key={option.value}><input checked={controller.filter.kinds.has(option.value)} onChange={event => {
+            {kindOptions.map(option => <label data-unavailable={String(!option.available)} key={option.value}><input checked={controller.filter.kinds.has(option.value)} onChange={event => {
               const kinds = new Set(controller.filter.kinds)
               if (event.target.checked) kinds.add(option.value)
               else kinds.delete(option.value)
