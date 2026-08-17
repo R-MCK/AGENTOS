@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import { canonicalEvidenceDigest } from "../../src/domain/admission-reviewer.js";
+import type { AdmissionSnapshot, FactorySourcePoll, LinearIssueObservation, ShadowDecision, ShadowEvaluation } from "../../src/domain/factory-records.js";
+import { episodeID, isoTimestamp, issueID, shadowDecisionID, shadowEvaluationID } from "../../src/domain/ids.js";
+import type { CanonicalRecord, ControlPlaneProjectionSource, ControlPlaneProjectionSourceRow } from "../../src/store/factory-store.js";
+import { ControlPlaneProjector } from "../../src/control-plane/control-plane-projector.js";
+
+const GENERATED_AT = isoTimestamp("2026-08-17T09:00:00.000Z");
+const OBSERVED_AT = isoTimestamp("2026-08-17T08:00:00.000Z");
+
+function observation(number: number, overrides: Partial<LinearIssueObservation> = {}): LinearIssueObservation {
+  return {
+    issueID: issueID(`issue-${number}`),
+    identifier: `FIL-${number}`,
+    teamID: "team-filecopia",
+    projectID: "project-filecopia",
+    title: `Ticket ${number}`,
+    description: "PRIVATE description must never cross the projection boundary",
+    acceptanceCriteria: "PRIVATE acceptanceCriteria must never cross the projection boundary",
+    labels: ["triaged"],
+    assigneeID: null,
+    statusType: "started",
+    priority: 2,
+    sourceRevision: `revision-${number}`,
+    observedAt: OBSERVED_AT,
+    ...overrides,
+  };
+}
+
+function admission(number: number, overrides: Partial<AdmissionSnapshot> = {}): AdmissionSnapshot {
+  return {
+    id: `admission-${number}` as AdmissionSnapshot["id"],
+    issueID: issueID(`issue-${number}`),
+    episodeID: episodeID(number),
+    frozenAt: OBSERVED_AT,
+    sourceRevision: `revision-${number}`,
+    sourceDigest: `source-${number}`,
+    repository: "filecopia/dms",
+    baseSHA: `base-${number}`,
+    policyDigest: `policy-${number}`,
+    checks: [{ name: "ownership", outcome: "PASS" }],
+    predictedChangedFiles: [],
+    ...overrides,
+  };
+}
+
+function decision(number: number, action: ShadowDecision["action"], overrides: Partial<ShadowDecision> = {}): ShadowDecision {
+  return {
+    id: shadowDecisionID(`decision-${number}`),
+    evaluationID: shadowEvaluationID("evaluation-1"),
+    admissionSnapshotID: admission(number).id,
+    issueID: issueID(`issue-${number}`),
+    episodeID: episodeID(number),
+    createdAt: OBSERVED_AT,
+    outcome: action === "would_dispatch" ? "PASS" : action === "hold" ? "FAIL" : "UNKNOWN",
+    action,
+    hypotheticalSlot: action === "would_dispatch" ? number : null,
+    evidenceDigest: `evidence-${number}`,
+    findings: action === "would_dispatch" ? [] : [{ name: action === "hold" ? "dependency" : "required_evidence", outcome: action === "hold" ? "FAIL" : "UNKNOWN", summary: "A bounded blocker" }],
+    ...overrides,
+  };
+}
+
+function canonical<T>(value: T, payloadDigest = canonicalEvidenceDigest(value)): CanonicalRecord<T> {
+  return { value, payloadDigest };
+}
+
+function source(overrides: Partial<ControlPlaneProjectionSource> = {}): ControlPlaneProjectionSource {
+  const evaluation: ShadowEvaluation = {
+    id: shadowEvaluationID("evaluation-1"),
+    evaluatedAt: OBSERVED_AT,
+    capacity: 3,
+    admissionSnapshotIDs: [admission(1).id, admission(2).id, admission(3).id],
+    activeReservationsDigest: "reservations",
+  };
+  const poll: FactorySourcePoll = {
+    id: "poll-1",
+    scope: "filecopia",
+    observedAt: OBSERVED_AT,
+    complete: true,
+    observedIssueCount: 3,
+    observationSetDigest: "observations",
+    evaluationID: evaluation.id,
+  };
+  const rows = ([
+    [decision(1, "would_dispatch"), admission(1), observation(1)],
+    [decision(2, "hold"), admission(2), observation(2)],
+    [decision(3, "needs_attention"), admission(3), observation(3)],
+  ] as const).map(([d, a, o]) => ({ decision: canonical(d), admissionSnapshot: canonical(a), observation: canonical(o), joinFailure: null }));
+  return {
+    sourcePoll: canonical(poll),
+    completeSourcePoll: canonical(poll),
+    evaluation: canonical(evaluation),
+    rows,
+    openEpisodeCount: 3,
+    asOfSequence: 12,
+    ...overrides,
+  };
+}
+
+describe("ControlPlaneProjector", () => {
+  it("projects only truthful shadow stages, nullable operational counters, and safe graph kinds", () => {
+    const snapshot = ControlPlaneProjector.project(source(), GENERATED_AT);
+
+    expect(snapshot.tickets.map((ticket) => ticket.stage)).toEqual([
+      "shadow_would_dispatch", "shadow_held", "shadow_needs_attention",
+    ]);
+    expect(snapshot.counters).toMatchObject({ activeTasks: null, readyForHuman: null, onlineRunners: null });
+    expect(new Set(snapshot.workMap.nodes.map((node) => node.kind))).toEqual(new Set(["project", "shadow_ticket"]));
+    expect(JSON.stringify(snapshot)).not.toMatch(/description|acceptanceCriteria|worktree|token|PRIVATE/);
+  });
+
+  it("keeps a prior complete projection during an incomplete latest poll", () => {
+    const prior = source();
+    const incomplete: FactorySourcePoll = {
+      ...prior.sourcePoll!.value,
+      id: "poll-incomplete",
+      complete: false,
+      evaluationID: null,
+      observedAt: isoTimestamp("2026-08-17T08:30:00.000Z"),
+    };
+
+    const snapshot = ControlPlaneProjector.project(source({ sourcePoll: canonical(incomplete) }), GENERATED_AT);
+    expect(snapshot.tickets.map((ticket) => ticket.identifier)).toEqual(["FIL-1", "FIL-2", "FIL-3"]);
+    expect(snapshot.freshness).toMatchObject({ complete: false, reason: "poll_incomplete", sourceObservedAt: incomplete.observedAt });
+  });
+
+  it("fails closed to the project node when no poll is available", () => {
+    const snapshot = ControlPlaneProjector.project(source({ sourcePoll: null, completeSourcePoll: null, evaluation: null, rows: [] }), GENERATED_AT);
+    expect(snapshot.tickets).toEqual([]);
+    expect(snapshot.freshness).toMatchObject({ complete: false, reason: "no_source_poll", sourceObservedAt: null });
+    expect(snapshot.workMap.nodes).toHaveLength(1);
+  });
+
+  it("drops missing joins, exposes only a redacted freshness reason, and emits no dangling graph edge", () => {
+    const rows = [...source().rows] as ControlPlaneProjectionSourceRow[];
+    rows[1] = { ...rows[1], admissionSnapshot: null, observation: null, joinFailure: { kind: "missing_admission_snapshot", digest: "join" } };
+    const snapshot = ControlPlaneProjector.project(source({ rows }), GENERATED_AT);
+    expect(snapshot.tickets.map((ticket) => ticket.identifier)).toEqual(["FIL-1", "FIL-3"]);
+    expect(snapshot.freshness.reason).toBe("canonical_join_incomplete");
+    expect(snapshot.workMap.edges).toHaveLength(2);
+    expect(JSON.stringify(snapshot)).not.toContain("missing_admission_snapshot");
+  });
+
+  it("uses stable opaque IDs and deterministic ordering", () => {
+    const first = ControlPlaneProjector.project(source(), GENERATED_AT);
+    const second = ControlPlaneProjector.project(structuredClone(source()), GENERATED_AT);
+    expect(second).toEqual(first);
+    for (const id of [first.cursor.snapshotID, ...first.tickets.map((ticket) => ticket.id), ...first.workMap.edges.map((edge) => edge.id)]) {
+      expect(id).toMatch(/^[a-f0-9]{64}$/);
+    }
+    expect(first.tickets.map((ticket) => ticket.identifier)).toEqual(["FIL-1", "FIL-2", "FIL-3"]);
+  });
+
+  it("rejects duplicate source IDs rather than guessing which record is canonical", () => {
+    const rows = [...source().rows] as ControlPlaneProjectionSourceRow[];
+    rows[1] = { ...rows[1], decision: rows[0].decision };
+    expect(() => ControlPlaneProjector.project(source({ rows }), GENERATED_AT)).toThrow(/duplicate/i);
+  });
+
+  it("keeps UNKNOWN distinct and only emits canonical dependency edges with both endpoints", () => {
+    const first = admission(1, { dependencies: [issueID("issue-2"), issueID("issue-missing")] });
+    const firstDecision = decision(1, "needs_attention", { outcome: "UNKNOWN", admissionSnapshotID: first.id, findings: [{ name: "evidence", outcome: "UNKNOWN" }] });
+    const rows = [...source().rows] as ControlPlaneProjectionSourceRow[];
+    rows[0] = { ...rows[0], decision: canonical(firstDecision), admissionSnapshot: canonical(first) };
+    const snapshot = ControlPlaneProjector.project(source({ rows }), GENERATED_AT);
+    expect(snapshot.tickets[0]?.outcome).toBe("UNKNOWN");
+    expect(snapshot.tickets[0]?.dependencies).toHaveLength(1);
+    expect(snapshot.workMap.edges.filter((edge) => edge.relationship === "blocks")).toHaveLength(1);
+    expect(snapshot.inboxItems.every((item) => item.outcome === "FAIL" || item.outcome === "UNKNOWN")).toBe(true);
+  });
+});
