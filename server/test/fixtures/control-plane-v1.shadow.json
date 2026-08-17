@@ -1,0 +1,85 @@
+{
+  "schema": "agentos.control-plane",
+  "version": 1,
+  "source": { "kind": "factory_shadow_fixture", "scope": "filecopia", "authority": "read_only" },
+  "availability": {
+    "ticketStages": "shadow_only",
+    "operationalRuns": "not_implemented",
+    "attempts": "not_implemented",
+    "evidence": "not_implemented",
+    "artifacts": "not_implemented",
+    "runners": "not_observed",
+    "humanInput": "not_implemented",
+    "mutations": "disabled"
+  },
+  "freshness": {
+    "generatedAt": "2026-08-17T12:00:00.000Z",
+    "sourceObservedAt": "2026-08-17T11:59:00.000Z",
+    "complete": true,
+    "reason": null
+  },
+  "cursor": { "sequence": 42, "snapshotID": "0000000000000000000000000000000000000000000000000000000000000004" },
+  "counters": {
+    "shadowCandidates": 1,
+    "shadowHeld": 1,
+    "shadowNeedsAttention": 0,
+    "activeTasks": null,
+    "readyForHuman": null,
+    "onlineRunners": null
+  },
+  "tickets": [{
+    "id": "000000000000000000000000000000000000000000000000000000000000000a",
+    "identifier": "FIL-642",
+    "title": "Shadow admission is held for human review",
+    "stage": "shadow_held",
+    "outcome": "UNKNOWN",
+    "observedAt": "2026-08-17T11:59:00.000Z",
+    "findings": [{ "name": "Required evidence is unavailable", "outcome": "UNKNOWN", "code": "required_evidence_missing", "severity": "warning" }],
+    "issueIDDigest": "00000000000000000000000000000000000000000000000000000000000001f4",
+    "episodeID": 7,
+    "admissionOutcome": "UNKNOWN",
+    "evidenceDigest": "0000000000000000000000000000000000000000000000000000000000000258"
+  }],
+  "inboxItems": [],
+  "projects": [{
+    "id": "0000000000000000000000000000000000000000000000000000000000000002",
+    "name": "FileCopia",
+    "repository": "filecopia/dms",
+    "defaultBranch": "main"
+  }],
+  "runners": { "availability": "not_observed", "items": [] },
+  "workMap": {
+    "nodes": [
+      {
+        "id": "0000000000000000000000000000000000000000000000000000000000000002",
+        "kind": "project",
+        "label": "FileCopia",
+        "title": "FileCopia",
+        "details": {
+          "projectID": "0000000000000000000000000000000000000000000000000000000000000002",
+          "name": "FileCopia",
+          "repository": "filecopia/dms"
+        }
+      },
+      {
+        "id": "000000000000000000000000000000000000000000000000000000000000000a",
+        "kind": "shadow_ticket",
+        "label": "FIL-642",
+        "title": "Shadow admission is held for human review",
+        "details": {
+          "ticketID": "000000000000000000000000000000000000000000000000000000000000000a",
+          "identifier": "FIL-642",
+          "stage": "shadow_held",
+          "outcome": "UNKNOWN",
+          "findings": [{ "name": "Required evidence is unavailable", "outcome": "UNKNOWN", "code": "required_evidence_missing", "severity": "warning" }]
+        }
+      }
+    ],
+    "edges": [{
+      "id": "0000000000000000000000000000000000000000000000000000000000000003",
+      "sourceID": "0000000000000000000000000000000000000000000000000000000000000002",
+      "targetID": "000000000000000000000000000000000000000000000000000000000000000a",
+      "relationship": "contains"
+    }]
+  }
+}
