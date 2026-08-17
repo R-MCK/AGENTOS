@@ -13,6 +13,7 @@ import {
   CONTROL_PLANE_MAX_TEXT_LENGTH,
   CONTROL_PLANE_SOURCE_EDGE_LIMIT,
   CONTROL_PLANE_SOURCE_NODE_LIMIT,
+  opaqueDigestV1,
   opaqueIdentifierV1,
   WORK_MAP_RENDER_BUDGET,
   WORK_MAP_RELATIONSHIPS,
@@ -105,6 +106,23 @@ describe("control plane V1 read model contract", () => {
     expect(invalidOpaqueIdentifier).toBeDefined();
     expect(invalidOpaqueDigest).toBeDefined();
     expect(invalidDependencies).toBeDefined();
+  });
+
+  it("constructs only lowercase 64-character SHA-256 opaque values", () => {
+    const valid = "a".repeat(64);
+    expect(opaqueIdentifierV1(valid)).toBe(valid);
+    expect(opaqueDigestV1(valid)).toBe(valid);
+
+    for (const invalid of [
+      "FIL-123",
+      "A".repeat(64),
+      "g".repeat(64),
+      "a".repeat(63),
+      "a".repeat(65),
+    ]) {
+      expect(() => opaqueIdentifierV1(invalid)).toThrow(/lowercase 64-character SHA-256 hex/);
+      expect(() => opaqueDigestV1(invalid)).toThrow(/lowercase 64-character SHA-256 hex/);
+    }
   });
 
   it("independently rejects run, PR, and runner fields on shadow tickets", () => {

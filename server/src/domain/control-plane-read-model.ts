@@ -13,12 +13,22 @@ export type OpaqueDigestV1 = string & {
   readonly [opaqueSHA256DigestBrand]: "OpaqueSHA256DigestV1";
 };
 
-/** Branding helpers keep construction at the projection boundary. Task 6 validates the shape at runtime. */
+const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
+
+function assertSHA256Hex(value: string): void {
+  if (!SHA256_HEX_PATTERN.test(value)) {
+    throw new Error("opaque control-plane value must be lowercase 64-character SHA-256 hex");
+  }
+}
+
+/** Branding helpers keep construction at the projection boundary and fail closed. */
 export function opaqueIdentifierV1(value: string): OpaqueIdentifierV1 {
+  assertSHA256Hex(value);
   return value as OpaqueIdentifierV1;
 }
 
 export function opaqueDigestV1(value: string): OpaqueDigestV1 {
+  assertSHA256Hex(value);
   return value as OpaqueDigestV1;
 }
 
