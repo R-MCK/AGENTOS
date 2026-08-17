@@ -23,6 +23,7 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
     dragged: boolean
   }>(null)
   const suppressClickForNode = useRef<string | null>(null)
+  const clearSuppressionTimer = useRef<number | null>(null)
   const viewport = normaliseViewport(controller.viewport)
   const projection = controller.renderedProjection
 
@@ -35,17 +36,32 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
     return { x: clientX - rect.left - rect.width / 2, y: clientY - rect.top - rect.height / 2 }
   }, [])
   const focusNode = useCallback((nodeID: string) => {
-    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-work-map-node-id="${nodeID.replaceAll('"', '\\"')}"]`)?.focus())
+    requestAnimationFrame(() => {
+      const node = [...document.querySelectorAll<HTMLButtonElement>("[data-work-map-node-id]")].find(candidate => candidate.dataset.workMapNodeId === nodeID)
+      node?.focus()
+    })
   }, [])
+  const clearClickSuppression = useCallback(() => {
+    if (clearSuppressionTimer.current !== null) window.clearTimeout(clearSuppressionTimer.current)
+    clearSuppressionTimer.current = null
+    suppressClickForNode.current = null
+  }, [])
+  const suppressNextClick = useCallback((nodeID: string | null) => {
+    clearClickSuppression()
+    if (!nodeID) return
+    suppressClickForNode.current = nodeID
+    clearSuppressionTimer.current = window.setTimeout(clearClickSuppression, 0)
+  }, [clearClickSuppression])
   const finishGesture = useCallback((event: React.PointerEvent<HTMLElement>) => {
     const active = gesture.current
     if (!active || active.pointerID !== event.pointerId) return false
-    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     gesture.current = null
-    if (active.kind === "drag" && active.dragged) suppressClickForNode.current = active.nodeID
+    if (active.kind === "drag" && active.dragged) suppressNextClick(active.nodeID)
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     if (active.kind === "drag" && active.nodeID && active.dragged) {
       const translation = { x: active.lastClient.x - active.startClient.x, y: active.lastClient.y - active.startClient.y }
-      const velocity = releaseVelocity(translation, { x: event.clientX - active.startClient.x, y: event.clientY - active.startClient.y })
+      const releaseClient = pointAt(event.clientX, event.clientY)
+      const velocity = releaseVelocity(translation, { x: releaseClient.x - active.startClient.x, y: releaseClient.y - active.startClient.y })
       if (!controller.preferences.reducedMotion) {
         const current = controller.layout.positions[active.nodeID]
         const target = current ? { x: current.x + velocity.x, y: current.y + velocity.y } : null
@@ -53,19 +69,34 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
       }
     }
     return active.dragged
-  }, [controller])
+  }, [controller, pointAt, suppressNextClick])
+  const cancelGesture = useCallback((event: React.PointerEvent<HTMLElement>) => {
+    const active = gesture.current
+    if (!active || active.pointerID !== event.pointerId) return
+    gesture.current = null
+    clearClickSuppression()
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+  }, [clearClickSuppression])
+  const lostPointerCapture = useCallback((event: React.PointerEvent<HTMLElement>) => {
+    const active = gesture.current
+    if (!active || active.pointerID !== event.pointerId) return
+    gesture.current = null
+    clearClickSuppression()
+  }, [clearClickSuppression])
   const onNodePointerDown = useCallback((nodeID: string, event: React.PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return
+    if (event.isPrimary === false || event.button !== 0 || gesture.current) return
     const client = pointAt(event.clientX, event.clientY)
     const startScene = scenePointFromClient(client, controller.viewport)
     gesture.current = { pointerID: event.pointerId, kind: "drag", nodeID, startClient: client, startScene, startViewport: controller.viewport, startPositions: controller.layout.positions, lastClient: client, dragged: false }
     event.currentTarget.setPointerCapture?.(event.pointerId)
+    if (event.pointerType === "touch") event.preventDefault()
   }, [controller.layout.positions, controller.viewport, pointAt])
   const onPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || (event.target as Element).closest("[data-work-map-node-id]")) return
+    if (event.isPrimary === false || event.button !== 0 || gesture.current || (event.target as Element).closest("[data-work-map-node-id]")) return
     const client = pointAt(event.clientX, event.clientY)
     gesture.current = { pointerID: event.pointerId, kind: "pan", nodeID: null, startClient: client, startScene: scenePointFromClient(client, controller.viewport), startViewport: controller.viewport, startPositions: controller.layout.positions, lastClient: client, dragged: false }
     event.currentTarget.setPointerCapture?.(event.pointerId)
+    if (event.pointerType === "touch") event.preventDefault()
   }, [controller.layout.positions, controller.viewport, pointAt])
   const onPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement | HTMLButtonElement>) => {
     const active = gesture.current
@@ -99,13 +130,13 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
   const onNodeClick = useCallback((nodeID: string, event: React.MouseEvent<HTMLButtonElement>) => {
     // Browsers dispatch click after pointerup; a completed drag must not select.
     if (suppressClickForNode.current === nodeID) {
-      suppressClickForNode.current = null
+      clearClickSuppression()
       event.preventDefault()
       event.stopPropagation()
       return
     }
     controller.select(nodeID)
-  }, [controller])
+  }, [clearClickSuppression, controller])
   const onNodeKeyDown = useCallback((nodeID: string, event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === " ") { event.preventDefault(); controller.select(nodeID); controller.focus(nodeID); return }
     if (event.key === "Enter") { event.preventDefault(); controller.select(nodeID); return }
@@ -120,18 +151,29 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
   }, [controller, focusNode, projection.edges])
   const onKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape") return
-    const restoreNodeID = controller.scene.kind === "project" ? controller.scene.projectNodeID : controller.keyboardFocusedNodeID
+    const activeNodeID = (event.target as Element).closest<HTMLButtonElement>("[data-work-map-node-id]")?.dataset.workMapNodeId ?? controller.keyboardFocusedNodeID
+    const projectNodeID = controller.scene.kind === "project" ? controller.scene.projectNodeID : null
     controller.handleEscape()
-    if (restoreNodeID) focusNode(restoreNodeID)
-  }, [controller, focusNode])
+    requestAnimationFrame(() => {
+      if (activeNodeID) {
+        const node = [...document.querySelectorAll<HTMLButtonElement>("[data-work-map-node-id]")].find(candidate => candidate.dataset.workMapNodeId === activeNodeID)
+        if (node) { node.focus(); return }
+      }
+      if (projectNodeID) {
+        const project = [...document.querySelectorAll<HTMLButtonElement>("[data-work-map-node-id]")].find(candidate => candidate.dataset.workMapNodeId === projectNodeID)
+        if (project) { project.focus(); return }
+      }
+      document.querySelector<HTMLButtonElement>("[aria-label='Work map breadcrumb'] button")?.focus()
+    })
+  }, [controller])
   return (
-    <div ref={viewportRef} className="work-map-viewport" onKeyDown={onKeyDown} onPointerCancel={onPointerUp} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onWheel={onWheel}>
+    <div ref={viewportRef} className="work-map-viewport" onKeyDown={onKeyDown} onLostPointerCapture={lostPointerCapture} onPointerCancel={cancelGesture} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onWheel={onWheel}>
       <div className="work-map-stage" data-testid="work-map-stage" style={{ transform: `translate(${viewport.offset.x}px, ${viewport.offset.y}px) scale(${viewport.scale})` }}>
         <WorkMapCanvas edges={projection.edges} positions={controller.layout.positions} />
         {projection.nodes.map(node => {
           const position = controller.layout.positions[node.id]
           const projectName = projection.nodes.find(candidate => candidate.kind === "project" && candidate.projectID === node.projectID)?.title ?? node.projectID
-          return position ? <WorkMapNodeButton key={node.id} keyboardFocused={controller.keyboardFocusedNodeID === node.id} node={node} onContextFocus={controller.focus} onFocus={controller.establishKeyboardFocus} onInspect={controller.select} onKeyDown={onNodeKeyDown} onNodeClick={onNodeClick} onPin={controller.pin} onPointerDown={onNodePointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onUnpin={controller.unpin} pinned={controller.layout.pinnedNodeIDs.has(node.id)} position={position} projectName={projectName} selected={controller.selectedNodeID === node.id} /> : null
+          return position ? <WorkMapNodeButton key={node.id} keyboardFocused={controller.keyboardFocusedNodeID === node.id} node={node} onContextFocus={controller.focus} onFocus={controller.establishKeyboardFocus} onInspect={controller.select} onKeyDown={onNodeKeyDown} onLostPointerCapture={lostPointerCapture} onNodeClick={onNodeClick} onPin={controller.pin} onPointerCancel={cancelGesture} onPointerDown={onNodePointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onUnpin={controller.unpin} pinned={controller.layout.pinnedNodeIDs.has(node.id)} position={position} projectName={projectName} selected={controller.selectedNodeID === node.id} /> : null
         })}
       </div>
     </div>

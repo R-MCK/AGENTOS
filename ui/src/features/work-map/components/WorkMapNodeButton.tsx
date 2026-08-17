@@ -38,6 +38,8 @@ type WorkMapNodeButtonProps = Readonly<{
   onPointerDown(nodeID: string, event: React.PointerEvent<HTMLButtonElement>): void
   onPointerMove(event: React.PointerEvent<HTMLButtonElement>): void
   onPointerUp(event: React.PointerEvent<HTMLButtonElement>): void
+  onPointerCancel(event: React.PointerEvent<HTMLButtonElement>): void
+  onLostPointerCapture(event: React.PointerEvent<HTMLButtonElement>): void
   onInspect(nodeID: string): void
   onContextFocus(nodeID: string): boolean
   onPin(nodeID: string): void
@@ -45,7 +47,7 @@ type WorkMapNodeButtonProps = Readonly<{
   pinned: boolean
 }>
 
-export function WorkMapNodeButton({ node, position, projectName, selected, keyboardFocused, onNodeClick, onFocus, onKeyDown, onPointerDown, onPointerMove, onPointerUp, onInspect, onContextFocus, onPin, onUnpin, pinned }: WorkMapNodeButtonProps) {
+export function WorkMapNodeButton({ node, position, projectName, selected, keyboardFocused, onNodeClick, onFocus, onKeyDown, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, onInspect, onContextFocus, onPin, onUnpin, pinned }: WorkMapNodeButtonProps) {
   const Icon = iconByKind[node.kind]
   const stage = node.kind === "shadow_ticket" ? node.status === "restricted" ? "Shadow stage: held" : node.status === "blocked" ? "Shadow stage: needs attention" : "Shadow stage: would dispatch" : null
   return <ContextMenu>
@@ -66,6 +68,8 @@ export function WorkMapNodeButton({ node, position, projectName, selected, keybo
       onPointerDown={event => onPointerDown(node.id, event)}
       onPointerMove={event => { onPointerMove(event); event.stopPropagation() }}
       onPointerUp={event => { onPointerUp(event); event.stopPropagation() }}
+      onPointerCancel={event => { onPointerCancel(event); event.stopPropagation() }}
+      onLostPointerCapture={event => { onLostPointerCapture(event); event.stopPropagation() }}
       style={{ left: `${position.x}px`, top: `${position.y}px` }}
       type="button"
     >

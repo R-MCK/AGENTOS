@@ -1,4 +1,4 @@
-import { Eye, Maximize2 } from "lucide-react"
+import { Eye, Maximize2, Pin, PinOff } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -33,6 +33,7 @@ export function WorkMapInspector({ controller }: { controller: WorkMapController
         {restricted ? <p className="work-map-safe-summary"><Eye aria-hidden="true" />Restricted node: only a bounded summary is available.</p> : null}
         <section aria-label="Incoming relationships" className="work-map-relationships"><h3>Incoming</h3>{incoming.length ? incoming.map(({ edge, neighbor }) => <p key={edge.id}>Incoming: {workMapRelationshipLabel[edge.relationship]} — {neighbor.title}</p>) : <p>No incoming relationships in this view.</p>}</section>
         <section aria-label="Outgoing relationships" className="work-map-relationships"><h3>Outgoing</h3>{outgoing.length ? outgoing.map(({ edge, neighbor }) => <p key={edge.id}>Outgoing: {workMapRelationshipLabel[edge.relationship]} — {neighbor.title}</p>) : <p>No outgoing relationships in this view.</p>}</section>
+        {controller.layout.pinnedNodeIDs.has(selected.id) ? <Button onClick={() => controller.unpin(selected.id)} size="sm" type="button" variant="outline"><PinOff data-icon="inline-start" />Unpin node</Button> : <Button onClick={() => controller.pin(selected.id)} size="sm" type="button" variant="outline"><Pin data-icon="inline-start" />Pin node</Button>}
         {selected.kind === "project" && controller.scene.kind === "constellation" ? <Button onClick={() => controller.focusProject(selected.id)} size="sm" type="button"><Maximize2 data-icon="inline-start" />Open project graph</Button> : null}
         {controller.localFocusNodeID ? <Button onClick={() => controller.showFullProject()} size="sm" type="button" variant="outline">Show full project</Button> : null}
       </CardContent>
