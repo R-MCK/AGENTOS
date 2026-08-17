@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Fail-closed static policy checks for the Tauri preview. Production source is
 // a bounded language: no transport identifiers, dynamic imports/code creation,
-// or computed global access. This examines application-owned source/artifacts,
-// not framework IPC in Tauri's compiled executable or live network traffic.
+// computed global access, navigation, or URL-scheme fragments. The artifact
+// scan admits only exact inert vendor URL constants. Neither scan observes live
+// traffic or framework IPC embedded in Tauri's compiled executable.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -120,8 +121,90 @@ function rootIdentifier(node) {
   return ts.isIdentifier(value) ? value.text : null;
 }
 
+const allowedGlobalProperties = new Set(["localStorage", "location", "history", "matchMedia", "setTimeout", "clearTimeout", "addEventListener", "removeEventListener"]);
+const navigationProperties = new Set(["href", "origin", "protocol", "host", "hostname", "pathname", "search"]);
+const navigationMethods = new Set(["assign", "replace", "reload"]);
+const dangerousStringMethods = new Set(["fromCharCode", "raw"]);
+
+function isGlobalIdentifier(node) {
+  return ts.isIdentifier(node) && globalRoots.has(node.text);
+}
+
+function isAllowedGlobalUse(node) {
+  const parent = node.parent;
+  if (ts.isTypeOfExpression(parent)) return true;
+  if (ts.isCallExpression(parent) && parent.arguments.includes(node) && ts.isPropertyAccessExpression(parent.expression) && parent.expression.name.text === "bind") {
+    return ts.isPropertyAccessExpression(parent.expression.expression) && rootIdentifier(parent.expression.expression.expression) === node.text;
+  }
+  let current = node;
+  const names = [];
+  while (ts.isPropertyAccessExpression(current.parent) && current.parent.expression === current) {
+    current = current.parent;
+    names.push(current.name.text);
+  }
+  if (names.length === 0 || !allowedGlobalProperties.has(names[0])) return false;
+  const context = current.parent;
+  const isCall = ts.isCallExpression(context) && context.expression === current;
+  const chain = names.join(".");
+  if (chain === "location.hash") return true;
+  if (["localStorage.getItem", "localStorage.setItem", "history.replaceState", "matchMedia.bind", "setTimeout", "clearTimeout", "addEventListener", "removeEventListener"].includes(chain) && isCall) return true;
+  return false;
+}
+
+function assertBoundedGlobalUses(expression, label) {
+  const visit = (node) => {
+    if (isGlobalIdentifier(node) && !isAllowedGlobalUse(node)) fail(`${label} captures or dynamically uses a global root`);
+    ts.forEachChild(node, visit);
+  };
+  visit(expression);
+}
+
+function isLocationReference(node) {
+  const value = unwrapExpression(node);
+  if (ts.isIdentifier(value)) return value.text === "location";
+  if (!ts.isPropertyAccessExpression(value)) return false;
+  if (value.name.text === "location" && globalRoots.has(rootIdentifier(value.expression))) return true;
+  return isLocationReference(value.expression);
+}
+
+function assertNoNavigation(node, label) {
+  if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "open") fail(`${label} opens external navigation`);
+  if (ts.isPropertyAccessExpression(node)) {
+    const target = node.expression;
+    if (node.name.text === "open" && globalRoots.has(rootIdentifier(target))) fail(`${label} opens external navigation`);
+    if (navigationMethods.has(node.name.text) && isLocationReference(target)) {
+      fail(`${label} mutates browser navigation`);
+    }
+  }
+  if (ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.EqualsToken || node.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken || node.operatorToken.kind === ts.SyntaxKind.MinusEqualsToken)) {
+    const target = unwrapExpression(node.left);
+    if (ts.isIdentifier(target) && target.text === "location") fail(`${label} assigns browser navigation`);
+    if (ts.isPropertyAccessExpression(target) && (isLocationReference(target) || navigationProperties.has(target.name.text))) fail(`${label} assigns browser navigation`);
+  }
+  if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) && [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator)) {
+    if (ts.isIdentifier(node.operand) && node.operand.text === "location") fail(`${label} updates browser navigation`);
+    if (ts.isPropertyAccessExpression(node.operand) && (isLocationReference(node.operand) || navigationProperties.has(node.operand.name.text))) fail(`${label} updates browser navigation`);
+  }
+}
+
+function assertNoSchemeFragment(node, label) {
+  const value = staticString(node);
+  if (value !== null && /(?:https?|wss?):/i.test(value)) fail(`${label} contains a URL scheme fragment`);
+  if (ts.isTemplateExpression(node) && /(?:https?|wss?):/i.test(node.head.text)) fail(`${label} contains a URL scheme fragment`);
+}
+
 function assertNoTransportReferences(text, label, scriptKind, boundedSource = true) {
   const source = ts.createSourceFile(label, text, ts.ScriptTarget.Latest, true, scriptKind);
+  const globalAliases = new Set();
+  const containsKnownGlobal = (candidate) => {
+    let found = false;
+    const check = (child) => {
+      if (isGlobalIdentifier(child) || ts.isIdentifier(child) && globalAliases.has(child.text)) found = true;
+      else ts.forEachChild(child, check);
+    };
+    check(candidate);
+    return found;
+  };
   const visit = (node) => {
     if (ts.isStringLiteralLike(node) && node.text.startsWith("@tauri-apps/")) {
       fail(`${label} imports a Tauri transport API`);
@@ -129,13 +212,19 @@ function assertNoTransportReferences(text, label, scriptKind, boundedSource = tr
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) fail(`${label} contains a dynamic import expression`);
     if (boundedSource && ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "Function") fail(`${label} creates dynamic code with Function`);
     if (boundedSource && ts.isIdentifier(node) && ["eval", "Function", "Reflect", "WebAssembly"].includes(node.text)) fail(`${label} references a dynamic-code primitive ${node.text}`);
-    if (boundedSource && ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "String" && ["fromCharCode", "raw"].includes(node.name.text)) {
+    if (boundedSource && ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "String" && dangerousStringMethods.has(node.name.text)) {
       fail(`${label} references a string-construction primitive`);
     }
-    if (boundedSource && ts.isVariableDeclaration(node) && node.initializer && globalRoots.has(rootIdentifier(node.initializer))) {
-      fail(`${label} aliases a global root`);
+    if (boundedSource && ts.isElementAccessExpression(node) && rootIdentifier(node.expression) === "String" && dangerousStringMethods.has(staticString(node.argumentExpression))) {
+      fail(`${label} references a string-construction primitive`);
     }
-    if (ts.isElementAccessExpression(node) && globalRoots.has(rootIdentifier(node.expression))) {
+    if (boundedSource && isGlobalIdentifier(node) && !isAllowedGlobalUse(node)) fail(`${label} captures or dynamically uses a global root`);
+    if (boundedSource && ts.isVariableDeclaration(node) && node.initializer) {
+      assertBoundedGlobalUses(node.initializer, label);
+    } else if (!boundedSource && ts.isVariableDeclaration(node) && node.initializer && globalRoots.has(rootIdentifier(node.initializer)) && ts.isIdentifier(node.name)) {
+      globalAliases.add(node.name.text);
+    }
+    if (ts.isElementAccessExpression(node) && (globalRoots.has(rootIdentifier(node.expression)) || !boundedSource && globalAliases.has(rootIdentifier(node.expression)))) {
       fail(`${label} uses computed global access`);
     }
     if (ts.isPropertyAccessExpression(node) && forbiddenIdentifiers.has(node.name.text)) {
@@ -154,6 +243,15 @@ function assertNoTransportReferences(text, label, scriptKind, boundedSource = tr
     if (boundedSource && ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
       const target = ts.isIdentifier(node.left) ? node.left.text : ts.isPropertyAccessExpression(node.left) ? node.left.name.text : null;
       if (target !== null && secretIdentifier.test(target)) fail(`${label} assigns a secret-like identifier`);
+    }
+    if (boundedSource && (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node))) assertNoSchemeFragment(node, label);
+    if (boundedSource && ts.isReturnStatement(node) && node.expression) assertBoundedGlobalUses(node.expression, label);
+    if (boundedSource && ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) assertBoundedGlobalUses(node.right, label);
+    assertNoNavigation(node, label);
+    if (!boundedSource && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === "Reflect" && node.expression.name.text === "get") {
+      if (node.arguments.length < 2 || containsKnownGlobal(node.arguments[0]) || forbiddenIdentifiers.has(staticString(node.arguments[1]))) {
+        fail(`${label} uses Reflect.get for a global or forbidden property`);
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -179,7 +277,10 @@ function assertAllowedArtifactOrigins(text, label) {
 function assertStaticArtifactOrigins(source, label) {
   const visit = (node) => {
     const value = staticString(node);
-    if (value !== null) assertAllowedArtifactOrigins(value, label);
+    if (value !== null) {
+      assertAllowedArtifactOrigins(value, label);
+      if (/(?:https?|wss?):/i.test(value) && !allowedArtifactOrigins.has(value)) fail(`${label} contains a partially dynamic URL scheme`);
+    }
     if (ts.isTemplateExpression(node) && /^https?:\/\//.test(node.head.text) && !allowedArtifactOriginTemplates.has(node.getText(source))) {
       fail(`${label} contains a dynamically constructed remote origin`);
     }
@@ -190,9 +291,9 @@ function assertStaticArtifactOrigins(source, label) {
 
 function assertArtifactJavaScript(text, label) {
   const source = ts.createSourceFile(label, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  // Bundled framework internals may use reflection. The bounded source grammar
-  // above forbids application use; artifact parsing still rejects transport,
-  // computed global access, dynamic imports, and evaluated remote origins.
+  // Bundled dependencies may use reflection. The source grammar forbids it;
+  // artifact parsing complements that proof without interpreting arbitrary
+  // third-party data flow, while rejecting global/forbidden Reflect access.
   assertNoTransportReferences(text, label, ts.ScriptKind.JS, false);
   assertStaticArtifactOrigins(source, label);
 }
@@ -214,6 +315,12 @@ function selfTest() {
     "const request = globalThis.fetch; request('/v1/control-plane/snapshot')",
     "const g = globalThis; g['fetch']('/v1/control-plane/snapshot')",
     "const { fetch: request } = globalThis; request('/v1/control-plane/snapshot')",
+    "const navigationTarget = window.location; navigationTarget.assign('https:' + host)",
+    "const seed = globalThis && {};",
+    "const seed = globalThis ?? {};",
+    "const seed = condition ? globalThis : window;",
+    "function globalSeed() { return globalThis } const seed = globalSeed();",
+    "let seed; seed = globalThis && {};",
     "self['localStorage']",
     "new window['WebSocket']('ws://localhost:5173')",
     "new EventSource('/v1/control-plane/events')",
@@ -225,8 +332,17 @@ function selfTest() {
     "new Function('return fetch')",
     "Reflect.get(globalThis, 'fetch')",
     "String.fromCharCode(102)",
+    "String['raw']`fetch`",
+    "String[('from' + 'CharCode')](102)",
     "String.raw`fetch`",
     "WebAssembly.compile(new Uint8Array())",
+    "window.open('https:' + host)",
+    "location.assign('https:' + host)",
+    "window.location.href = 'https:' + host",
+    "window.location.hash = '#/external'",
+    "location = 'https:' + host",
+    "const scheme = 'https:'",
+    "const endpoint = `wss:${host}`",
   ]) assertFails("a transport or dynamic-code reference", () => assertNoTransportReferences(sample, "fixture.ts", ts.ScriptKind.TS));
 
   assertNoTransportReferences('const note = "fetch"; // globalThis["fetch"]\nwindow.localStorage.getItem("preview")\nwindow.location.hash\nwindow.history.replaceState(null, "", "#/")', "comment-only.ts", ts.ScriptKind.TS);
@@ -243,6 +359,10 @@ function selfTest() {
   assertFails("an escaped remote origin", () => assertArtifactJavaScript('const endpoint = "\\x68\\x74\\x74\\x70\\x73://example.invalid";', "fixture.js"));
   assertFails("a template remote origin", () => assertArtifactJavaScript('const host = "example.invalid"; const endpoint = `https://${host}`;', "fixture.js"));
   assertFails("a dynamic import URL", () => assertArtifactJavaScript('import("https://example.invalid/module.js")', "fixture.js"));
+  assertFails("a Reflect global access", () => assertArtifactJavaScript('Reflect.get(window, "fetch")', "fixture.js"));
+  assertFails("an aliased Reflect global access", () => assertArtifactJavaScript('const g = globalThis; Reflect.get(g, "fetch")', "fixture.js"));
+  assertFails("an aliased computed global access", () => assertArtifactJavaScript('const g = globalThis; g[key]', "fixture.js"));
+  assertFails("a partially dynamic joined URL", () => assertArtifactJavaScript('const host = input; const endpoint = ["https:", "", host].join("/");', "fixture.js"));
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "agentos-tauri-policy-"));
   try {
