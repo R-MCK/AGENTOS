@@ -1,0 +1,252 @@
+import type { EvidenceOutcome, FactoryRunState } from "./factory-records.js";
+
+/** The only media type accepted by the V1 control-plane read channel. */
+export const CONTROL_PLANE_MEDIA_TYPE = "application/vnd.agentos.control-plane+json;v=1" as const;
+export const CONTROL_PLANE_EVENT_MEDIA_TYPE = CONTROL_PLANE_MEDIA_TYPE;
+
+export const CONTROL_PLANE_EVENT_PAGE_LIMIT = 250 as const;
+export const CONTROL_PLANE_SOURCE_NODE_LIMIT = 1_000 as const;
+export const CONTROL_PLANE_SOURCE_EDGE_LIMIT = 2_000 as const;
+export const CONTROL_PLANE_MAX_TEXT_LENGTH = 500 as const;
+export const CONTROL_PLANE_MAX_FINDINGS = 250 as const;
+export const CONTROL_PLANE_MAX_TICKETS = 250 as const;
+export const CONTROL_PLANE_MAX_INBOX_ITEMS = 250 as const;
+export const CONTROL_PLANE_MAX_PROJECTS = 250 as const;
+export const CONTROL_PLANE_MAX_ID_LENGTH = 64 as const;
+
+export const WORK_MAP_RENDER_BUDGET = {
+  maxNodes: 250,
+  maxEdges: 500,
+} as const;
+
+export const WORK_MAP_RELATIONSHIPS = [
+  "contains",
+  "executes",
+  "delegates_to",
+  "evaluates",
+  "produces",
+  "blocks",
+  "waits_on",
+  "hands_off_to",
+] as const;
+
+export type ControlPlaneSourceKind =
+  | "factory_shadow"
+  | "factory_shadow_fixture"
+  | "work_map_budget_fixture";
+
+export type ControlPlaneAvailability = Readonly<{
+  ticketStages: "shadow_only";
+  operationalRuns: "not_implemented" | "fixture_only";
+  attempts: "not_implemented" | "fixture_only";
+  evidence: "not_implemented" | "fixture_only";
+  artifacts: "not_implemented" | "fixture_only";
+  runners: "not_observed" | "fixture_only";
+  humanInput: "not_implemented" | "fixture_only";
+  mutations: "disabled";
+}>;
+
+export type ShadowTicketStage =
+  | "shadow_would_dispatch"
+  | "shadow_held"
+  | "shadow_needs_attention";
+
+export type ShadowFindingV1 = Readonly<{
+  name: string;
+  outcome: EvidenceOutcome;
+  summary?: string;
+  code?: string;
+  severity?: "info" | "warning" | "error";
+}>;
+
+/** A redacted, safe view of one canonical shadow decision. */
+export type ShadowTicketV1 = Readonly<{
+  id: string;
+  identifier: string;
+  title: string;
+  stage: ShadowTicketStage;
+  outcome: EvidenceOutcome;
+  observedAt: string;
+  findings: readonly ShadowFindingV1[];
+  issueIDDigest?: string;
+  episodeID?: number;
+  admissionOutcome?: EvidenceOutcome;
+  overlapFindings?: readonly ShadowFindingV1[];
+  hypotheticalSlot?: number | null;
+  evidenceDigest?: string;
+  dependencies?: readonly string[];
+}>;
+
+/** Only findings that create a real blocker are surfaced in the inbox. */
+export type ShadowBlockerV1 = Readonly<{
+  id: string;
+  ticketID: string;
+  kind: "blocker";
+  title: string;
+  detail: string;
+  createdAt: string;
+  outcome: "FAIL" | "UNKNOWN";
+}>;
+
+export type ControlPlaneProjectV1 = Readonly<{
+  id: string;
+  name: string;
+  repository: string;
+  defaultBranch: string;
+}>;
+
+export type RunnerAvailabilityV1 = Readonly<{
+  availability: "not_observed";
+  items: readonly [];
+}>;
+
+export type WorkMapNodeKind =
+  | "project"
+  | "shadow_ticket"
+  | "task_run"
+  | "agent_attempt"
+  | "gate"
+  | "artifact"
+  | "runner"
+  | "human_input";
+
+type WorkMapNodeBase<K extends WorkMapNodeKind, D> = Readonly<{
+  id: string;
+  kind: K;
+  label?: string;
+  title?: string;
+  subtitle?: string;
+  details: D;
+}>;
+
+export type ProjectNodeV1 = WorkMapNodeBase<"project", Readonly<{
+  projectID: string;
+  name: string;
+  repository: string;
+}>>;
+
+export type ShadowTicketNodeV1 = WorkMapNodeBase<"shadow_ticket", Readonly<{
+  ticketID: string;
+  identifier: string;
+  stage: ShadowTicketStage;
+  outcome: EvidenceOutcome;
+  findings: readonly ShadowFindingV1[];
+}>>;
+
+export type TaskRunNodeV1 = WorkMapNodeBase<"task_run", Readonly<{
+  runID: string;
+  issueIdentifier?: string;
+  stage: FactoryRunState;
+  outcome: EvidenceOutcome;
+}>>;
+
+export type AgentAttemptNodeV1 = WorkMapNodeBase<"agent_attempt", Readonly<{
+  attemptID: string;
+  runID: string;
+  stage: FactoryRunState;
+  outcome: EvidenceOutcome;
+}>>;
+
+export type GateNodeV1 = WorkMapNodeBase<"gate", Readonly<{
+  gateID: string;
+  runID: string;
+  name: string;
+  outcome: EvidenceOutcome;
+}>>;
+
+export type ArtifactNodeV1 = WorkMapNodeBase<"artifact", Readonly<{
+  artifactID: string;
+  runID: string;
+  kind: string;
+  outcome: EvidenceOutcome;
+}>>;
+
+export type RunnerNodeV1 = WorkMapNodeBase<"runner", Readonly<{
+  runnerID: string;
+  name: string;
+  health: "online" | "busy" | "offline";
+}>>;
+
+export type HumanInputNodeV1 = WorkMapNodeBase<"human_input", Readonly<{
+  inputID: string;
+  runID: string;
+  kind: "approval" | "question" | "blocker";
+  status: "open" | "resolved";
+  outcome: EvidenceOutcome;
+}>>;
+
+/** Server-owned graph nodes. history_group and overflow_group are client-only. */
+export type WorkMapNodeV1 =
+  | ProjectNodeV1
+  | ShadowTicketNodeV1
+  | TaskRunNodeV1
+  | AgentAttemptNodeV1
+  | GateNodeV1
+  | ArtifactNodeV1
+  | RunnerNodeV1
+  | HumanInputNodeV1;
+
+export type WorkMapRelationship = (typeof WORK_MAP_RELATIONSHIPS)[number];
+
+export type WorkMapEdgeV1 = Readonly<{
+  id: string;
+  sourceID: string;
+  targetID: string;
+  relationship: WorkMapRelationship;
+}>;
+
+export type WorkMapSnapshotV1 = Readonly<{
+  nodes: readonly WorkMapNodeV1[];
+  edges: readonly WorkMapEdgeV1[];
+}>;
+
+export type ControlPlaneSnapshotV1 = Readonly<{
+  schema: "agentos.control-plane";
+  version: 1;
+  source: Readonly<{
+    kind: ControlPlaneSourceKind;
+    scope: "filecopia";
+    authority: "read_only";
+  }>;
+  availability: ControlPlaneAvailability;
+  freshness: Readonly<{
+    generatedAt: string;
+    sourceObservedAt: string | null;
+    complete: boolean;
+    reason: null | "no_source_poll" | "poll_incomplete" | "canonical_join_incomplete";
+  }>;
+  cursor: Readonly<{
+    sequence: number;
+    snapshotID: string;
+  }>;
+  counters: Readonly<{
+    shadowCandidates: number;
+    shadowHeld: number;
+    shadowNeedsAttention: number;
+    activeTasks: null;
+    readyForHuman: null;
+    onlineRunners: null;
+  }>;
+  tickets: readonly ShadowTicketV1[];
+  inboxItems: readonly ShadowBlockerV1[];
+  projects: readonly ControlPlaneProjectV1[];
+  runners: RunnerAvailabilityV1;
+  workMap: WorkMapSnapshotV1;
+}>;
+
+export type ControlPlaneEventV1 = Readonly<{
+  sequence: number;
+  occurredAt: string;
+  kind: "projection_invalidated";
+}>;
+
+export type ControlPlaneEventPageV1 = Readonly<{
+  schema: "agentos.control-plane.events";
+  version: 1;
+  events: readonly ControlPlaneEventV1[];
+  after: number;
+  nextAfter: number;
+  hasMore: boolean;
+  gapDetected: boolean;
+  reconnectRequired: boolean;
+}>;
