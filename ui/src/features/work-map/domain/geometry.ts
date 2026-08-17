@@ -1,7 +1,7 @@
 export type WorkMapPoint = Readonly<{ x: number; y: number }>;
 export type WorkMapViewport = Readonly<{ offset: WorkMapPoint; scale: number }>;
 export type WorkMapSize = Readonly<{ width: number; height: number }>;
-export type WorkMapRect = Readonly<{ left: number; right: number; top: number; bottom: number }>;
+export type WorkMapRect = Readonly<{ minX: number; maxX: number; minY: number; maxY: number }>;
 
 export const WORK_MAP_MOTION = {
   dragThreshold: 8,
@@ -28,11 +28,11 @@ export function nodeScreenBounds(position: WorkMapPoint, stage: WorkMapSize, vie
   const centerY = stage.height / 2 + safeViewport.offset.y + position.y * safeViewport.scale;
   const width = nodeSize.width * safeViewport.scale;
   const height = nodeSize.height * safeViewport.scale;
-  return { left: centerX - width / 2, right: centerX + width / 2, top: centerY - height / 2, bottom: centerY + height / 2 };
+  return { minX: centerX - width / 2, maxX: centerX + width / 2, minY: centerY - height / 2, maxY: centerY + height / 2 };
 }
 
 export function intersectsViewport(bounds: WorkMapRect, viewport: WorkMapSize): boolean {
-  return bounds.right > 0 && bounds.left < viewport.width && bounds.bottom > 0 && bounds.top < viewport.height;
+  return bounds.maxX > 0 && bounds.minX < viewport.width && bounds.maxY > 0 && bounds.minY < viewport.height;
 }
 
 export function fitViewportToPositions(positions: Readonly<Record<string, WorkMapPoint>>, stage: WorkMapSize, padding = WORK_MAP_FRAME_PADDING): WorkMapViewport {
