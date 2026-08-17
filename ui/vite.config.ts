@@ -6,6 +6,12 @@ import path from 'node:path'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // The Tauri preview targets a current WebView with native modulepreload
+  // support. Do not ship Vite's fetch-based fallback into this closed-network
+  // artifact.
+  build: {
+    modulePreload: { polyfill: false },
+  },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

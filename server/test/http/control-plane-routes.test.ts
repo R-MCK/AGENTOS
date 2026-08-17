@@ -17,8 +17,22 @@ describe("gated control-plane V1 HTTP API", () => {
   it("does not register control-plane routes unless explicitly enabled", async () => {
     const app = createApp({ store: memoryStore(), exposeControlPlane: false });
 
-    expect(app.hasRoute({ method: "GET", url: "/v1/control-plane/snapshot" })).toBe(false);
-    expect((await app.inject({ method: "GET", url: "/v1/control-plane/snapshot" })).statusCode).toBe(404);
+    for (const url of ["/v1/control-plane/snapshot", "/v1/control-plane/events"]) {
+      expect(app.hasRoute({ method: "GET", url })).toBe(false);
+      expect((await app.inject({ method: "GET", url })).statusCode).toBe(404);
+    }
+    await app.close();
+  });
+
+  it("registers each control-plane route as GET-only when local inspection is enabled", async () => {
+    const app = createApp({ store: memoryStore(), exposeControlPlane: true });
+
+    for (const url of ["/v1/control-plane/snapshot", "/v1/control-plane/events"]) {
+      expect(app.hasRoute({ method: "GET", url })).toBe(true);
+      for (const method of ["HEAD", "POST", "PUT", "PATCH", "DELETE"] as const) {
+        expect((await app.inject({ method, url })).statusCode).toBe(404);
+      }
+    }
     await app.close();
   });
 

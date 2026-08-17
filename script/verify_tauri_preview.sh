@@ -20,6 +20,18 @@ die() {
   exit 1
 }
 
+# These expressions deliberately identify executable transport/credential
+# affordances, rather than generic words such as "key" or "fetch" in fixtures,
+# comments, dependency metadata, or test-only guard spies. Source scans exclude
+# tests; artifact scans cover only the app's generated files, never node_modules.
+assert_no_match() {
+  local label="$1"
+  shift
+  if "$RG_BIN" -n "$@" >/dev/null 2>&1; then
+    die "$label"
+  fi
+}
+
 source "$SCRIPT_DIR/tauri_preview_path_safety.sh"
 tauri_preview_assert_safe_path "$ROOT_DIR" "$ROOT_DIR" "repository root"
 tauri_preview_assert_safe_path "$UI_DIR" "$ROOT_DIR" "ui directory"
@@ -89,7 +101,10 @@ const parseCsp = (value, label) => {
   const directives = new Map();
   for (const directive of value.split(";")) {
     const tokens = directive.trim().split(/\s+/).filter(Boolean);
-    if (tokens.length > 0) directives.set(tokens[0], tokens.slice(1));
+    if (tokens.length > 0) {
+      if (directives.has(tokens[0])) fail(`${label} CSP must not repeat ${tokens[0]}`);
+      directives.set(tokens[0], tokens.slice(1));
+    }
   }
   return directives;
 };
@@ -125,33 +140,53 @@ if (!Array.isArray(capability.windows) || capability.windows.length !== 1 || cap
 if (capability.identifier !== "default") fail("unexpected default capability identifier");
 NODE
 
-if "$RG_BIN" -n --glob '*.rs' 'tauri::command|generate_handler!|invoke_handler|\.plugin\s*\(' "$TAURI_DIR/src" >/dev/null 2>&1; then
-  die "Rust commands or plugins are present"
-fi
-if "$RG_BIN" -n --glob '*.json' '"(shell|fs|process|http|sql|notification|dialog):' "$CAPABILITIES_DIR" >/dev/null 2>&1; then
-  die "native shell/filesystem/process/network capability permissions are present"
-fi
-if "$RG_BIN" -n --glob '!*.test.*' --glob '!*.map' 'fetch\s*\(|invoke\s*\(|XMLHttpRequest|WebSocket|https?://|@tauri-apps/api' "$UI_DIR/src" "$TAURI_DIR/src" >/dev/null 2>&1; then
-  die "preview source contains external transport or remote integration"
-fi
-if "$RG_BIN" -n --glob '!*.test.*' 'BrowserRouter|window\.open|location\.(assign|replace)' "$UI_DIR/src" >/dev/null 2>&1; then
-  die "preview source contains non-bundled navigation"
-fi
+assert_no_match "Rust commands or plugins are present" --glob '*.rs' 'tauri::command|generate_handler!|invoke_handler|\.plugin\s*\(' "$TAURI_DIR/src"
+assert_no_match "native shell/filesystem/process/network capability permissions are present" --glob '*.json' '"(shell|fs|process|http|sql|notification|dialog):' "$CAPABILITIES_DIR"
+assert_no_match "preview source contains a transport call, Tauri invoke, or remote origin" --glob '*.{ts,tsx}' --glob '!*.test.*' '\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\binvoke\s*\(|__TAURI_INTERNALS__|@tauri-apps(?:/|["\x27])|https?://|wss?://' "$UI_DIR/src"
+assert_no_match "preview source contains a control-plane HTTP transport marker" --glob '*.{ts,tsx}' --glob '!*.test.*' 'ApiControlPlaneRepository|HttpControlPlaneTransport|/v1/control-plane/(snapshot|events)' "$UI_DIR/src"
+assert_no_match "preview source contains an embedded credential assignment" -i --glob '*.{ts,tsx}' --glob '!*.test.*' '\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|private[_-]?key|password)\b\s*[:=]\s*[\x22\x27\x60][^\x22\x27\x60[:space:]]{8,}' "$UI_DIR/src"
+assert_no_match "preview source contains a recognizable token or private key" --glob '*.{ts,tsx}' --glob '!*.test.*' '(?:Bearer[[:space:]]+[A-Za-z0-9._~-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:^|[^[:alnum:]_])(?:ghp_|github_pat_|sk-(?:proj-)?|rk-|pk_live_|xox[baprs]-)[A-Za-z0-9_=-]{8,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)' "$UI_DIR/src"
+assert_no_match "preview source contains non-bundled navigation" --glob '*.{ts,tsx}' --glob '!*.test.*' 'BrowserRouter|window\.open|location\.(assign|replace)' "$UI_DIR/src"
 
 printf '%s\n' '== Tauri bundle build =='
 "$SCRIPT_DIR/build_tauri_preview.sh"
 
 [[ -d "$DIST_DIR" ]] || die "frontend build output is missing: $DIST_DIR"
 [[ -f "$DIST_DIR/index.html" ]] || die "frontend bundle index is missing: $DIST_DIR/index.html"
-if "$RG_BIN" -n --glob '*.html' 'https?://|wss?://' "$DIST_DIR" >/dev/null 2>&1; then
-  die "built preview HTML contains a remote navigation or asset origin"
-fi
-# Bundlers and React may include generic preload/error helper strings in the
-# compiled JavaScript. Assert application transport markers instead of
-# rejecting those framework internals as network integration.
-if "$RG_BIN" -n --glob '*.js' '[/](v1|api)[/]|graphql|XMLHttpRequest|WebSocket|@tauri-apps/api|invoke\s*\(' "$DIST_DIR" >/dev/null 2>&1; then
-  die "built preview contains external transport or remote integration"
-fi
+# Do not reject generic framework helpers: these are concrete client transport
+# calls, Tauri APIs, or the only control-plane HTTP implementation names/routes.
+assert_no_match "built preview contains a transport call or Tauri invoke" --glob '*.{js,mjs,cjs,html,css}' '\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\binvoke\s*\(|__TAURI_INTERNALS__|@tauri-apps(?:/|["\x27])|wss?://' "$DIST_DIR"
+assert_no_match "built preview contains a control-plane HTTP transport marker" --glob '*.{js,mjs,cjs,html,css}' 'ApiControlPlaneRepository|HttpControlPlaneTransport|/v1/control-plane/(snapshot|events)' "$DIST_DIR"
+assert_no_match "built preview contains an embedded credential assignment" -i --glob '*.{js,mjs,cjs,html,css}' '\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|private[_-]?key|password)\b\s*[:=]\s*[\x22\x27\x60][^\x22\x27\x60[:space:]]{8,}' "$DIST_DIR"
+assert_no_match "built preview contains a recognizable token or private key" --glob '*.{js,mjs,cjs,html,css}' '(?:Bearer[[:space:]]+[A-Za-z0-9._~-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:^|[^[:alnum:]_])(?:ghp_|github_pat_|sk-(?:proj-)?|rk-|pk_live_|xox[baprs]-)[A-Za-z0-9_=-]{8,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)' "$DIST_DIR"
+node --input-type=module - "$DIST_DIR" <<'NODE'
+import fs from "node:fs";
+import path from "node:path";
+
+const distDir = process.argv[2];
+const files = fs.readdirSync(distDir, { recursive: true })
+  .filter(file => /\.(?:js|mjs|cjs|html|css)$/.test(file));
+// These are inert diagnostics/schema/namespace constants shipped by React,
+// Base UI, Zod, and SVG support. They are not executable endpoints; new origins
+// still fail closed, while the transport-call check above remains unconditional.
+const allowedVendorOriginPrefixes = [
+  "https://react.dev/errors/",
+  "https://base-ui.com/production-error",
+  "http://json-schema.org/draft-04/schema#",
+  "http://json-schema.org/draft-07/schema#",
+  "https://json-schema.org/draft/2020-12/schema",
+  "http://www.w3.org/",
+  "http://[",
+];
+for (const file of files) {
+  const contents = fs.readFileSync(path.join(distDir, file), "utf8");
+  const origins = contents.match(/https?:\/\/[^\s"'`\\]+/g) ?? [];
+  if (origins.some(origin => !allowedVendorOriginPrefixes.some(prefix => origin.startsWith(prefix)))) {
+    console.error(`error: built preview contains a non-allow-listed remote origin in ${file}`);
+    process.exit(1);
+  }
+}
+NODE
 
 if [[ "$(uname -s)" == "Darwin" ]]; then
   PREVIEW_APP="$(find "$TARGET_DIR/release/bundle" -type d -name '*.app' -print -quit)"

@@ -20,7 +20,7 @@ type EventQuery = Readonly<{ after?: string; limit?: string }>;
 export function registerControlPlaneRoutes(app: FastifyInstance, options: FactoryRoutesOptions): void {
   const now = options.now ?? (() => new Date().toISOString());
 
-  app.get("/v1/control-plane/snapshot", async (request, reply) => {
+  app.get("/v1/control-plane/snapshot", { exposeHeadRoute: false }, async (request, reply) => {
     if (rejectUnsupportedVendorVersion(request, reply)) return;
     const snapshot: ControlPlaneSnapshotV1 = ControlPlaneProjector.project(
       await options.store.readControlPlaneSource(),
@@ -29,7 +29,7 @@ export function registerControlPlaneRoutes(app: FastifyInstance, options: Factor
     return sendControlPlane(reply, snapshot);
   });
 
-  app.get<{ Querystring: EventQuery }>("/v1/control-plane/events", async (request, reply) => {
+  app.get<{ Querystring: EventQuery }>("/v1/control-plane/events", { exposeHeadRoute: false }, async (request, reply) => {
     if (rejectUnsupportedVendorVersion(request, reply)) return;
     const after = parseAfter(request.query.after);
     if (after === null) return reply.code(400).send({ error: "after_must_be_non_negative_integer" });

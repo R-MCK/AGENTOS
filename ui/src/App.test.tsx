@@ -13,17 +13,24 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   Reflect.deleteProperty(window, "__TAURI_INTERNALS__")
 })
 
 function installTransportGuards() {
   const fetchSpy = vi.spyOn(globalThis, "fetch")
   const invokeSpy = vi.fn()
+  const webSocketSpy = vi.fn()
+  const eventSourceSpy = vi.fn()
+  const xmlHttpRequestSpy = vi.fn()
   Object.defineProperty(window, "__TAURI_INTERNALS__", {
     configurable: true,
     value: { invoke: invokeSpy },
   })
-  return { fetchSpy, invokeSpy }
+  vi.stubGlobal("WebSocket", webSocketSpy)
+  vi.stubGlobal("EventSource", eventSourceSpy)
+  vi.stubGlobal("XMLHttpRequest", xmlHttpRequestSpy)
+  return { fetchSpy, invokeSpy, webSocketSpy, eventSourceSpy, xmlHttpRequestSpy }
 }
 
 describe("AgentOS shadow control-plane shell", () => {
@@ -37,7 +44,7 @@ describe("AgentOS shadow control-plane shell", () => {
   })
 
   it("recovers through the session retry path without a network or Tauri command", async () => {
-    const { fetchSpy, invokeSpy } = installTransportGuards()
+    const { fetchSpy, invokeSpy, webSocketSpy, eventSourceSpy, xmlHttpRequestSpy } = installTransportGuards()
     const repository = new FixtureControlPlaneRepository("factory_shadow", {
       snapshot: () => { throw new Error("fixture unavailable") },
       events: () => ({ schema: "agentos.control-plane.events", version: 1, events: [], after: 0, nextAfter: 0, hasMore: false, gapDetected: false, reconnectRequired: false }),
@@ -50,6 +57,9 @@ describe("AgentOS shadow control-plane shell", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument()
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(invokeSpy).not.toHaveBeenCalled()
+    expect(webSocketSpy).not.toHaveBeenCalled()
+    expect(eventSourceSpy).not.toHaveBeenCalled()
+    expect(xmlHttpRequestSpy).not.toHaveBeenCalled()
   })
 
   it("renders the real Work Map from the same session", async () => {
@@ -65,7 +75,7 @@ describe("AgentOS shadow control-plane shell", () => {
   })
 
   it("keeps a confirmed Overview snapshot visible and marks it stale when a retry cannot refresh the repository", async () => {
-    const { fetchSpy, invokeSpy } = installTransportGuards()
+    const { fetchSpy, invokeSpy, webSocketSpy, eventSourceSpy, xmlHttpRequestSpy } = installTransportGuards()
     let snapshotCalls = 0
     const repository = new FixtureControlPlaneRepository("factory_shadow", {
       snapshot: () => {
@@ -87,6 +97,9 @@ describe("AgentOS shadow control-plane shell", () => {
     expect(screen.queryByText(/transport details/i)).not.toBeInTheDocument()
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(invokeSpy).not.toHaveBeenCalled()
+    expect(webSocketSpy).not.toHaveBeenCalled()
+    expect(eventSourceSpy).not.toHaveBeenCalled()
+    expect(xmlHttpRequestSpy).not.toHaveBeenCalled()
   })
 
   it("makes reconciliation visible on another non-Work-Map route while retaining its confirmed snapshot", async () => {
