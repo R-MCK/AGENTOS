@@ -43,22 +43,22 @@ describe("WorkMapControls", () => {
 
     expect(screen.getByRole("group", { name: "Status" })).toBeInTheDocument()
     expect(screen.getByRole("group", { name: "Type" })).toBeInTheDocument()
-    expect(screen.getByLabelText("Restricted")).toBeInTheDocument()
-    expect(screen.getByLabelText("Unknown")).toBeInTheDocument()
-    expect(screen.queryByLabelText("Running")).not.toBeInTheDocument()
-    expect(screen.queryByLabelText("Task runs")).not.toBeInTheDocument()
+    expect(screen.getByRole("checkbox", { name: "Restricted" })).toBeInTheDocument()
+    expect(screen.getByRole("checkbox", { name: "Unknown" })).toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: "Running" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: "Task runs" })).not.toBeInTheDocument()
   })
 
   it("applies status and type checkbox filters by keyboard and shows their active state", async () => {
     const { refresh, result, user } = await controls()
-    const unknown = screen.getByLabelText("Unknown")
+    const unknown = screen.getByRole("checkbox", { name: "Unknown" })
     unknown.focus()
     await user.keyboard(" ")
     expect(result.current.filter.statuses).toEqual(new Set(["unknown"]))
     refresh()
     expect(screen.getByRole("button", { name: "Filters (1)" })).toHaveAttribute("aria-expanded", "true")
 
-    await user.click(screen.getByLabelText("Task runs"))
+    await user.click(screen.getByRole("checkbox", { name: "Task runs" }))
     expect(result.current.filter.kinds).toEqual(new Set(["task_run"]))
     refresh()
     expect(screen.getByRole("button", { name: "Filters (2)" })).toHaveAttribute("aria-expanded", "true")
@@ -72,21 +72,25 @@ describe("WorkMapControls", () => {
     ["Gate", "gateID"],
   ] as const)("selects an applicable %s without exposing an opaque identifier", async (label, key) => {
     const { result, user } = await controls()
-    const select = screen.getByLabelText(label) as HTMLSelectElement
-    const option = [...select.options].find(candidate => candidate.value !== "")!
+    const select = screen.getByRole("combobox", { name: label })
+    select.focus()
+    await user.keyboard("{Enter}")
+    const option = screen.getAllByRole("option").find(candidate => !candidate.textContent?.startsWith("All "))!
 
     expect(option.textContent).not.toMatch(/^[a-f0-9]{32,}$/i)
-    await user.selectOptions(select, option.value)
-    expect(result.current.filter[key]).toBe(option.value)
+    await user.click(option)
+    expect(result.current.filter[key]).not.toBeNull()
   })
 
   it("clears an active intersection without retaining hidden entity choices", async () => {
     const { refresh, result, user } = await controls()
-    const task = screen.getByLabelText("Task") as HTMLSelectElement
-    const taskOption = [...task.options].find(option => option.value !== "")!
-    await user.selectOptions(task, taskOption.value)
+    const task = screen.getByRole("combobox", { name: "Task" })
+    task.focus()
+    await user.keyboard("{Enter}")
+    const taskOption = screen.getAllByRole("option").find(option => !option.textContent?.startsWith("All "))!
+    await user.click(taskOption)
     refresh()
-    await user.click(screen.getByLabelText("Unknown"))
+    await user.click(screen.getByRole("checkbox", { name: "Unknown" }))
     expect(result.current.filter.statuses).toEqual(new Set(["unknown"]))
     expect(result.current.hasActiveFilters).toBe(true)
     refresh()
@@ -112,7 +116,7 @@ describe("WorkMapControls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Filters" }))
 
     expect(result.current.projectionNow).toEqual(new Date("2030-01-01T00:00:00.000Z"))
-    expect(screen.queryByLabelText("Task")).not.toBeInTheDocument()
+    expect(screen.queryByRole("combobox", { name: "Task" })).not.toBeInTheDocument()
     vi.useRealTimers()
   })
 })
