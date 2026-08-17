@@ -77,6 +77,19 @@ export function applyEventPage(
   confirmed: ConfirmedControlPlaneState,
   page: ControlPlaneEventPageV1,
 ): EventPageApplication {
+  if (
+    page.after > confirmed.confirmedSequence
+    || page.gapDetected
+    || page.reconnectRequired
+  ) {
+    return Object.freeze({
+      status: "reconciling" as const,
+      confirmedSequence: confirmed.confirmedSequence,
+      reconnectRequired: true as const,
+      invalidationSequence: null,
+    })
+  }
+
   const progress = page.events.filter(event => event.sequence > confirmed.confirmedSequence)
 
   if (progress.some((event, index) => event.sequence !== confirmed.confirmedSequence + index + 1)) {

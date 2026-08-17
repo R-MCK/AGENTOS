@@ -78,6 +78,21 @@ describe("applyEventPage", () => {
       confirmedSequence: 42,
     })
   })
+
+  it.each([
+    ["a future empty page", eventPage(43, [])],
+    ["a future page with old-looking progress", eventPage(100, [43])],
+    ["a parser-valid gap/reconnect page", eventPage(41, [43])],
+  ])("rejects %s before accepting progress", (_label, page) => {
+    const confirmed = { snapshot: snapshot(42), confirmedSequence: 42 }
+
+    expect(applyEventPage(confirmed, page)).toEqual({
+      status: "reconciling",
+      confirmedSequence: 42,
+      reconnectRequired: true,
+      invalidationSequence: null,
+    })
+  })
 })
 
 describe("ControlPlaneSession", () => {
@@ -120,6 +135,24 @@ describe("ControlPlaneSession", () => {
 
     expect(session.state).toMatchObject({ status: "loaded", confirmedSequence: 42, reconnectRequired: false })
     expect(session.state.snapshot).toBe(firstConfirmed)
+  })
+
+  it("preserves the prior snapshot when a retry receives a future empty event page", async () => {
+    const session = new ControlPlaneSession(repository({
+      snapshots: [snapshot(42), snapshot(43)],
+      pages: [eventPage(42, []), eventPage(43, [])],
+    }))
+
+    await session.load()
+    const firstConfirmed = session.state.snapshot
+    await session.retry()
+
+    expect(session.state).toMatchObject({
+      status: "reconciling",
+      snapshot: firstConfirmed,
+      confirmedSequence: 42,
+      reconnectRequired: true,
+    })
   })
 
   it("exposes an immutable confirmed state to consumers", async () => {
