@@ -8,6 +8,7 @@ import {
   type ControlPlaneSnapshotV1,
 } from "../domain/control-plane-read-model.js";
 import type { ControlPlaneEvent } from "../domain/factory-records.js";
+import type { FactoryStore } from "../store/factory-store.js";
 import type { FactoryRoutesOptions } from "./factory-routes.js";
 
 type EventQuery = Readonly<{ after?: string; limit?: string }>;
@@ -35,7 +36,7 @@ export function registerControlPlaneRoutes(app: FastifyInstance, options: Factor
     const limit = parseLimit(request.query.limit);
     if (limit === null) return reply.code(400).send({ error: "limit_must_be_between_1_and_250" });
 
-    const ordered = await orderedUniqueEvents(options.store.eventsAfter(after, limit + 1), after);
+    const ordered = await orderedUniqueEvents(options.store, after, limit + 1);
     const pageEvents = ordered.slice(0, limit);
     const nextAfter = pageEvents.at(-1)?.sequence ?? after;
     const gapDetected = hasGap(pageEvents, after);
@@ -70,13 +71,25 @@ function rejectUnsupportedVendorVersion(request: FastifyRequest, reply: FastifyR
 function unsupportedVendorVersion(accept: string | undefined): boolean {
   if (accept === undefined) return false;
   return accept.split(",").some((entry) => {
-    const [mediaType, ...parameters] = entry.trim().toLowerCase().split(";");
+    const [rawMediaType, ...parameters] = entry.split(";");
+    const mediaType = rawMediaType.trim().toLowerCase();
     if (mediaType !== "application/vnd.agentos.control-plane+json") return false;
     const version = parameters
-      .map(parameter => parameter.trim().split("=", 2))
-      .find(([key]) => key === "v")?.[1]?.replaceAll('"', "");
+      .map(parseAcceptParameter)
+      .find((parameter): parameter is Readonly<{ key: "v"; value: string }> => parameter?.key === "v")?.value;
     return version !== undefined && version !== "1";
   });
+}
+
+function parseAcceptParameter(parameter: string): Readonly<{ key: string; value: string }> | null {
+  const separator = parameter.indexOf("=");
+  if (separator === -1) return null;
+  const key = parameter.slice(0, separator).trim().toLowerCase();
+  const rawValue = parameter.slice(separator + 1).trim();
+  const value = rawValue.startsWith('"') && rawValue.endsWith('"')
+    ? rawValue.slice(1, -1).trim()
+    : rawValue;
+  return { key, value };
 }
 
 function parseAfter(value: string | undefined): number | null {
@@ -93,12 +106,31 @@ function parseLimit(value: string | undefined): number | null {
   return Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= CONTROL_PLANE_EVENT_PAGE_LIMIT ? parsed : null;
 }
 
-async function orderedUniqueEvents(events: readonly ControlPlaneEvent[] | Promise<readonly ControlPlaneEvent[]>, after: number): Promise<readonly ControlPlaneEvent[]> {
+/**
+ * Store implementations normally enforce unique event sequences. This bounded
+ * defensive scan keeps an adapter's duplicate raw records from concealing a
+ * later invalidation when the transport page is smaller than the raw page.
+ */
+async function orderedUniqueEvents(
+  store: FactoryStore,
+  after: number,
+  requiredUniqueEvents: number,
+): Promise<readonly ControlPlaneEvent[]> {
   const unique = new Map<number, ControlPlaneEvent>();
-  for (const event of [...await events].sort((left, right) => left.sequence - right.sequence)) {
-    if (event.sequence > after && !unique.has(event.sequence)) unique.set(event.sequence, event);
+  let scanAfter = after;
+
+  for (let request = 0; request < requiredUniqueEvents && unique.size < requiredUniqueEvents; request += 1) {
+    const batch = [...await store.eventsAfter(scanAfter, requiredUniqueEvents)]
+      .filter(event => event.sequence > scanAfter)
+      .sort((left, right) => left.sequence - right.sequence);
+    const lastSequence = batch.at(-1)?.sequence;
+    if (lastSequence === undefined || lastSequence <= scanAfter) break;
+    for (const event of batch) {
+      if (!unique.has(event.sequence)) unique.set(event.sequence, event);
+    }
+    scanAfter = lastSequence;
   }
-  return [...unique.values()];
+  return [...unique.values()].sort((left, right) => left.sequence - right.sequence);
 }
 
 function invalidation(event: ControlPlaneEvent): ControlPlaneEventV1 {

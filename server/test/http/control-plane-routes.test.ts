@@ -57,6 +57,31 @@ describe("gated control-plane V1 HTTP API", () => {
     await app.close();
   });
 
+  it("normalizes vendor Accept media types and parameters without rejecting ordinary clients", async () => {
+    const app = createApp({ store: memoryStore(), exposeControlPlane: true });
+
+    const unsupported = await app.inject({
+      method: "GET",
+      url: "/v1/control-plane/snapshot",
+      headers: { accept: " application/json, APPLICATION/VND.AGENTOS.CONTROL-PLANE+JSON ; V = \"2\" " },
+    });
+    const supported = await app.inject({
+      method: "GET",
+      url: "/v1/control-plane/snapshot",
+      headers: { accept: " APPLICATION/VND.AGENTOS.CONTROL-PLANE+JSON ; V = \"1\" " },
+    });
+    const wildcard = await app.inject({
+      method: "GET",
+      url: "/v1/control-plane/snapshot",
+      headers: { accept: "*/*" },
+    });
+
+    expect(unsupported.statusCode).toBe(406);
+    expect(supported.statusCode).toBe(200);
+    expect(wildcard.statusCode).toBe(200);
+    await app.close();
+  });
+
   it("maps canonical events to ordered opaque invalidations and detects gaps", async () => {
     const secret = "private-event-payload";
     const app = createApp({
@@ -92,6 +117,26 @@ describe("gated control-plane V1 HTTP API", () => {
     await app.close();
   });
 
+  it("scans past duplicate raw events before deciding event-page completeness", async () => {
+    const store = memoryStore([event(1, "payload"), event(1, "payload"), event(2, "payload"), event(3, "payload")]);
+    const app = createApp({
+      store,
+      exposeControlPlane: true,
+    });
+
+    const response = await app.inject({ method: "GET", url: "/v1/control-plane/events?limit=2" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      events: [{ sequence: 1 }, { sequence: 2 }],
+      nextAfter: 2,
+      hasMore: true,
+      gapDetected: false,
+    });
+    expect(store.eventReadLimits).toEqual([3, 3]);
+    await app.close();
+  });
+
   it("enforces event cursor and page bounds while preserving factory compatibility", async () => {
     const events = Array.from({ length: 251 }, (_, index) => event(index + 1, "payload"));
     const app = createApp({ store: memoryStore(events), exposeControlPlane: true });
@@ -114,10 +159,16 @@ describe("gated control-plane V1 HTTP API", () => {
   });
 });
 
-function memoryStore(events: readonly ControlPlaneEvent[] = []): FactoryStore {
+type MemoryStore = FactoryStore & Readonly<{ eventReadLimits: number[] }>;
+
+function memoryStore(events: readonly ControlPlaneEvent[] = []): MemoryStore {
+  const eventReadLimits: number[] = [];
   return {
     readControlPlaneSource: async () => SOURCE,
-    eventsAfter: async (after: number, limit = 251) => events.filter(event => event.sequence > after).slice(0, limit),
+    eventsAfter: async (after: number, limit = 251) => {
+      eventReadLimits.push(limit);
+      return events.filter(event => event.sequence > after).slice(0, limit);
+    },
     readSnapshot: async (): Promise<FactorySnapshotRead> => ({
       evaluation: null,
       decisions: [],
@@ -125,7 +176,8 @@ function memoryStore(events: readonly ControlPlaneEvent[] = []): FactoryStore {
       lastSequence: events.at(-1)?.sequence ?? 0,
     }),
     openEpisodeCount: async () => 0,
-  } as unknown as FactoryStore;
+    eventReadLimits,
+  } as unknown as MemoryStore;
 }
 
 function event(sequence: number, payload: string): ControlPlaneEvent {
