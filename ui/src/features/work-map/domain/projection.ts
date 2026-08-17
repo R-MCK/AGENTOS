@@ -23,7 +23,7 @@ function entityScope(seed: string, graph: WorkMapGraph): Set<string> {
   if (node.kind === "runner") for (const edge of [...(graph.incomingByID.get(seed) ?? []), ...(graph.outgoingByID.get(seed) ?? [])]) {
     if (edge.relationship !== "delegates_to" && edge.relationship !== "executes") continue;
     const other = graph.nodesByID.get(edge.sourceID === seed ? edge.targetID : edge.sourceID);
-    if (other) result.add(other.id);
+    if (other && other.projectID === node.projectID) result.add(other.id);
   }
   return result;
 }
@@ -49,18 +49,20 @@ function flatten(ids: ReadonlySet<string>, edges: ReadonlySet<string>, members: 
   for (const id of ids) { const nested = members.get(id); if (nested) { const [nodes, nestedEdges] = flatten(nested, edgeMembers.get(id) ?? new Set(), members, edgeMembers); nodes.forEach(value => realIDs.add(value)); nestedEdges.forEach(value => realEdges.add(value)); } else realIDs.add(id); }
   return [realIDs, realEdges];
 }
-function aggregate(kind: "history_group" | "overflow_group", members: ReadonlySet<string>, edges: ReadonlySet<string>, graph: WorkMapGraph): GraphNode {
+function aggregate(kind: "history_group" | "overflow_group", members: ReadonlySet<string>, edges: ReadonlySet<string>, graph: WorkMapGraph, continuationFrom: string | null = null): GraphNode {
   const first = [...members, ...edges].sort(compareIDs)[0] ?? "empty"; const projectID = graph.nodesByID.get([...members][0] ?? "")?.projectID ?? graph.nodes[0]?.projectID ?? "";
-  return { id: `${kind === "history_group" ? "history" : "overflow"}:${projectID}:${first}:${members.size}:${edges.size}`, kind, title: kind === "history_group" ? "Earlier history" : "Additional matching work", label: kind === "history_group" ? "Earlier history" : "Additional matching work", projectID, parentID: projectID || null, status: kind === "history_group" ? "completed" : "unknown", updatedAt: null, runID: null };
+  const prefix = kind === "history_group" ? "history" : continuationFrom ? `overflow:continuation:${continuationFrom}` : "overflow";
+  return { id: `${prefix}:${projectID}:${first}:${members.size}:${edges.size}`, kind, title: kind === "history_group" ? "Earlier history" : "Additional matching work", label: kind === "history_group" ? "Earlier history" : "Additional matching work", projectID, parentID: projectID || null, status: kind === "history_group" ? "completed" : "unknown", updatedAt: null, runID: null };
 }
 
 /** Returns completed task roots using explicit ownership, including intermediate non-task parents. */
 export function completedTaskRootIDs(graph: WorkMapGraph, visible: ReadonlySet<string>): readonly string[] {
-  const hasTaskAncestor = (node: GraphNode) => { let parent = node.parentID; while (parent) { const current = graph.nodesByID.get(parent); if (!current) return false; if (current.kind === "task_run") return true; parent = current.parentID; } return false; };
+  const known = new Map<string, boolean>();
+  const hasTaskAncestor = (node: GraphNode) => { if (known.has(node.id)) return known.get(node.id)!; let parent = node.parentID; const seen = new Set<string>(); while (parent && !seen.has(parent)) { seen.add(parent); const current = graph.nodesByID.get(parent); if (!current) break; if (current.kind === "task_run") { known.set(node.id, true); return true; } if (known.has(current.id)) { const result = known.get(current.id)!; known.set(node.id, result); return result; } parent = current.parentID; } known.set(node.id, false); return false; };
   return graph.nodes.filter(node => visible.has(node.id) && node.kind === "task_run" && node.status === "completed" && !hasTaskAncestor(node)).sort((a, b) => (a.updatedAt?.getTime() ?? -Infinity) - (b.updatedAt?.getTime() ?? -Infinity) || compareIDs(a.id, b.id)).map(node => node.id);
 }
 
-function projectBounded(graph: WorkMapGraph, visible: Set<string>, budget: WorkMapRenderBudget, skipHistory: boolean, preferredEdges: ReadonlySet<string> = new Set()): WorkMapProjection {
+function projectBounded(graph: WorkMapGraph, visible: Set<string>, budget: WorkMapRenderBudget, skipHistory: boolean, preferredEdges: ReadonlySet<string> = new Set(), forceNodes: ReadonlySet<string> = new Set(), continuationFrom: string | null = null): WorkMapProjection {
   const maxNodes = Math.max(0, Math.floor(budget.maxNodes)); const maxEdges = Math.max(0, Math.floor(budget.maxEdges)); if (!maxNodes) return emptyProjection();
   const renderable = graph.edges.filter(edge => visible.has(edge.sourceID) && visible.has(edge.targetID)); const incidence = new Map<string, string[]>(); const edgeByID = new Map(renderable.map(edge => [edge.id, edge]));
   for (const edge of renderable) { const source = incidence.get(edge.sourceID) ?? []; source.push(edge.id); incidence.set(edge.sourceID, source); const target = incidence.get(edge.targetID) ?? []; target.push(edge.id); incidence.set(edge.targetID, target); }
@@ -74,8 +76,9 @@ function projectBounded(graph: WorkMapGraph, visible: Set<string>, budget: WorkM
   const retained = new Set([...visible].filter(id => !hidden.has(id))); let realNodes = graph.nodes.filter(node => retained.has(node.id)); let edges = renderable.filter(edge => retained.has(edge.sourceID) && retained.has(edge.targetID)); const allNodes = [...realNodes, ...history];
   if (allNodes.length <= maxNodes && edges.length <= maxEdges) { const nodes = allNodes.sort((a, b) => compareIDs(a.id, b.id)); return { nodes, edges: edges.slice(0, maxEdges), nodeIDs: new Set(nodes.map(node => node.id)), expansionMembers: aggregateMembers, expansionEdges: aggregateEdges }; }
   const capacity = Math.max(0, maxNodes - 1); const keep = new Set<string>(); const rank = (node: GraphNode) => node.kind === "project" ? 0 : node.status === "blocked" ? 1 : node.status === "waiting" ? 2 : node.status === "unknown" ? 3 : node.status === "failed" ? 4 : node.status === "restricted" ? 5 : 6;
+  for (const id of [...forceNodes].sort(compareIDs)) { const required = ancestors(new Set([id]), graph); const extra = [...required].filter(value => retained.has(value) && !keep.has(value)); if (keep.size + extra.length <= capacity) extra.forEach(value => keep.add(value)); }
   for (const node of allNodes.sort((a, b) => rank(a) - rank(b) || (b.updatedAt?.getTime() ?? -Infinity) - (a.updatedAt?.getTime() ?? -Infinity) || compareIDs(a.id, b.id))) { const needed = node.kind === "history_group" || node.kind === "overflow_group" ? new Set([node.id]) : ancestors(new Set([node.id]), graph); const extra = [...needed].filter(id => (retained.has(id) || aggregateMembers.has(id)) && !keep.has(id)); if (keep.size + extra.length <= capacity) extra.forEach(id => keep.add(id)); }
-  const keptNodes = allNodes.filter(node => keep.has(node.id)); const orderedEdges = edges.slice().sort((left, right) => (preferredEdges.has(left.id) === preferredEdges.has(right.id) ? compareIDs(left.id, right.id) : preferredEdges.has(left.id) ? -1 : 1)); const keptEdges = orderedEdges.filter(edge => keep.has(edge.sourceID) && keep.has(edge.targetID)).slice(0, maxEdges); const keptEdgeIDs = new Set(keptEdges.map(edge => edge.id)); const hiddenIDs = new Set(allNodes.filter(node => !keep.has(node.id)).map(node => node.id)); const overflowEdges = new Set(edges.filter(edge => !keptEdgeIDs.has(edge.id)).map(edge => edge.id)); const [realMembers, realEdgeIDs] = flatten(hiddenIDs, overflowEdges, aggregateMembers, aggregateEdges); const overflow = aggregate("overflow_group", realMembers, realEdgeIDs, graph); const nodes = [...keptNodes, overflow].sort((a, b) => compareIDs(a.id, b.id));
+  const keptNodes = allNodes.filter(node => keep.has(node.id)); const orderedEdges = edges.slice().sort((left, right) => (preferredEdges.has(left.id) === preferredEdges.has(right.id) ? compareIDs(left.id, right.id) : preferredEdges.has(left.id) ? -1 : 1)); const keptEdges = orderedEdges.filter(edge => keep.has(edge.sourceID) && keep.has(edge.targetID)).slice(0, maxEdges); const keptEdgeIDs = new Set(keptEdges.map(edge => edge.id)); const hiddenIDs = new Set(allNodes.filter(node => !keep.has(node.id)).map(node => node.id)); const overflowEdges = new Set(edges.filter(edge => !keptEdgeIDs.has(edge.id)).map(edge => edge.id)); const [realMembers, realEdgeIDs] = flatten(hiddenIDs, overflowEdges, aggregateMembers, aggregateEdges); const overflow = aggregate("overflow_group", realMembers, realEdgeIDs, graph, continuationFrom); const nodes = [...keptNodes, overflow].sort((a, b) => compareIDs(a.id, b.id));
   const outputMembers = new Map([...aggregateMembers].filter(([id]) => keep.has(id))); const outputEdges = new Map([...aggregateEdges].filter(([id]) => keep.has(id))); outputMembers.set(overflow.id, realMembers); outputEdges.set(overflow.id, realEdgeIDs);
   return { nodes, edges: keptEdges, nodeIDs: new Set(nodes.map(node => node.id)), expansionMembers: outputMembers, expansionEdges: outputEdges };
 }
@@ -85,7 +88,7 @@ export function projectWorkMap(snapshot: WorkMapSnapshot, filter: WorkMapFilter,
   const members = base.expansionMembers.get(groupID); if (!members) return base;
   const eligible = new Set([...members].filter(id => direct.has(id)));
   const edgeIDs = base.expansionEdges.get(groupID) ?? new Set();
-  if (!eligible.size && edgeIDs.size) for (const edgeID of edgeIDs) { const edge = graph.edgesByID.get(edgeID); if (edge && direct.has(edge.sourceID)) eligible.add(edge.sourceID); if (edge && direct.has(edge.targetID)) eligible.add(edge.targetID); }
+  for (const edgeID of edgeIDs) { const edge = graph.edgesByID.get(edgeID); if (edge && (direct.has(edge.sourceID) || direct.has(edge.targetID))) { eligible.add(edge.sourceID); eligible.add(edge.targetID); } }
   if (!eligible.size) return base;
-  return projectBounded(graph, ancestors(eligible, graph), budget, true, edgeIDs);
+  return projectBounded(graph, ancestors(eligible, graph), budget, true, edgeIDs, eligible, groupID);
 }

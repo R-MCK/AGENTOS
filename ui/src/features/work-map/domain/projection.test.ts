@@ -1,4 +1,5 @@
 import { createWorkMapBudgetFixture } from "@/data/control-plane-fixtures";
+import { parseControlPlaneSnapshot } from "@/domain/control-plane-v1";
 import { describe, expect, it } from "vitest";
 import { createWorkMapGraph } from "./graph";
 import {
@@ -156,8 +157,41 @@ describe("projectWorkMap", () => {
     expect(base.expansionEdges.get(group.id)?.size).toBeGreaterThan(0);
     const expanded = projectWorkMap(snapshot.workMap, filter, { requestedGroupID: group.id }, NOW, budget);
     expect(expanded.edges.map(edge => edge.id)).not.toEqual(base.edges.map(edge => edge.id));
+    expect(expanded.nodeIDs.has(group.id)).toBe(false);
     expect(expanded.edges.length).toBeLessThanOrEqual(budget.maxEdges);
     expect(expanded.edges.every(edge => expanded.nodeIDs.has(edge.sourceID) && expanded.nodeIDs.has(edge.targetID))).toBe(true);
+  });
+
+  it("gives stage safety semantics precedence over contradictory PASS outcomes", () => {
+    const snapshot = createWorkMapBudgetFixture();
+    const [attention, failed, active] = snapshot.workMap.nodes.filter(node => node.kind === "task_run");
+    attention!.details.stage = "needs_attention"; attention!.details.outcome = "PASS";
+    failed!.details.stage = "failed"; failed!.details.outcome = "PASS";
+    active!.details.stage = "running"; active!.details.outcome = "PASS";
+    const graph = createWorkMapGraph(snapshot.workMap);
+    expect(graph.nodesByID.get(attention!.id)?.status).toBe("blocked");
+    expect(graph.nodesByID.get(failed!.id)?.status).toBe("failed");
+    expect(graph.nodesByID.get(active!.id)?.status).toBe("running");
+  });
+
+  it("does not let a cross-project edge turn foreign ownership into a project-filter match", () => {
+    const raw = structuredClone(createWorkMapBudgetFixture()) as unknown as Record<string, unknown>;
+    const projectID = "f".repeat(64);
+    const projects = raw.projects as Array<Record<string, unknown>>;
+    projects.push({ id: projectID, name: "Other", repository: "other/repo", defaultBranch: "main" });
+    const map = raw.workMap as { nodes: Array<Record<string, unknown>> };
+    const originalProject = map.nodes.find(node => node.kind === "project")!;
+    map.nodes.push({ ...originalProject, id: projectID, projectID, parentID: null, details: { ...(originalProject.details as Record<string, unknown>), projectID, name: "Other", repository: "other/repo" } });
+    const foreignTicket = map.nodes.find(node => node.kind === "shadow_ticket")!;
+    foreignTicket.projectID = projectID; foreignTicket.parentID = projectID;
+    const moved = new Set<string>([foreignTicket.id as string]);
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const node of map.nodes) if (moved.has(node.parentID as string) && node.projectID !== projectID) { node.projectID = projectID; moved.add(node.id as string); changed = true; }
+    }
+    const snapshot = parseControlPlaneSnapshot(raw);
+    const original = projectWorkMap(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all", projectID: originalProject.id as string }, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET);
+    expect(original.nodeIDs.has(foreignTicket.id as string)).toBe(false);
   });
 
   it("finds completed roots through the full explicit ownership chain, not ID prefixes", () => {

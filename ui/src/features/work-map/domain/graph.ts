@@ -22,10 +22,11 @@ function statusFor(node: SourceWorkMapNode): WorkMapNodeStatus {
     case "project": return "unknown";
     case "shadow_ticket": return node.details.stage === "shadow_held" ? "restricted" : node.details.stage === "shadow_needs_attention" ? "blocked" : "unknown";
     case "task_run": case "agent_attempt":
-      if (node.details.outcome === "PASS") return "completed";
+      if (node.details.stage === "needs_attention") return "blocked";
       if (failedStages.has(node.details.stage)) return "failed";
       if (waitingStages.has(node.details.stage)) return "waiting";
-      return activeStages.has(node.details.stage) ? "running" : "unknown";
+      if (activeStages.has(node.details.stage)) return "running";
+      return node.details.outcome === "PASS" ? "completed" : "unknown";
     case "gate": case "artifact": return node.details.outcome === "PASS" ? "passed" : node.details.outcome === "FAIL" ? "failed" : "unknown";
     case "runner": return node.details.health === "offline" ? "unknown" : "running";
     case "human_input": return node.details.status === "open" ? "waiting" : node.details.outcome === "PASS" ? "passed" : node.details.outcome === "FAIL" ? "failed" : "unknown";
