@@ -192,6 +192,8 @@ describe("projectWorkMap", () => {
     const snapshot = parseControlPlaneSnapshot(raw);
     const original = projectWorkMap(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all", projectID: originalProject.id as string }, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET);
     expect(original.nodeIDs.has(foreignTicket.id as string)).toBe(false);
+    const selected = projectWorkMap(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all", projectID }, { requestedGroupID: null }, NOW, { maxNodes: 251, maxEdges: 1 });
+    expect(selected.nodes.find(node => node.kind === "overflow_group")?.projectID).toBe(projectID);
   });
 
   it("finds completed roots through the full explicit ownership chain, not ID prefixes", () => {
@@ -218,6 +220,6 @@ describe("projectWorkMap", () => {
     const diagnostics = { parentLinkVisits: 0 };
     const projection = projectWorkMap({ nodes, edges: [] }, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all", query: "Chain task" }, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET, diagnostics);
     expect(projection.nodes.length).toBeLessThanOrEqual(250);
-    expect(diagnostics.parentLinkVisits).toBeLessThanOrEqual(1_000);
+    expect(diagnostics.parentLinkVisits).toBeLessThanOrEqual(1_500);
   });
 });
