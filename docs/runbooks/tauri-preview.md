@@ -25,31 +25,33 @@ production evidence.
 
 ## Automated acceptance evidence — 2026-08-17
 
-Browser and packaged runtime/capture evidence was observed at source head
-`91a64e4` on macOS/arm64, with no external service mutation. The visual-source
-fix was subsequently committed as `eddc5b2`; the full verifier revalidation
-exited 0 at that head. This evidence documentation commit follows both records.
+Original browser and packaged runtime/capture evidence was observed at source
+head `91a64e4` on macOS/arm64. Final filter/remediation captures and the full
+verifier revalidation were observed at source head `d544775`, with no external
+service mutation. This evidence documentation commit follows both records.
 The fixed-time Work Map acceptance render uses the explicitly synthetic budget
 fixture and proves exactly 250 semantic node buttons, 500 edges, no dangling
 edges, and all V1 node kinds and relationships. Synthetic budget data is never
 operational truth. Screenshots below are observational captures, not automated
-assertions.
+assertions. Automated completion is distinct from Task15 direct-gate
+completion; unproven interaction, accessibility, adaptive, performance,
+transport, and operational gates remain explicitly recorded below.
 
 | Gate | Status | Observed automated proof | Direct QA hand-off |
 | --- | --- | --- | --- |
-| Contract | PASS | Server unit, integration, and acceptance suites passed (134 + 42 + 2 tests); UI suite passed (122 tests). | Authenticated transport remains UNKNOWN: no client transport is enabled. |
+| Contract | PASS | Server unit, integration, and acceptance suites passed (134 + 42 + 2 tests); UI suite passed (140 tests). | Authenticated transport remains UNKNOWN: no client transport is enabled. |
 | Source-poll completeness | PASS | Included in the passing guarded server test layers above. | No live source poll was observed. |
 | Redaction | PASS | Included in the passing guarded server test layers above. | No live provider payload was observed. |
 | Event recovery | PASS | Included in the passing guarded server test layers above. | No browser or packaged recovery interaction was performed. |
 | Exact synthetic 250/500 fixture | PASS | Deterministic acceptance render: exactly 250 semantic node buttons and 500 edges, no dangling fixture or rendered edge, all V1 node kinds and relationships. | Fixture is acceptance-only, not operational truth. |
 | Server/full-stack suites | PASS | `npm test` 134/134; `npm run test:integration` 42/42; `npm run test:acceptance` 2/2; server typecheck and build passed. | Local harness only; no deployment/provider/IAM evidence. |
-| UI suites | PASS | `npm test` 122/122; typecheck, lint, and build passed. | Lint and build passed. |
-| CSP/capabilities | PASS | At source head `eddc5b2`, `./script/verify_tauri_preview.sh` exited 0 with the policy, locked Rust, and packaged checks passing; restrictive CSP and empty native permission surface remained intact. | Does not prove live transport or native interaction. |
+| UI suites | PASS | `npm test` 140/140; typecheck, lint, and build passed. | Lint and build passed. |
+| CSP/capabilities | PASS | At source head `d544775`, `./script/verify_tauri_preview.sh` exited 0 with the policy, locked Rust, and packaged checks passing, including the new packaged app; restrictive CSP and empty native permission surface remained intact. | Does not prove live transport or native interaction. |
 | Swift regression | PASS | Isolated `swift test` scratch build passed: 1 XCTest performance test and 123 Swift Testing tests. | Reference regression only; it does not prove React Work Map rendering. |
 | Browser `1280x800` | PASS | Browser-client true dev session semantically rendered all six routes at exact `1280x800`, with no horizontal overflow; StrictMode factory loaded. | Screenshots are observational, not automated. |
 | Browser `390x844` | PASS | Browser-client true dev session semantically rendered all six routes at exact `390x844`, with no horizontal overflow; StrictMode factory loaded. | Screenshots are observational, not automated. |
 | Packaged pointer/wheel/context menu | PASS/PARTIAL | Direct packaged selection/inspection, pan/zoom/recenter, drag, pin/unpin, follow/stop, reset cancel/confirm passed; context menu opened with Inspect/Focus/Pin, but full activation/focus was partial. | Direct packaged evidence is observational. |
-| Packaged keyboard/focus | UNKNOWN/PARTIAL | Tab, Down, and Escape observed; ArrowDown and Space bridge unsupported; full activation/focus remains partial. | Return/Space browser results were inconclusive. |
+| Packaged keyboard/focus | UNKNOWN/PARTIAL | Tab, Down, and Escape observed; ArrowDown and Space bridge unsupported; full activation/focus remains partial. | Return remained inconclusive in browser; Space passed on final filter controls. |
 | Accessibility tree | UNKNOWN | Native AX exposed 60 outgoing relationship entries, not graph-node buttons; 250-node native AX remains unproven. | Native accessibility evidence is incomplete. |
 | Reduced motion/contrast/transparency | UNKNOWN | Controls were absent in the direct packaged session. | Adaptive QA remains unproven. |
 | FPS during 250/500 pan/drag | UNKNOWN | No supported measurement. | No FPS claim. |
@@ -115,9 +117,36 @@ The exact Work Map observations were:
 
 Browser PASS interactions: select/inspect/focus/Escape; pan, wheel and toolbar
 zoom/recenter; drag; pin/unpin; follow/stop; reset confirmation; search/time;
-Tab/Arrow navigation; and context-menu close/focus. Return/Space were
-inconclusive. Status, kind, project, and entity UI filters were absent, so
-those filters are `UNKNOWN`/not implemented.
+Tab/Arrow navigation; and context-menu close/focus. Return remained
+inconclusive. The final audit confirmed accessible cascading filters: status
+and time controls are restricted to applicable values, with count and clear
+actions; Space passed on the final filter controls. Escape had a minor panel
+discrepancy.
+
+### Final control-plane remediation audit — `d544775`
+
+The final audit covered normal newer-session recovery, the nullable `UNKNOWN`
+branch, strict ownership and run ancestry, canonical-versus-fixture labelling,
+accessible cascading filters, and selected-project pre-budget isolation. The
+retry refresh returned the same confirmed snapshot; stale/reconciling direct
+behaviour remains `UNKNOWN`.
+
+The factory-shadow browser pass covered all six routes and both exact viewport
+sizes. The filter UI restricted status/project/type choices to applicable
+values. On the budget fixture, type/project filtering rendered `81` and `80`
+nodes respectively with no dangling edges; applicable Task, Agent, Runner,
+and Gate labels were human-readable. Empty-state recovery rendered `0/0`, then
+clear restored the graph. All-time view showed `6` blocked/attention nodes and
+`119` `UNKNOWN` nodes. History/overflow direct behaviour remains `UNKNOWN`
+because the all-time graph stayed within the 250-node bound and no aggregate
+condition was present.
+
+Final remediation captures are actual JPEGs:
+
+![Desktop filters](../assets/tauri-work-map-acceptance/browser-filters-desktop.jpg)
+![Mobile filters](../assets/tauri-work-map-acceptance/browser-filters-mobile.jpg)
+![Budget unknown/history](../assets/tauri-work-map-acceptance/browser-budget-unknown-history.jpg)
+![Budget mobile](../assets/tauri-work-map-acceptance/browser-budget-mobile.jpg)
 
 The browser captures are actual JPEGs under
 `docs/assets/tauri-work-map-acceptance/`:

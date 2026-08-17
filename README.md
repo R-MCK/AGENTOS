@@ -22,14 +22,14 @@ focused graph. Click a node to open its inspector, double-click to focus its
 local graph, and drag to explore connected work. Node positions can be pinned
 locally and reset with confirmation. Drag the background to pan, use the zoom
 buttons or scroll wheel to zoom, and use the time, history, and search controls
-where available to narrow the graph. Status, kind, project, and entity filters
-are not implemented in this preview.
+to narrow the graph. Accessible cascading status, kind, project, and entity
+filters expose applicable values with count and clear actions.
 
-Browser QA passed Tab/Arrow navigation and Escape; Return/Space remained
-inconclusive. Node accessibility labels include type, title, status, and
-project in the browser inspector, while native packaged AX exposed outgoing
-relationship entries but not graph-node buttons. Status, kind, project, and
-entity UI filters were absent and remain `UNKNOWN`/not implemented.
+Browser QA passed Tab/Arrow navigation and Escape; Return remained inconclusive
+and Space passed on the final filter controls. Node accessibility labels include
+type, title, status, and project in the browser inspector, while native packaged
+AX exposed outgoing relationship entries but not graph-node buttons. The final
+filter audit is recorded in the [Tauri preview runbook](docs/runbooks/tauri-preview.md).
 
 The banner intentionally says **Local preview**. All Work Map interactions are
 presentation-only: selection, focus, pan, zoom, drag, pin, follow, and reset
@@ -47,6 +47,10 @@ runbook](docs/runbooks/tauri-preview.md). Synthetic budget data is never
 operational truth; authenticated transport, live canonical records,
 distribution, deployment, provider/IAM, and production gates remain
 `UNKNOWN`.
+
+At remediation head `d544775`, the UI suite is 140/140 and the server layers
+remain 134 unit, 42 integration, and 2 acceptance tests; the full Tauri preview
+verifier, including the packaged app, passed.
 
 For the exact automated matrix, browser/package measurements, screenshots, and
 remaining UNKNOWNs, see the [Tauri preview runbook](docs/runbooks/tauri-preview.md).
