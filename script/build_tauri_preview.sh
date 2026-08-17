@@ -8,12 +8,22 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UI_DIR="$ROOT_DIR/ui"
 TAURI_DIR="$UI_DIR/src-tauri"
 TARGET_DIR="$TAURI_DIR/target"
+BUNDLE_DIR="$TARGET_DIR/release/bundle"
 SWIFT_APP="$ROOT_DIR/dist/AgentOS.app"
+SCRIPT_DIR="$ROOT_DIR/script"
 
 die() {
   printf 'error: %s\n' "$1" >&2
   exit 1
 }
+
+source "$SCRIPT_DIR/tauri_preview_path_safety.sh"
+tauri_preview_assert_safe_path "$ROOT_DIR" "$ROOT_DIR" "repository root"
+tauri_preview_assert_safe_path "$UI_DIR" "$ROOT_DIR" "ui directory"
+tauri_preview_assert_safe_path "$TAURI_DIR" "$UI_DIR" "ui/src-tauri directory"
+tauri_preview_assert_safe_path "$UI_DIR/dist" "$UI_DIR" "ui/dist output"
+tauri_preview_assert_safe_path "$TARGET_DIR" "$TAURI_DIR" "Tauri target output"
+tauri_preview_assert_safe_path "$BUNDLE_DIR" "$TAURI_DIR" "Tauri bundle output"
 
 # Homebrew's rustup toolchain is not always on PATH in a non-interactive shell.
 if [[ -d "/opt/homebrew/opt/rustup/bin" ]]; then

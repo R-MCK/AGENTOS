@@ -54,18 +54,20 @@ Interactions verified:
 
 Screenshots:
 
-- [Overview desktop, 1280x800](<./artifacts/task-7/overview-1280x800.jpg>)
-- [Overview narrow, 390x844](<./artifacts/task-7/overview-390x844.jpg>)
-- [Work Map desktop, 1280x800](<./artifacts/task-7/work-map-1280x800.jpg>)
-- [Work Map narrow, 390x844](<./artifacts/task-7/work-map-390x844.jpg>)
-- [Inbox desktop, 1280x800](<./artifacts/task-7/inbox-1280x800.jpg>)
-- [Inbox narrow, 390x844](<./artifacts/task-7/inbox-390x844.jpg>)
-- [Tasks desktop, 1280x800](<./artifacts/task-7/tasks-1280x800.jpg>)
-- [Tasks narrow, 390x844](<./artifacts/task-7/tasks-390x844.jpg>)
-- [Runners desktop, 1280x800](<./artifacts/task-7/runners-1280x800.jpg>)
-- [Runners narrow, 390x844](<./artifacts/task-7/runners-390x844.jpg>)
-- [Projects desktop, 1280x800](<./artifacts/task-7/projects-1280x800.jpg>)
-- [Projects narrow, 390x844](<./artifacts/task-7/projects-390x844.jpg>)
+- [Overview desktop, 1280x800](<../../../docs/assets/tauri-preview-acceptance/overview-1280x800.jpg>)
+- [Overview narrow, 390x844](<../../../docs/assets/tauri-preview-acceptance/overview-390x844.jpg>)
+- [Work Map desktop, 1280x800](<../../../docs/assets/tauri-preview-acceptance/work-map-1280x800.jpg>)
+- [Work Map narrow, 390x844](<../../../docs/assets/tauri-preview-acceptance/work-map-390x844.jpg>)
+- [Inbox desktop, 1280x800](<../../../docs/assets/tauri-preview-acceptance/inbox-1280x800.jpg>)
+- [Inbox narrow, 390x844](<../../../docs/assets/tauri-preview-acceptance/inbox-390x844.jpg>)
+- [Tasks desktop, 1280x800](<../../../docs/assets/tauri-preview-acceptance/tasks-1280x800.jpg>)
+- [Tasks narrow, 390x844](<../../../docs/assets/tauri-preview-acceptance/tasks-390x844.jpg>)
+- [Runners desktop, 1280x800](<../../../docs/assets/tauri-preview-acceptance/runners-1280x800.jpg>)
+- [Runners narrow, 390x844](<../../../docs/assets/tauri-preview-acceptance/runners-390x844.jpg>)
+- [Projects desktop, 1280x800](<../../../docs/assets/tauri-preview-acceptance/projects-1280x800.jpg>)
+- [Projects narrow, 390x844](<../../../docs/assets/tauri-preview-acceptance/projects-390x844.jpg>)
+
+These canonical JPEG captures are tracked under `docs/assets/tauri-preview-acceptance/`.
 
 The browser screenshot API returned JPEG bytes, so the canonical recaptures use `.jpg` extensions. JPEG header inspection confirmed every desktop image is exactly `1280x800` and every narrow image exactly `390x844`; the earlier `.png`-named artifacts are superseded and should not be used as evidence.
 
@@ -77,7 +79,7 @@ At both content viewports, Runners now exposes only runner metadata (`Profiles` 
 
 The existing native bundle was launched/inspected at `/Users/ryanmckay/Documents/Projects/AgentOS/dist/AgentOS.app` before the packaged check. Its Overview semantic content matches the preview: attention handoff, 2 active tasks, 1 ready-for-human task, 2/3 runners, and the same three recent task identities.
 
-- [SwiftUI Overview reference](<./artifacts/task-7/swiftui-overview-reference.jpeg>)
+- [SwiftUI Overview reference](<../../../docs/assets/tauri-preview-acceptance/swiftui-overview-reference.jpeg>)
 
 The light Tauri surface, distinct typography scale, responsive horizontal navigation at narrow widths, and different icon/color treatment are intentional preview implementation differences. Content hierarchy, authority wording, and status roles remain aligned. The SwiftUI app remains the default reference and rollback path.
 

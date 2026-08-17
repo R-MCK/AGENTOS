@@ -26,18 +26,91 @@ function normalizeDefinitionOfDone(value: string): string[] {
     .slice(0, MAX_DEFINITION_LINES)
 }
 
-function cloneSnapshot(snapshot: ControlCentreSnapshot): ControlCentreSnapshot {
+function cloneEvidence(evidence: TaskRecord["evidence"][number]): TaskRecord["evidence"][number] {
   return {
-    ...snapshot,
-    tasks: snapshot.tasks.map((task) => ({
-      ...task,
-      definitionOfDone: [...task.definitionOfDone],
-      evidence: task.evidence.map((evidence) => ({ ...evidence })),
-    })),
-    inboxItems: snapshot.inboxItems.map((item) => ({ ...item })),
-    runners: snapshot.runners.map((runner) => ({ ...runner, profiles: [...runner.profiles] })),
-    projects: snapshot.projects.map((project) => ({ ...project, requiredGates: [...project.requiredGates] })),
-    counters: { ...snapshot.counters },
+    id: evidence.id,
+    name: evidence.name,
+    source: evidence.source,
+    result: evidence.result,
+    summary: evidence.summary,
+  }
+}
+
+function cloneTask(task: TaskRecord): TaskRecord {
+  const base = {
+    id: task.id,
+    title: task.title,
+    projectName: task.projectName,
+    summary: task.summary,
+    definitionOfDone: task.definitionOfDone.map((line) => line),
+    priority: task.priority,
+    runState: task.runState,
+    updatedAt: task.updatedAt,
+    evidence: task.evidence.map(cloneEvidence),
+    needsAttention: task.needsAttention,
+  }
+  return task.pullRequestNumber === undefined
+    ? base
+    : {
+        id: task.id,
+        title: task.title,
+        projectName: task.projectName,
+        summary: task.summary,
+        definitionOfDone: task.definitionOfDone.map((line) => line),
+        priority: task.priority,
+        runState: task.runState,
+        updatedAt: task.updatedAt,
+        pullRequestNumber: task.pullRequestNumber,
+        evidence: task.evidence.map(cloneEvidence),
+        needsAttention: task.needsAttention,
+      }
+}
+
+function cloneSnapshot(snapshot: ControlCentreSnapshot): ControlCentreSnapshot {
+  const tasks = snapshot.tasks.map(cloneTask)
+  const inboxItems = snapshot.inboxItems.map((item) => ({
+    id: item.id,
+    taskID: item.taskID,
+    taskTitle: item.taskTitle,
+    kind: item.kind,
+    title: item.title,
+    detail: item.detail,
+    createdAt: item.createdAt,
+    isResolved: item.isResolved,
+  }))
+  const runners = snapshot.runners.map((runner) => runner.activeTaskTitle === undefined ? {
+    id: runner.id,
+    name: runner.name,
+    location: runner.location,
+    health: runner.health,
+    profiles: runner.profiles.map((profile) => profile),
+    lastSeenAt: runner.lastSeenAt,
+  } : {
+    id: runner.id,
+    name: runner.name,
+    location: runner.location,
+    health: runner.health,
+    activeTaskTitle: runner.activeTaskTitle,
+    profiles: runner.profiles.map((profile) => profile),
+    lastSeenAt: runner.lastSeenAt,
+  })
+  const projects = snapshot.projects.map((project) => ({
+    id: project.id,
+    name: project.name,
+    repository: project.repository,
+    defaultBranch: project.defaultBranch,
+    autonomySummary: project.autonomySummary,
+    requiredGates: project.requiredGates.map((gate) => gate),
+  }))
+  return {
+    tasks,
+    inboxItems,
+    runners,
+    projects,
+    counters: deriveCounters(tasks, inboxItems, runners),
+    source: snapshot.source,
+    authority: snapshot.authority,
+    fixtureRevision: snapshot.fixtureRevision,
   }
 }
 
@@ -80,16 +153,18 @@ export class PreviewControlCentreRepository implements ControlCentreRepository {
     }
 
     const tasks = [draft, ...this.snapshot.tasks]
-    this.snapshot = {
-      ...this.snapshot,
+    this.snapshot = cloneSnapshot({
       tasks,
+      inboxItems: this.snapshot.inboxItems,
+      runners: this.snapshot.runners,
+      projects: this.snapshot.projects,
+      counters: deriveCounters(tasks, this.snapshot.inboxItems, this.snapshot.runners),
       source: PREVIEW_SOURCE,
       authority: PREVIEW_AUTHORITY,
       fixtureRevision: PREVIEW_FIXTURE_REVISION,
-      counters: deriveCounters(tasks, this.snapshot.inboxItems, this.snapshot.runners),
-    }
+    })
 
-    return { ...draft, definitionOfDone: [...draft.definitionOfDone], evidence: [] }
+    return cloneTask(draft)
   }
 }
 

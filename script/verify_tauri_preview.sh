@@ -20,6 +20,18 @@ die() {
   exit 1
 }
 
+source "$SCRIPT_DIR/tauri_preview_path_safety.sh"
+tauri_preview_assert_safe_path "$ROOT_DIR" "$ROOT_DIR" "repository root"
+tauri_preview_assert_safe_path "$UI_DIR" "$ROOT_DIR" "ui directory"
+tauri_preview_assert_safe_path "$TAURI_DIR" "$UI_DIR" "ui/src-tauri directory"
+tauri_preview_assert_safe_path "$DIST_DIR" "$UI_DIR" "ui/dist output"
+tauri_preview_assert_safe_path "$TARGET_DIR" "$TAURI_DIR" "Tauri target output"
+tauri_preview_assert_safe_path "$TARGET_DIR/release/bundle" "$TAURI_DIR" "Tauri bundle output"
+tauri_preview_assert_safe_path "$CAPABILITIES_DIR" "$TAURI_DIR" "Tauri capabilities directory"
+
+printf '%s\n' '== Path-safety regression =='
+bash "$SCRIPT_DIR/test_tauri_preview_path_safety.sh"
+
 if [[ -d "/opt/homebrew/opt/rustup/bin" ]]; then
   export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 fi

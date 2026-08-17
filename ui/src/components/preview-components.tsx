@@ -4,17 +4,18 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Database, ShieldCheck 
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { EvidenceResult, InboxItem, TaskRecord } from "@/domain/control-plane"
-import { previewAuthorityLabel, previewSourceLabel } from "@/domain/preview-policy"
+import { previewPolicy } from "@/domain/preview-policy"
+import { runStateLabel } from "@/domain/run-state"
 import { cn } from "@/lib/utils"
 
-export function PreviewBanner({ source }: { source: string }) {
-  const sourceLabel = previewSourceLabel(source)
+export function PreviewBanner({ source, authority }: { source: string; authority: string }) {
+  const policy = previewPolicy(source, authority)
   return (
     <div className="preview-banner" role="note">
       <span className="preview-banner-mark" aria-hidden="true"><Database size={15} /></span>
       <div>
-        <strong>{sourceLabel}</strong>
-        <span>Deterministic repository data; no network or production authority.</span>
+        <strong>{policy.sourceLabel}</strong>
+        <span>{policy.bannerCopy}</span>
       </div>
     </div>
   )
@@ -45,12 +46,12 @@ export function EmptyState({ title, detail }: { title: string; detail: string })
   return <SurfaceCard className="empty-state"><Circle size={22} aria-hidden="true" /><h2>{title}</h2><p>{detail}</p></SurfaceCard>
 }
 
-export function AuthorityBoundary({ authority }: { authority: string }) {
-  const authorityLabel = previewAuthorityLabel(authority)
+export function AuthorityBoundary({ source, authority }: { source: string; authority: string }) {
+  const policy = previewPolicy(source, authority)
   return (
     <footer className="authority-footer">
       <span>AgentOS Tauri Preview</span>
-      <span className="authority-copy"><ShieldCheck size={14} aria-hidden="true" />{authorityLabel}</span>
+      <span className={cn("authority-copy", `status-pill-${policy.tone}`)}><ShieldCheck size={14} aria-hidden="true" />{policy.authorityLabel}</span>
     </footer>
   )
 }
@@ -82,8 +83,9 @@ export function AttentionCard({ item, onReview }: { item: InboxItem; onReview: (
 }
 
 export function TaskSummary({ task, onSelect }: { task: TaskRecord; onSelect?: () => void }) {
+  const runStateText = runStateLabel(task.runState)
   const statusTone = task.runState === "ready_for_human" ? "attention" : task.runState === "failed" ? "danger" : task.runState === "running" ? "info" : "neutral"
-  const content = <><span className="task-dot" aria-hidden="true" /><span className="task-summary-copy"><strong>{task.title}</strong><small>{task.projectName}</small></span><StatusPill tone={statusTone}>{task.runState.replaceAll("_", " ")}</StatusPill></>
+  const content = <><span className="task-dot" aria-hidden="true" /><span className="task-summary-copy"><strong>{task.title}</strong><small>{task.projectName}</small></span><StatusPill tone={statusTone}>{runStateText}</StatusPill></>
   return onSelect ? <button className="task-summary task-summary-button" type="button" onClick={onSelect}>{content}</button> : <div className="task-summary">{content}</div>
 }
 

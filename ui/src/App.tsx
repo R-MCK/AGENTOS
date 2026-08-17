@@ -5,7 +5,7 @@ import { AuthorityBoundary, PreviewBanner, StatusPill, WorkMapDeferredNotice } f
 import { createPreviewControlCentreFixture } from "@/data/preview-control-centre-fixture"
 import type { ControlCentreSnapshot } from "@/domain/control-plane"
 import { SECTIONS, SECTION_STORAGE_KEY, sectionFromHash, sectionFromValue, type SectionID } from "@/domain/sections"
-import { previewSourceLabel } from "@/domain/preview-policy"
+import { previewPolicy } from "@/domain/preview-policy"
 import { InboxView } from "@/features/inbox/InboxView"
 import { OverviewView } from "@/features/overview/OverviewView"
 import { ProjectsView } from "@/features/projects/ProjectsView"
@@ -61,6 +61,7 @@ export function App({ repository = defaultRepository }: AppProps) {
 
   if (loading) return <LoadingState />
   if (error || !snapshot) return <ErrorState error={error} onRetry={load} />
+  const policy = previewPolicy(snapshot.source, snapshot.authority)
   return (
     <div className="app-frame">
       <aside className="app-sidebar" aria-label="Primary navigation">
@@ -71,10 +72,10 @@ export function App({ repository = defaultRepository }: AppProps) {
         <div className="sidebar-footnote"><span className="online-dot" aria-hidden="true" />Preview data</div>
       </aside>
       <div className="app-content">
-        <header className="topbar"><div><p className="preview-kicker">AgentOS Tauri Preview</p><p className="topbar-context">Read-only control centre</p></div><StatusPill tone="positive">{previewSourceLabel(snapshot.source)}</StatusPill></header>
-        <PreviewBanner source={snapshot.source} />
+        <header className="topbar"><div><p className="preview-kicker">AgentOS Tauri Preview</p><p className="topbar-context">{policy.shellLabel}</p></div><StatusPill tone={policy.tone}>{policy.sourceLabel}</StatusPill></header>
+        <PreviewBanner source={snapshot.source} authority={snapshot.authority} />
         <main className="route-content" aria-live="polite">{renderRoute(section, snapshot, selectSection, repository, setSnapshot)}</main>
-        <AuthorityBoundary authority={snapshot.authority} />
+        <AuthorityBoundary source={snapshot.source} authority={snapshot.authority} />
       </div>
     </div>
   )

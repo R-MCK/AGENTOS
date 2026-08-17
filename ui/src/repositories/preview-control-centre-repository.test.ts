@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { createPreviewControlCentreFixture } from "@/data/preview-control-centre-fixture"
 import {
   MAX_DEFINITION_LINE_LENGTH,
   MAX_DEFINITION_LINES,
@@ -71,5 +72,26 @@ describe("PreviewControlCentreRepository", () => {
     expect(first.tasks.map((task) => task.id)).toEqual(second.tasks.map((task) => task.id))
     expect(first.runners.map((runner) => runner.id)).toEqual(second.runners.map((runner) => runner.id))
     expect(first.projects.map((project) => project.id)).toEqual(second.projects.map((project) => project.id))
+  })
+
+  it("reconstructs only the explicit safe snapshot fields", async () => {
+    const fixture = createPreviewControlCentreFixture() as any
+    fixture.token = "secret-token"
+    fixture.tasks[0].path = "/private/worktree"
+    fixture.tasks[0].evidence[0].log = "raw log"
+    fixture.inboxItems[0].credential = "secret"
+    fixture.runners[0].metadata = { token: "secret" }
+    fixture.projects[0].databaseURL = "postgres://secret"
+
+    const loaded = await new PreviewControlCentreRepository(fixture).loadSnapshot() as any
+
+    expect(loaded).not.toHaveProperty("token")
+    expect(loaded.tasks[0]).not.toHaveProperty("path")
+    expect(loaded.tasks[0].evidence[0]).not.toHaveProperty("log")
+    expect(loaded.inboxItems[0]).not.toHaveProperty("credential")
+    expect(loaded.runners[0]).not.toHaveProperty("metadata")
+    expect(loaded.projects[0]).not.toHaveProperty("databaseURL")
+    expect(loaded.tasks[0].id).toBe(fixture.tasks[0].id)
+    expect(loaded.counters.openInboxCount).toBe(3)
   })
 })

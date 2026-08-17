@@ -1,32 +1,30 @@
-# React + TypeScript + Vite
+# AgentOS Tauri Preview
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+This folder contains the isolated React/Vite + Tauri v2 preview for the
+non-Work-Map control-centre surfaces. The existing SwiftUI application remains
+the default launcher and rollback path.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Use the pinned dependencies in `package.json`; no template setup is required.
+- The complete preview policy is documented in the runbook linked below.
 
-## React Compiler
+From this directory:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm run dev
+npm test
+npm run typecheck
+npm run lint
+npm run build
+npm run tauri:dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+For complete policy, coexistence, build, and rollback instructions, see the
+[Tauri preview runbook](../docs/runbooks/tauri-preview.md).
+
+The preview is deterministic and repository-backed. It has no live transport,
+Tauri commands, filesystem/process/network permissions, or authority to approve,
+merge, deploy, change providers, or activate production. Work Map parity and
+default-app cutover are separate, explicitly deferred gates.

@@ -56,6 +56,25 @@ describe("AgentOS preview shell", () => {
     expect(screen.getAllByText("Unrecognized preview source").length).toBeGreaterThan(0)
     expect(screen.getByText("Authority boundary not established")).toBeInTheDocument()
     expect(screen.queryByText("Local preview")).not.toBeInTheDocument()
+    expect(screen.getByText("Unverified preview boundary")).toBeInTheDocument()
+    expect(screen.getByText(/trust claims are withheld/i)).toBeInTheDocument()
+    expect(screen.queryByText(/read-only control centre/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/no network or production authority/i)).not.toBeInTheDocument()
+    expect(screen.getAllByRole("status", { name: "Unrecognized preview source" })[0]).toHaveClass("status-pill-attention")
+  })
+
+  it("withholds read-only authority claims when only the source is unknown", async () => {
+    const fixture = createPreviewControlCentreFixture()
+    const changingRepository: ControlCentreRepository = {
+      loadSnapshot: async () => ({ ...fixture, source: "Changed source" as never }),
+      createLocalDraft: repository.createLocalDraft,
+    }
+    render(<App repository={changingRepository} />)
+
+    await screen.findByRole("heading", { name: "Control centre" })
+    expect(screen.getByText("Authority boundary not established")).toBeInTheDocument()
+    expect(screen.queryByText(/read-only preview; no production authority/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/no network or production authority/i)).not.toBeInTheDocument()
   })
 
   it("renders every section and keeps the selected section in local storage", async () => {
