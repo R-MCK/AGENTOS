@@ -206,13 +206,18 @@ describe("projectWorkMap", () => {
     expect(completedTaskRootIDs(graph, new Set([outer!.id, intermediary.id, nested!.id]))).toEqual([outer!.id]);
   });
 
-  it("builds graph indexes with one counted pass over the 1000-node/2000-edge source bound", () => {
+  it("projects a valid unique-ID 1000-node ownership chain with near-linear parent traversal", () => {
     const base = createWorkMapBudgetFixture().workMap;
-    const snapshot = {
-      nodes: Array.from({ length: 4 }, () => base.nodes).flat() as typeof base.nodes,
-      edges: Array.from({ length: 4 }, () => base.edges).flat() as typeof base.edges,
-    };
-    const graph = createWorkMapGraph(snapshot);
-    expect(graph.indexOperations).toEqual({ nodeVisits: 1_000, edgeVisits: 2_000 });
+    const project = base.nodes.find(node => node.kind === "project")!;
+    const template = base.nodes.find(node => node.kind === "task_run")!;
+    const id = (value: number) => value.toString(16).padStart(64, "0");
+    const nodes = [project, ...Array.from({ length: 999 }, (_, index) => {
+      const nodeID = id(10_000 + index);
+      return { ...template, id: nodeID, projectID: project.id, parentID: index === 0 ? project.id : id(9_999 + index), label: "Chain task", title: "Chain task", details: { ...template.details, runID: nodeID, stage: "observed", outcome: "UNKNOWN" } };
+    })] as unknown as typeof base.nodes;
+    const diagnostics = { parentLinkVisits: 0 };
+    const projection = projectWorkMap({ nodes, edges: [] }, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all", query: "Chain task" }, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET, diagnostics);
+    expect(projection.nodes.length).toBeLessThanOrEqual(250);
+    expect(diagnostics.parentLinkVisits).toBeLessThanOrEqual(1_000);
   });
 });

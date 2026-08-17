@@ -10,7 +10,7 @@ export type GraphEdge = Readonly<SourceWorkMapEdge>;
 export type WorkMapGraph = Readonly<{
   nodes: readonly GraphNode[]; edges: readonly GraphEdge[]; nodesByID: ReadonlyMap<string, GraphNode>; edgesByID: ReadonlyMap<string, GraphEdge>;
   childrenByID: ReadonlyMap<string, readonly string[]>; incomingByID: ReadonlyMap<string, readonly GraphEdge[]>; outgoingByID: ReadonlyMap<string, readonly GraphEdge[]>;
-  indexOperations: Readonly<{ nodeVisits: number; edgeVisits: number }>;
+  ownership: Readonly<{ ancestorsByID: ReadonlyMap<string, readonly string[]>; hasTaskRunAncestorByID: ReadonlyMap<string, boolean>; parentLinkVisits: number }>;
 }>;
 
 const compareIDs = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
@@ -41,6 +41,13 @@ function runIDFor(node: SourceWorkMapNode): string | null {
 export function createWorkMapGraph(snapshot: WorkMapSnapshot): WorkMapGraph {
   const nodes = snapshot.nodes.map(node => ({ id: node.id, kind: node.kind, title: node.title ?? node.label ?? node.id, label: node.label ?? node.title ?? node.id, projectID: node.projectID, parentID: node.parentID, status: statusFor(node), updatedAt: node.updatedAt ? new Date(node.updatedAt) : null, runID: runIDFor(node) })).sort((a, b) => compareIDs(a.id, b.id));
   const nodesByID = new Map(nodes.map(node => [node.id, node]));
+  const ancestorsByID = new Map<string, readonly string[]>(); const hasTaskRunAncestorByID = new Map<string, boolean>(); let parentLinkVisits = 0;
+  for (const node of nodes) {
+    if (ancestorsByID.has(node.id)) continue;
+    const trail: string[] = []; let current: string | null = node.id;
+    while (current !== null && !ancestorsByID.has(current)) { trail.push(current); const parentID: string | null = nodesByID.get(current)?.parentID ?? null; if (parentID !== null) parentLinkVisits++; current = parentID; }
+    for (const id of trail.reverse()) { const parentID = nodesByID.get(id)?.parentID ?? null; const parent = parentID ? nodesByID.get(parentID) : undefined; const parentAncestors = parentID ? ancestorsByID.get(parentID) ?? [] : []; ancestorsByID.set(id, parentID ? [parentID, ...parentAncestors] : []); hasTaskRunAncestorByID.set(id, parent?.kind === "task_run" || (parentID ? hasTaskRunAncestorByID.get(parentID) === true : false)); }
+  }
   const edges = snapshot.edges.filter(edge => nodesByID.has(edge.sourceID) && nodesByID.has(edge.targetID)).slice().sort((a, b) => compareIDs(a.id, b.id));
   const edgesByID = new Map(edges.map(edge => [edge.id, edge]));
   const children = new Map<string, string[]>(); const incoming = new Map<string, GraphEdge[]>(); const outgoing = new Map<string, GraphEdge[]>();
@@ -49,5 +56,5 @@ export function createWorkMapGraph(snapshot: WorkMapSnapshot): WorkMapGraph {
   for (const values of children.values()) values.sort(compareIDs);
   for (const values of incoming.values()) values.sort((left, right) => compareIDs(left.id, right.id));
   for (const values of outgoing.values()) values.sort((left, right) => compareIDs(left.id, right.id));
-  return { nodes, edges, nodesByID, edgesByID, childrenByID: children, incomingByID: incoming, outgoingByID: outgoing, indexOperations: { nodeVisits: snapshot.nodes.length, edgeVisits: snapshot.edges.length } };
+  return { nodes, edges, nodesByID, edgesByID, childrenByID: children, incomingByID: incoming, outgoingByID: outgoing, ownership: { ancestorsByID, hasTaskRunAncestorByID, parentLinkVisits } };
 }
