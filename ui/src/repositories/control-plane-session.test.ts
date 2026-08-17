@@ -56,12 +56,22 @@ function repository({
 }
 
 describe("applyEventPage", () => {
-  it("retains the confirmed cursor for duplicate and gapped progress", () => {
+  it("ignores an old duplicate page without disturbing confirmed progress", () => {
     const confirmed = { snapshot: snapshot(42), confirmedSequence: 42 }
     const duplicatePage = eventPage(41, [42])
+
+    expect(applyEventPage(confirmed, duplicatePage)).toEqual({
+      status: "loaded",
+      confirmedSequence: 42,
+      reconnectRequired: false,
+      invalidationSequence: null,
+    })
+  })
+
+  it("reconciles a genuine missing sequence after discarding old progress", () => {
+    const confirmed = { snapshot: snapshot(42), confirmedSequence: 42 }
     const gapPage = eventPage(42, [44])
 
-    expect(applyEventPage(confirmed, duplicatePage).confirmedSequence).toBe(42)
     expect(applyEventPage(confirmed, gapPage)).toMatchObject({
       status: "reconciling",
       reconnectRequired: true,
@@ -77,6 +87,39 @@ describe("ControlPlaneSession", () => {
     await session.load()
 
     expect(session.state).toMatchObject({ status: "loaded", confirmedSequence: 42 })
+  })
+
+  it("keeps the exact confirmed snapshot loaded for a duplicate-only event page", async () => {
+    const confirmed = snapshot(42)
+    const session = new ControlPlaneSession(repository({
+      snapshots: [confirmed],
+      pages: [eventPage(41, [42])],
+    }))
+
+    await session.load()
+
+    expect(session.state).toMatchObject({
+      status: "loaded",
+      snapshot: confirmed,
+      confirmedSequence: 42,
+      reconnectRequired: false,
+    })
+  })
+
+  it("does not replace an existing confirmed snapshot at the same cursor for a duplicate-only retry page", async () => {
+    const confirmed = snapshot(42)
+    const candidate = snapshot(42)
+    const session = new ControlPlaneSession(repository({
+      snapshots: [confirmed, candidate],
+      pages: [eventPage(42, []), eventPage(41, [42])],
+    }))
+
+    await session.load()
+    const firstConfirmed = session.state.snapshot
+    await session.retry()
+
+    expect(session.state).toMatchObject({ status: "loaded", confirmedSequence: 42, reconnectRequired: false })
+    expect(session.state.snapshot).toBe(firstConfirmed)
   })
 
   it("exposes an immutable confirmed state to consumers", async () => {
@@ -102,33 +145,47 @@ describe("ControlPlaneSession", () => {
     expect(session.state).toMatchObject({ status: "loaded", confirmedSequence: 44 })
   })
 
-  it("refuses a refreshed snapshot behind the invalidation cursor and preserves the last confirmed snapshot", async () => {
-    const confirmed = snapshot(42)
+  it("fails closed when the first refreshed snapshot is behind the invalidation cursor", async () => {
     const session = new ControlPlaneSession(repository({
-      snapshots: [confirmed, snapshot(42)],
+      snapshots: [snapshot(42), snapshot(42)],
       pages: [eventPage(42, [43])],
     }))
 
     await session.load()
 
     expect(session.state).toMatchObject({
-      status: "stale",
-      snapshot: confirmed,
-      confirmedSequence: 42,
-      reason: "snapshot_behind_cursor",
+      status: "failed",
+      snapshot: null,
     })
   })
 
-  it("moves to stale rather than replacing a confirmed snapshot when event progress is invalid", async () => {
-    const confirmed = snapshot(42)
+  it("fails closed without confirming a first snapshot when its event page is invalid", async () => {
     const session = new ControlPlaneSession(repository({
-      snapshots: [confirmed],
+      snapshots: [snapshot(42)],
       pages: [{ schema: "agentos.control-plane.events", version: 1, events: [] }],
     }))
 
     await session.load()
 
-    expect(session.state).toMatchObject({ status: "stale", snapshot: confirmed, confirmedSequence: 42 })
+    expect(session.state).toMatchObject({ status: "failed", snapshot: null })
+  })
+
+  it("keeps the prior confirmed snapshot when a newer retry receives a gapped event page", async () => {
+    const confirmed = snapshot(42)
+    const session = new ControlPlaneSession(repository({
+      snapshots: [confirmed, snapshot(43)],
+      pages: [eventPage(42, []), eventPage(43, [45])],
+    }))
+
+    await session.load()
+    await session.retry()
+
+    expect(session.state).toMatchObject({
+      status: "reconciling",
+      snapshot: confirmed,
+      confirmedSequence: 42,
+      reconnectRequired: true,
+    })
   })
 
   it("moves to failed with no snapshot when its first load fails", async () => {
@@ -142,11 +199,12 @@ describe("ControlPlaneSession", () => {
   it("preserves a confirmed snapshot when a subsequent retry fails", async () => {
     const confirmed = snapshot(42)
     const session = new ControlPlaneSession(repository({
-      snapshots: [confirmed],
-      pages: [new Error("event stream unavailable")],
+      snapshots: [confirmed, snapshot(42)],
+      pages: [eventPage(42, []), new Error("event stream unavailable")],
     }))
 
     await session.load()
+    await session.retry()
 
     expect(session.state).toMatchObject({ status: "stale", snapshot: confirmed, confirmedSequence: 42 })
   })

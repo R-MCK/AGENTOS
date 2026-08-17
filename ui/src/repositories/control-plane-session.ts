@@ -68,20 +68,18 @@ export type EventPageApplication =
     }>
 
 /**
- * Checks a page against the last confirmed cursor. A page is progress only
- * when it starts at that cursor and advances contiguously. Invalidations do
- * not mutate a snapshot; they require a fresh one at or beyond the page.
+ * Checks a page against the last confirmed cursor. Old progress is harmless:
+ * it is discarded before checking the remaining events for contiguity.
+ * Invalidations do not mutate a snapshot; they require a fresh one at or
+ * beyond the page.
  */
 export function applyEventPage(
   confirmed: ConfirmedControlPlaneState,
   page: ControlPlaneEventPageV1,
 ): EventPageApplication {
-  if (
-    page.after !== confirmed.confirmedSequence
-    || page.gapDetected
-    || page.reconnectRequired
-    || page.events.some((event, index) => event.sequence !== confirmed.confirmedSequence + index + 1)
-  ) {
+  const progress = page.events.filter(event => event.sequence > confirmed.confirmedSequence)
+
+  if (progress.some((event, index) => event.sequence !== confirmed.confirmedSequence + index + 1)) {
     return Object.freeze({
       status: "reconciling" as const,
       confirmedSequence: confirmed.confirmedSequence,
@@ -90,7 +88,7 @@ export function applyEventPage(
     })
   }
 
-  if (page.events.length === 0) {
+  if (progress.length === 0) {
     return Object.freeze({
       status: "loaded" as const,
       confirmedSequence: confirmed.confirmedSequence,
@@ -103,7 +101,7 @@ export function applyEventPage(
     status: "reconciling" as const,
     confirmedSequence: confirmed.confirmedSequence,
     reconnectRequired: false as const,
-    invalidationSequence: page.nextAfter,
+    invalidationSequence: progress.at(-1)!.sequence,
   })
 }
 
@@ -203,40 +201,42 @@ export class ControlPlaneSession {
 
   private async loadAndReconcile(request: AbortController): Promise<void> {
     try {
-      const loaded = parseControlPlaneSnapshot(await this.repository.loadSnapshot(request.signal))
+      const candidate = parseControlPlaneSnapshot(await this.repository.loadSnapshot(request.signal))
       if (!this.requestIsCurrent(request)) return
-      if (loaded.cursor.sequence < this.minimumSnapshotSequence) {
+      if (candidate.cursor.sequence < this.minimumSnapshotSequence) {
         this.stale("snapshot_behind_cursor")
         return
       }
 
-      this.confirm(loaded)
-      const page = parseControlPlaneEventPage(await this.repository.events(loaded.cursor.sequence, request.signal))
+      const baseline = this.confirmed ?? Object.freeze({
+        snapshot: candidate,
+        confirmedSequence: candidate.cursor.sequence,
+      })
+      const page = parseControlPlaneEventPage(await this.repository.events(candidate.cursor.sequence, request.signal))
       if (!this.requestIsCurrent(request)) return
-      const application = applyEventPage(this.confirmed!, page)
+      const application = applyEventPage(baseline, page)
       if (application.status === "loaded") {
+        if (this.confirmed === null || candidate.cursor.sequence > this.confirmed.confirmedSequence) {
+          this.confirm(candidate)
+        }
         this.loaded()
         return
       }
       if (application.reconnectRequired || application.invalidationSequence === null) {
-        this.setState({
-          status: "reconciling",
-          snapshot: this.confirmed!.snapshot,
-          confirmedSequence: this.confirmed!.confirmedSequence,
-          reconnectRequired: true,
-          reason: "event_progress_invalid",
-        })
+        this.rejectEventProgress()
         return
       }
 
       this.minimumSnapshotSequence = application.invalidationSequence
-      this.setState({
-        status: "reconciling",
-        snapshot: this.confirmed!.snapshot,
-        confirmedSequence: this.confirmed!.confirmedSequence,
-        reconnectRequired: false,
-        reason: null,
-      })
+      if (this.confirmed !== null) {
+        this.setState({
+          status: "reconciling",
+          snapshot: this.confirmed.snapshot,
+          confirmedSequence: this.confirmed.confirmedSequence,
+          reconnectRequired: false,
+          reason: null,
+        })
+      }
       await this.reloadAfterInvalidation(request)
     } catch (error) {
       if (isAbort(error) || !this.requestIsCurrent(request)) return
@@ -274,6 +274,21 @@ export class ControlPlaneSession {
       confirmedSequence: confirmed.confirmedSequence,
       reconnectRequired: false,
       reason: null,
+    })
+  }
+
+  private rejectEventProgress(): void {
+    const confirmed = this.confirmed
+    if (confirmed === null) {
+      this.staleOrFailed()
+      return
+    }
+    this.setState({
+      status: "reconciling",
+      snapshot: confirmed.snapshot,
+      confirmedSequence: confirmed.confirmedSequence,
+      reconnectRequired: true,
+      reason: "event_progress_invalid",
     })
   }
 
