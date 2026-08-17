@@ -1,8 +1,10 @@
 # Task 7: Browser and packaged-app acceptance report
 
-Date: 2026-08-17
+Date: 2026-08-17 (post-fix recapture)
 Worktree: `/Users/ryanmckay/Documents/Projects/AgentOS/.worktrees/tauri-migration`
 Verdict: PASS for browser acceptance and local packaged-build policy gates; native AX/pointer/coexistence proof is UNKNOWN because the Computer Use native pipe closed during the packaged-app interaction.
+
+Focused follow-up: rechecked commit `e40645c` and recaptured all route evidence. The in-app browser was unavailable after reconnect attempts, so this bounded recapture used the connected Brave browser extension through the same browser-client workflow. No source regression was found.
 
 ## Follow-up visual defect fix
 
@@ -52,18 +54,24 @@ Interactions verified:
 
 Screenshots:
 
-- [Overview desktop](<./artifacts/task-7/overview-1280x800.png>)
-- [Overview narrow](<./artifacts/task-7/overview-390x844.png>)
-- [Tasks desktop](<./artifacts/task-7/tasks-1280x800.png>)
-- [Tasks narrow](<./artifacts/task-7/tasks-390x844.png>)
-- [Work Map desktop](<./artifacts/task-7/work-map-1280x800.png>)
-- [Work Map narrow](<./artifacts/task-7/work-map-390x844.png>)
-- [Inbox desktop](<./artifacts/task-7/inbox-1280x800.png>)
-- [Inbox narrow](<./artifacts/task-7/inbox-390x844.png>)
-- [Runners desktop](<./artifacts/task-7/runners-1280x800.png>)
-- [Runners narrow](<./artifacts/task-7/runners-390x844.png>)
-- [Projects desktop](<./artifacts/task-7/projects-1280x800.png>)
-- [Projects narrow](<./artifacts/task-7/projects-390x844.png>)
+- [Overview desktop, 1280x800](<./artifacts/task-7/overview-1280x800.jpg>)
+- [Overview narrow, 390x844](<./artifacts/task-7/overview-390x844.jpg>)
+- [Work Map desktop, 1280x800](<./artifacts/task-7/work-map-1280x800.jpg>)
+- [Work Map narrow, 390x844](<./artifacts/task-7/work-map-390x844.jpg>)
+- [Inbox desktop, 1280x800](<./artifacts/task-7/inbox-1280x800.jpg>)
+- [Inbox narrow, 390x844](<./artifacts/task-7/inbox-390x844.jpg>)
+- [Tasks desktop, 1280x800](<./artifacts/task-7/tasks-1280x800.jpg>)
+- [Tasks narrow, 390x844](<./artifacts/task-7/tasks-390x844.jpg>)
+- [Runners desktop, 1280x800](<./artifacts/task-7/runners-1280x800.jpg>)
+- [Runners narrow, 390x844](<./artifacts/task-7/runners-390x844.jpg>)
+- [Projects desktop, 1280x800](<./artifacts/task-7/projects-1280x800.jpg>)
+- [Projects narrow, 390x844](<./artifacts/task-7/projects-390x844.jpg>)
+
+The browser screenshot API returned JPEG bytes, so the canonical recaptures use `.jpg` extensions. JPEG header inspection confirmed every desktop image is exactly `1280x800` and every narrow image exactly `390x844`; the earlier `.png`-named artifacts are superseded and should not be used as evidence.
+
+## Post-fix metadata separation
+
+At both content viewports, Runners now exposes only runner metadata (`Profiles` and `Last seen`) under an accessible `Runner metadata` list, while Projects exposes only project metadata (`Repository`, `Default branch`, and `Required gates`) under `Project metadata`. The corrected desktop and narrow images are linked above. The browser console reported no errors or warnings.
 
 ## SwiftUI comparison
 
