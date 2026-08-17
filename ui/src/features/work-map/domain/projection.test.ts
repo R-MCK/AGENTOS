@@ -1,4 +1,4 @@
-import { createWorkMapBudgetFixture } from "@/data/control-plane-fixtures";
+import { createShadowControlPlaneFixture, createWorkMapBudgetFixture } from "@/data/control-plane-fixtures";
 import { parseControlPlaneSnapshot } from "@/domain/control-plane-v1";
 import { describe, expect, it } from "vitest";
 import { createWorkMapGraph } from "./graph";
@@ -13,6 +13,16 @@ import {
 const NOW = new Date("2026-08-17T12:00:00.000Z");
 
 describe("projectWorkMap", () => {
+  it("keeps a held shadow ticket live by default because it still needs human review", () => {
+    const snapshot = createShadowControlPlaneFixture();
+    const ticket = createWorkMapGraph(snapshot.workMap).nodes.find(node => node.kind === "shadow_ticket")!;
+
+    const result = projectWorkMap(snapshot.workMap, DEFAULT_WORK_MAP_FILTER, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET);
+
+    expect(ticket.status).toBe("restricted");
+    expect(result.nodeIDs).toContain(ticket.id);
+  });
+
   it("produces the exact deterministic acceptance budget without orphan edges", () => {
     const snapshot = createWorkMapBudgetFixture();
 

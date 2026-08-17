@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import type React from "react"
 
 import { classifyDrag, normaliseViewport, scenePointFromClient, type WorkMapPoint } from "../domain/geometry"
@@ -11,6 +11,7 @@ import { WorkMapNodeButton } from "./WorkMapNodeButton"
 /** The sole rendered coordinate space: canvas paths and semantic node buttons share this stage. */
 export function WorkMapGraphStage({ controller }: { controller: WorkMapController }) {
   const viewportRef = useRef<HTMLDivElement>(null)
+  const [viewportSize, setViewportSize] = useState({ width: 1, height: 1 })
   const gesture = useRef<null | {
     pointerID: number
     kind: "pan" | "drag"
@@ -26,6 +27,24 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
   const clearSuppressionTimer = useRef<number | null>(null)
   const viewport = normaliseViewport(controller.viewport)
   const projection = controller.renderedProjection
+
+  useLayoutEffect(() => {
+    const element = viewportRef.current
+    if (!element) return
+    const measure = () => {
+      const bounds = element.getBoundingClientRect()
+      const next = { width: Math.max(1, Math.round(bounds.width)), height: Math.max(1, Math.round(bounds.height)) }
+      setViewportSize(current => current.width === next.width && current.height === next.height ? current : next)
+    }
+    measure()
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+    observer?.observe(element)
+    window.addEventListener("resize", measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener("resize", measure)
+    }
+  }, [])
 
   // The layout origin is the visual centre of the viewport. Browser events are
   // client coordinates; converting to this origin here is the only DOM-space
@@ -175,12 +194,14 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
   return (
     <div ref={viewportRef} className="work-map-viewport" onKeyDown={onKeyDown} onLostPointerCapture={lostPointerCapture} onPointerCancel={cancelGesture} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onWheel={onWheel}>
       <div className="work-map-stage" data-testid="work-map-stage" style={{ transform: `translate(${viewport.offset.x}px, ${viewport.offset.y}px) scale(${viewport.scale})` }}>
-        <WorkMapCanvas edges={projection.edges} positions={controller.layout.positions} />
-        {projection.nodes.map(node => {
-          const position = controller.layout.positions[node.id]
-          const projectName = projection.nodes.find(candidate => candidate.kind === "project" && candidate.projectID === node.projectID)?.title ?? node.projectID
-          return position ? <WorkMapNodeButton key={node.id} keyboardFocused={controller.keyboardFocusedNodeID === node.id} node={node} onContextFocus={controller.focus} onFocus={controller.establishKeyboardFocus} onInspect={controller.select} onKeyDown={onNodeKeyDown} onLostPointerCapture={lostPointerCapture} onNodeClick={onNodeClick} onPin={controller.pin} onPointerCancel={cancelGesture} onPointerDown={onNodePointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onUnpin={controller.unpin} pinned={controller.layout.pinnedNodeIDs.has(node.id)} position={position} projectName={projectName} selected={controller.selectedNodeID === node.id} /> : null
-        })}
+        <div className="work-map-origin">
+          <WorkMapCanvas edges={projection.edges} positions={controller.layout.positions} scale={viewport.scale} viewport={viewportSize} />
+          {projection.nodes.map(node => {
+            const position = controller.layout.positions[node.id]
+            const projectName = projection.nodes.find(candidate => candidate.kind === "project" && candidate.projectID === node.projectID)?.title ?? node.projectID
+            return position ? <WorkMapNodeButton key={node.id} keyboardFocused={controller.keyboardFocusedNodeID === node.id} node={node} onContextFocus={controller.focus} onFocus={controller.establishKeyboardFocus} onInspect={controller.select} onKeyDown={onNodeKeyDown} onLostPointerCapture={lostPointerCapture} onNodeClick={onNodeClick} onPin={controller.pin} onPointerCancel={cancelGesture} onPointerDown={onNodePointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onUnpin={controller.unpin} pinned={controller.layout.pinnedNodeIDs.has(node.id)} position={position} projectName={projectName} selected={controller.selectedNodeID === node.id} /> : null
+          })}
+        </div>
       </div>
     </div>
   )

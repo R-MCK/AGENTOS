@@ -27,7 +27,7 @@ function constellationPositions(nodes: readonly GraphNode[]): Record<string, Wor
   const positions: Record<string, WorkMapPoint> = {};
   const centers = new Map<string, WorkMapPoint>();
   for (const [index, project] of projects.entries()) {
-    const point = ringPoint(index, 8, 360, 260);
+    const point = projects.length === 1 ? { x: 0, y: 0 } : ringPoint(index, 8, 360, 260);
     positions[project.id] = point;
     centers.set(project.projectID, point);
   }

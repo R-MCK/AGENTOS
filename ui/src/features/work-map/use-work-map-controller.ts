@@ -73,6 +73,7 @@ export type WorkMapController = Readonly<{
 type MediaListener = (event: MediaQueryListEvent) => void
 const emptyProjection: WorkMapProjection = { nodes: [], edges: [], nodeIDs: new Set(), expansionMembers: new Map(), expansionEdges: new Map() }
 const defaultBrowserPreferences: WorkMapBrowserPreferences = { reducedMotion: false, increasedContrast: false, reducedTransparency: false }
+const DEFAULT_PROJECT_VIEWPORT: WorkMapViewport = { offset: { x: 0, y: 0 }, scale: 0.35 }
 const defaultStorage: WorkMapStorage = {
   getItem(key) {
     try { return typeof window === "undefined" ? null : window.localStorage.getItem(key) } catch { return null }
@@ -351,7 +352,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
     persistViewport(viewport)
     const nextScene: WorkMapSceneMode = { kind: "project", projectNodeID }
     setScene(nextScene)
-    setViewportState(projectViewports[sceneKey(nextScene)] ?? DEFAULT_WORK_MAP_VIEWPORT)
+    setViewportState(projectViewports[sceneKey(nextScene)] ?? DEFAULT_PROJECT_VIEWPORT)
     setSelectedNodeID(projectNodeID)
     setLocalFocusNodeID(null)
     setFollowedNodeID(null)
@@ -411,7 +412,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   const panViewport = useCallback((translation: WorkMapPoint) => setViewport(viewportAfterPan(viewport, translation)), [setViewport, viewport])
   const zoomViewport = useCallback((factor: number, anchor: WorkMapPoint = { x: 0, y: 0 }) => setViewport(viewportAfterZoom(viewport, factor, anchor)), [setViewport, viewport])
   const recordViewportPointerAnchor = useCallback((anchor: WorkMapPoint) => { if (isFinitePoint(anchor)) setViewportPointerAnchor(anchor) }, [])
-  const recenterViewport = useCallback(() => setViewport(DEFAULT_WORK_MAP_VIEWPORT), [setViewport])
+  const recenterViewport = useCallback(() => setViewport(scene.kind === "project" ? DEFAULT_PROJECT_VIEWPORT : DEFAULT_WORK_MAP_VIEWPORT), [scene.kind, setViewport])
 
   const pin = useCallback((nodeID: string) => {
     const node = currentNode(nodeID), point = layout.positions[nodeID]

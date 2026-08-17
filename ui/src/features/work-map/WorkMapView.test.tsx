@@ -172,7 +172,7 @@ describe("WorkMapView", () => {
     expect(screen.getByTestId(`work-map-edge-${confirmedSnapshot.workMap.edges[0]!.id}`)).toHaveAttribute("d", expect.stringContaining("2000 -1800"))
     fireEvent.click(screen.getByRole("button", { name: "Recenter" }))
     rerender(<WorkMapView controller={result.current} />)
-    expect(screen.getByTestId("work-map-stage")).toHaveStyle({ transform: "translate(0px, 0px) scale(1)" })
+    expect(screen.getByTestId("work-map-stage")).toHaveStyle({ transform: "translate(0px, 0px) scale(0.35)" })
   })
 
   it("renders every typed edge relationship with a visible label and non-color canvas pattern", () => {

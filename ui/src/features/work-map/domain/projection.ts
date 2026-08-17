@@ -9,7 +9,7 @@ export type WorkMapProjection = Readonly<{ nodes: readonly GraphNode[]; edges: r
 export type WorkMapProjectionDiagnostics = { parentLinkVisits: number };
 export const DEFAULT_WORK_MAP_FILTER: WorkMapFilter = { timeRange: "live", query: "", statuses: new Set(), kinds: new Set(), projectID: null, taskID: null, agentID: null, runnerID: null, gateID: null };
 export const DEFAULT_RENDER_BUDGET: WorkMapRenderBudget = { maxNodes: 250, maxEdges: 500 };
-const LIVE = new Set<WorkMapNodeStatus>(["running", "waiting", "blocked", "unknown"]); const protectedHistoryStatuses = new Set<WorkMapNodeStatus>(["running", "waiting", "blocked", "restricted", "unknown"]); const cmp = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+const LIVE = new Set<WorkMapNodeStatus>(["running", "waiting", "blocked", "restricted", "unknown"]); const protectedHistoryStatuses = new Set<WorkMapNodeStatus>(["running", "waiting", "blocked", "restricted", "unknown"]); const cmp = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 type Counter = { parentLinkVisits: number };
 const empty = (): WorkMapProjection => ({ nodes: [], edges: [], nodeIDs: new Set(), expansionMembers: new Map(), expansionEdges: new Map() });
 
