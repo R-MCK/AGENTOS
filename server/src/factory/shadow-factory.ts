@@ -160,8 +160,8 @@ export class ShadowFactory {
     });
     const sourcePoll: FactorySourcePoll = {
       ...sourcePollIdentity,
-      id: canonicalSourcePollID(sourcePollIdentity),
       evaluationID: evaluation.id,
+      id: canonicalSourcePollID({ ...sourcePollIdentity, evaluationID: evaluation.id }),
     };
     await this.options.store.recordShadowEvaluation(evaluation, decisions, sourcePoll);
     const identifiers = new Map(candidates.map((candidate) => [candidate.observation.issueID, candidate.observation.identifier]));
@@ -213,6 +213,7 @@ function buildSourcePollIdentity(
     observedAt,
     complete,
     observedIssueCount: issues.length,
+    evaluationID: null,
     observationSetDigest: canonicalEvidenceDigest(
       [...issues]
         .sort((left, right) => left.issueID.localeCompare(right.issueID))

@@ -382,7 +382,7 @@ class MemoryFactoryStore implements FactoryStore {
   async recordAdmissionSnapshot(_snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> { throw new Error("not used"); }
   async admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null> { return this.snapshots.get(id) ?? null; }
   async recordIncompleteSourcePoll(_poll: FactorySourcePoll): Promise<CanonicalRecord<FactorySourcePoll>> { throw new Error("not used"); }
-  async recordShadowEvaluation(_evaluation: ShadowEvaluation, _decisions: readonly ShadowDecision[], _poll?: FactorySourcePoll): Promise<CanonicalRecord<ShadowEvaluation>> { throw new Error("not used"); }
+  async recordShadowEvaluation(_evaluation: ShadowEvaluation, _decisions: readonly ShadowDecision[], _poll: FactorySourcePoll): Promise<CanonicalRecord<ShadowEvaluation>> { throw new Error("not used"); }
   async latestSourcePoll(): Promise<CanonicalRecord<FactorySourcePoll> | null> { return null; }
   async latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null> { return [...this.evaluations.values()].at(-1) ?? null; }
   async shadowDecisionsForEvaluation(evaluationID: ShadowEvaluationID): Promise<readonly CanonicalRecord<ShadowDecision>[]> {

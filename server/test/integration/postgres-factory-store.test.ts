@@ -114,6 +114,7 @@ describe("PostgresFactoryStore", () => {
       complete: false as const,
       observedIssueCount: 1,
       observationSetDigest: "a".repeat(64),
+      evaluationID: null,
     };
     const poll = {
       ...identity,
@@ -140,6 +141,7 @@ describe("PostgresFactoryStore", () => {
       complete: true as const,
       observedIssueCount: 1,
       observationSetDigest: "b".repeat(64),
+      evaluationID: evaluation.id,
     };
     const poll = { ...identity, id: canonicalSourcePollID(identity), evaluationID: evaluation.id } as const;
 
@@ -161,6 +163,7 @@ describe("PostgresFactoryStore", () => {
       complete: true as const,
       observedIssueCount: 1,
       observationSetDigest: "c".repeat(64),
+      evaluationID: evaluation.id,
     };
     const poll = { ...identity, id: canonicalSourcePollID(identity), evaluationID: evaluation.id } as const;
     await pool.query(`
@@ -186,6 +189,28 @@ describe("PostgresFactoryStore", () => {
 
     await store.recordShadowEvaluation(evaluation, [decision], poll);
     expect((await store.eventsAfter(0)).map((event) => event.sequence)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("keeps distinct source-poll history when facts or ineligible observations change", async () => {
+    const first = emptyEvaluation("evaluation-history", "2026-08-16T09:00:00.000Z");
+    const firstPoll = sourcePollFor(first, "first-observation");
+    await store.recordShadowEvaluation(first, [], firstPoll);
+
+    const changedFacts = emptyEvaluation("evaluation-history-changed", "2026-08-16T09:01:00.000Z");
+    await store.recordShadowEvaluation(changedFacts, [], sourcePollFor(changedFacts, "changed-facts"));
+
+    const changedIneligiblePoll = {
+      ...sourcePollFor(first, "changed-ineligible-row"),
+      observedIssueCount: 2,
+      id: canonicalSourcePollID({ ...sourcePollFor(first, "changed-ineligible-row"), observedIssueCount: 2 }),
+    } as const;
+    await store.recordShadowEvaluation(first, [], changedIneligiblePoll);
+
+    const polls = await pool.query<{ evaluation_id: string | null }>(
+      "SELECT evaluation_id FROM factory_source_polls ORDER BY created_at ASC, id ASC",
+    );
+    expect(polls.rows).toHaveLength(3);
+    expect(polls.rows.every((row) => row.evaluation_id === first.id || row.evaluation_id === changedFacts.id)).toBe(true);
   });
 
   it("acquires a non-blocking exclusive session lease for full poll execution", async () => {
@@ -426,7 +451,8 @@ describe("PostgresFactoryStore", () => {
       activeReservationsDigest: "a".repeat(64),
     } as const;
     const secondDecision = { ...decision, id: shadowDecisionID("decision-2"), admissionSnapshotID: second.id, issueID: second.issueID, episodeID: second.episodeID };
-    expect(await store.recordShadowEvaluation(evaluation, [decision, secondDecision])).toMatchObject({
+    const poll = sourcePollFor(evaluation, "events");
+    expect(await store.recordShadowEvaluation(evaluation, [decision, secondDecision], poll)).toMatchObject({
       value: evaluation,
       payloadDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
@@ -477,8 +503,9 @@ describe("PostgresFactoryStore", () => {
       evidenceDigest: "evidence",
       findings: [],
     } as const;
-    await store.recordShadowEvaluation(evaluation, [decision]);
-    await expect(store.recordShadowEvaluation({ ...evaluation, capacity: 2 }, [decision])).rejects.toThrow(/different payload digest/);
+    await store.recordShadowEvaluation(evaluation, [decision], sourcePollFor(evaluation, "conflict"));
+    const conflictingEvaluation = { ...evaluation, capacity: 2 };
+    await expect(store.recordShadowEvaluation(conflictingEvaluation, [decision], sourcePollFor(conflictingEvaluation, "conflict"))).rejects.toThrow(/different payload digest/);
   });
 
   it("rejects an empty evaluation replay when its exact persisted timestamp differs", async () => {
@@ -489,29 +516,29 @@ describe("PostgresFactoryStore", () => {
       admissionSnapshotIDs: [],
       activeReservationsDigest: "a".repeat(64),
     } as const;
-    await store.recordShadowEvaluation(evaluation, []);
+    await store.recordShadowEvaluation(evaluation, [], sourcePollFor(evaluation, "empty-conflict"));
 
     await expect(store.recordShadowEvaluation({
       ...evaluation,
       evaluatedAt: isoTimestamp("2026-08-16T09:01:00.000Z"),
-    }, [])).rejects.toThrow(/different payload digest/);
+    }, [], sourcePollFor({ ...evaluation, evaluatedAt: isoTimestamp("2026-08-16T09:01:00.000Z") }, "empty-conflict"))).rejects.toThrow(/different payload digest/);
   });
 
   it("keeps the evaluation and reconnect cursor coherent across a concurrent commit", async () => {
     const first = emptyEvaluation("evaluation-coherent-first", "2026-08-16T09:00:00.000Z");
     const second = emptyEvaluation("evaluation-coherent-second", "2026-08-16T09:01:00.000Z");
-    await store.recordShadowEvaluation(first, []);
+    await store.recordShadowEvaluation(first, [], sourcePollFor(first, "coherent-first"));
 
     // This is the old route's split-read race: the evaluation is read before
     // a commit, while its cursor is read after that commit.
     const oldEvaluation = await store.latestCompleteShadowEvaluation();
-    await store.recordShadowEvaluation(second, []);
+    await store.recordShadowEvaluation(second, [], sourcePollFor(second, "coherent-second"));
     const oldCursor = (await store.recentEvents(1)).at(-1)?.sequence ?? 0;
     expect(oldEvaluation?.value.id).toBe(first.id);
-    expect(oldCursor).toBe(2);
+    expect(oldCursor).toBe(4);
 
     await resetFactoryDatabase(pool);
-    await store.recordShadowEvaluation(first, []);
+    await store.recordShadowEvaluation(first, [], sourcePollFor(first, "coherent-first"));
     const evaluationRead = deferred<void>();
     const releaseEvaluationRead = deferred<void>();
     let blockedEvaluationQuery = false;
@@ -537,12 +564,12 @@ describe("PostgresFactoryStore", () => {
     const coherentStore = new PostgresFactoryStore(coordinatedPool);
     const read = coherentStore.readSnapshot();
     await evaluationRead.promise;
-    await store.recordShadowEvaluation(second, []);
+    await store.recordShadowEvaluation(second, [], sourcePollFor(second, "coherent-second"));
     releaseEvaluationRead.resolve();
     const coherent = await read;
 
     expect(coherent.evaluation?.value.id).toBe(first.id);
-    expect(coherent.lastSequence).toBe(1);
+    expect(coherent.lastSequence).toBe(2);
     expect(coherent.openEpisodeCount).toBe(0);
   });
 
@@ -554,8 +581,8 @@ describe("PostgresFactoryStore", () => {
     await store.recordAdmissionSnapshot(secondSnapshot);
     const first = evaluationFor(firstSnapshot, "evaluation-latest-z");
     const second = evaluationFor(secondSnapshot, "evaluation-latest-a");
-    await store.recordShadowEvaluation(first, [decisionFor(first, firstSnapshot, "decision-latest-one")]);
-    await store.recordShadowEvaluation(second, [decisionFor(second, secondSnapshot, "decision-latest-two")]);
+    await store.recordShadowEvaluation(first, [decisionFor(first, firstSnapshot, "decision-latest-one")], sourcePollFor(first, "latest-one"));
+    await store.recordShadowEvaluation(second, [decisionFor(second, secondSnapshot, "decision-latest-two")], sourcePollFor(second, "latest-two"));
     await pool.query("UPDATE shadow_evaluations SET created_at = $1", [first.evaluatedAt]);
 
     expect((await store.latestCompleteShadowEvaluation())?.value.id).toBe(second.id);
@@ -576,9 +603,9 @@ describe("PostgresFactoryStore", () => {
     );
 
     // Controlled isolated fixture for a database that had only migrations 001
-    // and 002 applied. Re-run 003, 004, and 005 in their recorded historical order.
+    // and 002 applied. Re-run 003 through 006 in their recorded historical order.
     await pool.query("DROP TABLE control_plane_event_cursor_metadata");
-    await pool.query("DELETE FROM agentos_factory_metadata.migration_ledger WHERE filename IN ('003_shadow_evaluation_materialization_order.sql', '004_transactional_event_cursor.sql', '005_factory_source_polls.sql')");
+    await pool.query("DELETE FROM agentos_factory_metadata.migration_ledger WHERE filename IN ('003_shadow_evaluation_materialization_order.sql', '004_transactional_event_cursor.sql', '005_factory_source_polls.sql', '006_factory_source_poll_history.sql')");
     await applyMigrations(pool);
     const upgraded = await pool.query<{ id: string; materialization_sequence: string }>(
       "SELECT id, materialization_sequence::text FROM shadow_evaluations ORDER BY materialization_sequence",
@@ -618,6 +645,18 @@ function emptyEvaluation(id: string, evaluatedAt: string) {
     admissionSnapshotIDs: [],
     activeReservationsDigest: "a".repeat(64),
   } as const;
+}
+
+function sourcePollFor(evaluation: { id: ReturnType<typeof shadowEvaluationID>; evaluatedAt: ReturnType<typeof isoTimestamp>; admissionSnapshotIDs: readonly unknown[] }, suffix: string) {
+  const identity = {
+    scope: "filecopia" as const,
+    observedAt: evaluation.evaluatedAt,
+    complete: true as const,
+    observedIssueCount: evaluation.admissionSnapshotIDs.length,
+    observationSetDigest: canonicalDigest({ suffix, evaluationID: evaluation.id }),
+    evaluationID: evaluation.id,
+  } as const;
+  return { ...identity, id: canonicalSourcePollID(identity) } as const;
 }
 
 function decisionFor(

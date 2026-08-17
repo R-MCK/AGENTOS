@@ -464,16 +464,16 @@ class MemoryFactoryStore implements FactoryStore {
     return record;
   }
 
-  async recordShadowEvaluation(evaluation: ShadowEvaluation, decisions: readonly ShadowDecision[], poll?: FactorySourcePoll): Promise<CanonicalRecord<ShadowEvaluation>> {
+  async recordShadowEvaluation(evaluation: ShadowEvaluation, decisions: readonly ShadowDecision[], poll: FactorySourcePoll): Promise<CanonicalRecord<ShadowEvaluation>> {
     const current = this.evaluationRecords.get(evaluation.id);
     if (current !== undefined) {
-      if (poll !== undefined && !this.sourcePollRecords.has(poll.id)) this.sourcePollRecords.set(poll.id, canonical(poll));
+      if (!this.sourcePollRecords.has(poll.id)) this.sourcePollRecords.set(poll.id, canonical(poll));
       return current;
     }
     const record = canonical(evaluation);
     this.evaluationRecords.set(evaluation.id, record);
     for (const decision of decisions) this.decisionRecords.set(decision.id, canonical(decision));
-    if (poll !== undefined) this.sourcePollRecords.set(poll.id, canonical(poll));
+    this.sourcePollRecords.set(poll.id, canonical(poll));
     return record;
   }
 

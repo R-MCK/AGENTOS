@@ -322,16 +322,14 @@ export class PostgresFactoryStore implements FactoryStore {
   async recordShadowEvaluation(
     evaluation: ShadowEvaluation,
     decisions: readonly ShadowDecision[],
-    poll?: FactorySourcePoll,
+    poll: FactorySourcePoll,
   ): Promise<CanonicalRecord<ShadowEvaluation>> {
     if (decisions.length !== evaluation.admissionSnapshotIDs.length) {
       throw new Error("a complete shadow evaluation must contain exactly one decision for every admission snapshot");
     }
-    if (poll !== undefined) {
-      assertSourcePoll(poll, true);
-      if (poll.evaluationID !== evaluation.id) {
-        throw new Error("complete source poll must reference its shadow evaluation");
-      }
+    assertSourcePoll(poll, true);
+    if (poll.evaluationID !== evaluation.id) {
+      throw new Error("complete source poll must reference its shadow evaluation");
     }
     const client = await this.pool.connect();
     try {
@@ -353,8 +351,7 @@ export class PostgresFactoryStore implements FactoryStore {
           capacity: evaluation.capacity,
         });
       }
-      if (poll !== undefined) {
-        const pollInserted = await client.query<PayloadRow<FactorySourcePoll>>(
+      const pollInserted = await client.query<PayloadRow<FactorySourcePoll>>(
           `INSERT INTO factory_source_polls
             (id, observed_at, complete, evaluation_id, payload, payload_digest)
            VALUES ($1, $2, true, $3, $4::jsonb, $5)
@@ -362,17 +359,16 @@ export class PostgresFactoryStore implements FactoryStore {
            RETURNING payload, payload_digest`,
           [poll.id, poll.observedAt, poll.evaluationID, JSON.stringify(poll), digest(poll)],
         );
-        if (pollInserted.rowCount === 0) {
-          await this.requireMatchingCanonical<FactorySourcePoll>(client, "factory_source_polls", poll.id, digest(poll));
-        } else {
-          await this.appendEvent(client, "factory_source_poll_recorded", "factory_source_poll", poll.id, {
-            pollID: poll.id,
-            complete: true,
-            observedAt: poll.observedAt,
-            observedIssueCount: poll.observedIssueCount,
-            evaluationID: evaluation.id,
-          });
-        }
+      if (pollInserted.rowCount === 0) {
+        await this.requireMatchingCanonical<FactorySourcePoll>(client, "factory_source_polls", poll.id, digest(poll));
+      } else {
+        await this.appendEvent(client, "factory_source_poll_recorded", "factory_source_poll", poll.id, {
+          pollID: poll.id,
+          complete: true,
+          observedAt: poll.observedAt,
+          observedIssueCount: poll.observedIssueCount,
+          evaluationID: evaluation.id,
+        });
       }
       for (const [position, decision] of decisions.entries()) {
         this.assertDecisionMatchesEvaluation(evaluation, decision, position);

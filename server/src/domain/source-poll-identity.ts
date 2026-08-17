@@ -1,5 +1,5 @@
 import { canonicalEvidenceDigest } from "./admission-reviewer.js";
-import type { ISOTimestamp } from "./ids.js";
+import type { ISOTimestamp, ShadowEvaluationID } from "./ids.js";
 
 /** Stable, canonical facts that identify one source-poll observation set. */
 export type SourcePollIdentityInput = Readonly<{
@@ -8,6 +8,7 @@ export type SourcePollIdentityInput = Readonly<{
   complete: boolean;
   observedIssueCount: number;
   observationSetDigest: string;
+  evaluationID?: ShadowEvaluationID | null;
 }>;
 
 /**
@@ -21,5 +22,6 @@ export function canonicalSourcePollID(input: SourcePollIdentityInput): string {
     complete: input.complete,
     observedIssueCount: input.observedIssueCount,
     observationSetDigest: input.observationSetDigest,
+    evaluationID: input.evaluationID ?? null,
   })}`;
 }

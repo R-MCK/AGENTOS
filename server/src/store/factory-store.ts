@@ -58,7 +58,7 @@ export interface FactoryStore {
   recordShadowEvaluation(
     evaluation: ShadowEvaluation,
     decisions: readonly ShadowDecision[],
-    poll?: FactorySourcePoll,
+    poll: FactorySourcePoll,
   ): Promise<CanonicalRecord<ShadowEvaluation>>;
   latestSourcePoll(): Promise<CanonicalRecord<FactorySourcePoll> | null>;
   latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null>;
