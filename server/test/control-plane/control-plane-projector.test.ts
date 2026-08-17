@@ -98,6 +98,28 @@ function source(overrides: Partial<ControlPlaneProjectionSource> = {}): ControlP
   };
 }
 
+function sourceWithRows(
+  count: number,
+  dependenciesFor: (number: number) => readonly ReturnType<typeof issueID>[] = () => [],
+): ControlPlaneProjectionSource {
+  const base = source();
+  const rows = Array.from({ length: count }, (_, index) => {
+    const number = index + 1;
+    const snapshot = admission(number, { dependencies: dependenciesFor(number) });
+    const candidate = decision(number, "would_dispatch", { admissionSnapshotID: snapshot.id });
+    return { decision: canonical(candidate), admissionSnapshot: canonical(snapshot), observation: canonical(observation(number)), joinFailure: null };
+  });
+  const evaluation = { ...base.evaluation!.value, admissionSnapshotIDs: rows.map(row => row.admissionSnapshot!.value.id) };
+  const poll = { ...base.sourcePoll!.value, observedIssueCount: count };
+  return {
+    ...base,
+    evaluation: canonical(evaluation),
+    rows,
+    sourcePoll: canonical(poll),
+    completeSourcePoll: canonical(poll),
+  };
+}
+
 describe("ControlPlaneProjector", () => {
   it("projects only truthful shadow stages, nullable operational counters, and safe graph kinds", () => {
     const snapshot = ControlPlaneProjector.project(source(), GENERATED_AT);
@@ -208,25 +230,45 @@ describe("ControlPlaneProjector", () => {
     expect(snapshot.inboxItems.every((item) => item.outcome === "FAIL" || item.outcome === "UNKNOWN")).toBe(true);
   });
 
-  it("rejects source graphs above the node and relationship bounds", () => {
-    const rows = Array.from({ length: 1_000 }, (_, index) => {
-      const number = index + 1;
-      const snapshot = admission(number);
-      const candidate = decision(number, "would_dispatch", { admissionSnapshotID: snapshot.id });
-      return { decision: canonical(candidate), admissionSnapshot: canonical(snapshot), observation: canonical(observation(number)), joinFailure: null };
-    });
-    const oversized = source({
-      rows,
-      evaluation: canonical({ ...source().evaluation!.value, admissionSnapshotIDs: rows.map(row => row.admissionSnapshot!.value.id) }),
-      sourcePoll: canonical({ ...source().sourcePoll!.value, observedIssueCount: rows.length }),
-      completeSourcePoll: canonical({ ...source().completeSourcePoll!.value, observedIssueCount: rows.length }),
-    });
-    expect(() => ControlPlaneProjector.project(oversized, GENERATED_AT)).toThrow(/node bound/);
+  it("allows 501 valid emitted edges, rejects more than 2,000, and ignores external dependencies", () => {
+    const valid = sourceWithRows(250, number => [
+      issueID(`issue-${(number % 250) + 1}`),
+      issueID(`issue-${((number + 1) % 250) + 1}`),
+    ]);
+    const validSnapshot = ControlPlaneProjector.project(valid, GENERATED_AT);
+    expect(validSnapshot.workMap.edges.length).toBeGreaterThan(500);
+    expect(() => ControlPlaneProjector.project(valid, GENERATED_AT)).not.toThrow();
 
-    const dense = [...source().rows] as ControlPlaneProjectionSourceRow[];
-    const denseSnapshot = admission(1, { dependencies: Array.from({ length: 2_001 }, (_, index) => issueID(`dependency-${index}`)) });
-    dense[0] = { ...dense[0], admissionSnapshot: canonical(denseSnapshot) };
-    expect(() => ControlPlaneProjector.project(source({ rows: dense }), GENERATED_AT)).toThrow(/edge bound/);
+    const oversized = sourceWithRows(250, number => Array.from({ length: 8 }, (_, index) => issueID(`issue-${((number + index) % 250) + 1}`)));
+    expect(() => ControlPlaneProjector.project(oversized, GENERATED_AT)).toThrow(/edge bound/);
+
+    const external = source({
+      rows: source().rows.map((row, index) => index === 0
+        ? { ...row, admissionSnapshot: canonical(admission(1, { dependencies: Array.from({ length: 2_001 }, (_, dependency) => issueID(`external-${dependency}`)) })) }
+        : row),
+    });
+    expect(() => ControlPlaneProjector.project(external, GENERATED_AT)).not.toThrow();
+    expect(ControlPlaneProjector.project(external, GENERATED_AT).workMap.edges.filter(edge => edge.relationship === "blocks")).toHaveLength(0);
+  });
+
+  it("keeps legitimate security titles and the canonical unavailable-evidence code", () => {
+    const rows = [...source().rows] as ControlPlaneProjectionSourceRow[];
+    rows[0] = { ...rows[0], observation: canonical(observation(1, { title: "Fix OAuth token refresh" })) };
+    rows[1] = { ...rows[1], observation: canonical(observation(2, { title: "Secret management controls" })) };
+    rows[2] = {
+      ...rows[2],
+      observation: canonical(observation(3, { title: "Credential security discussion" })),
+      decision: canonical(decision(3, "needs_attention", {
+        findings: [{ name: "policy", outcome: "UNKNOWN", code: "policy_evidence_unavailable" }],
+      })),
+    };
+    const snapshot = ControlPlaneProjector.project(source({ rows }), GENERATED_AT);
+    expect(snapshot.tickets.map(ticket => ticket.title)).toEqual([
+      "Fix OAuth token refresh",
+      "Secret management controls",
+      "Credential security discussion",
+    ]);
+    expect(snapshot.tickets[2]?.findings[0]?.code).toBe("policy_evidence_unavailable");
   });
 
   it.each([

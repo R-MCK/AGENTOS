@@ -10,6 +10,7 @@ import type {
 } from "../../src/domain/control-plane-read-model.js";
 import {
   CONTROL_PLANE_EVENT_PAGE_LIMIT,
+  CONTROL_PLANE_FINDING_CODES,
   CONTROL_PLANE_MEDIA_TYPE,
   CONTROL_PLANE_MAX_TEXT_LENGTH,
   CONTROL_PLANE_SOURCE_EDGE_LIMIT,
@@ -53,6 +54,19 @@ describe("control plane V1 read model contract", () => {
       "blocks",
       "waits_on",
       "hands_off_to",
+    ]);
+  });
+
+  it("keeps finding codes closed to the current factory vocabulary", () => {
+    expect(CONTROL_PLANE_FINDING_CODES).toEqual([
+      "active_dependency",
+      "admission_not_dispatchable",
+      "branch_owner",
+      "capacity_exhausted",
+      "policy_evidence_unavailable",
+      "predicted_path_overlap",
+      "required_evidence_missing",
+      "semantic_overlap",
     ]);
   });
 

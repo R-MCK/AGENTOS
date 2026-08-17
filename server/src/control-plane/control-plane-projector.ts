@@ -1,12 +1,12 @@
 import { canonicalEvidenceDigest } from "../domain/admission-reviewer.js";
 import {
   CONTROL_PLANE_MAX_FINDINGS,
+  CONTROL_PLANE_FINDING_CODES,
   CONTROL_PLANE_MAX_INBOX_ITEMS,
   CONTROL_PLANE_MAX_TEXT_LENGTH,
   CONTROL_PLANE_MAX_TICKETS,
   CONTROL_PLANE_SOURCE_EDGE_LIMIT,
   CONTROL_PLANE_SOURCE_NODE_LIMIT,
-  WORK_MAP_RENDER_BUDGET,
   opaqueDigestV1,
   opaqueIdentifierV1,
   type ControlPlaneProjectV1,
@@ -29,17 +29,11 @@ const PROJECT: ControlPlaneProjectV1 = {
   defaultBranch: "main",
 };
 
-const CONTROLLED_FINDING_CODES = new Set([
-  "active_dependency",
-  "admission_not_dispatchable",
-  "branch_owner",
-  "capacity_exhausted",
-  "predicted_path_overlap",
-  "required_evidence_missing",
-  "semantic_overlap",
-]);
+const CONTROLLED_FINDING_CODES = new Set(CONTROL_PLANE_FINDING_CODES);
 
-const UNSAFE_CONTENT_PATTERN = /\b(?:api[\s_-]*key|access[\s_-]*key|bearer|credential|jwt|password|passwd|private[\s_-]*key|secret|token)\b|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|\bwww\.|\b(?:assistant|system|user)\s*:|\b(?:ignore|disregard)\s+(?:all\s+)?(?:previous|prior|above)\b|\b(?:stack\s*trace|traceback|stderr|stdout|exception)\b/i;
+const UNSAFE_SECRET_PATTERN = /\b(?:api[\s_-]*key|access[\s_-]*key|client[\s_-]*secret|credential|password|passwd|private[\s_-]*key|secret|token)\s*[:=]\s*\S+|\b(?:authorization|x[\s_-]*api[\s_-]*key|api[\s_-]*key)\s*:\s*(?:bearer\s+)?\S+|\bbearer\s+[A-Za-z0-9._~+/=-]{8,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|-----BEGIN[^\r\n]*PRIVATE KEY-----|\b(?:sk|pk|ghp|github_pat|xox[baprs])_[A-Za-z0-9_-]{10,}/i;
+const UNSAFE_PROMPT_PATTERN = /\b(?:assistant|system|user)\s*:|\b(?:ignore|disregard)\s+(?:all\s+)?(?:previous|prior|above)\b/i;
+const UNSAFE_LOG_CONTENT_PATTERN = /\b(?:stack\s*trace|traceback|stderr|stdout|exception)\b/i;
 const UNSAFE_PATH_PATTERN = /(?:^|[\\/])\.\.(?:[\\/]|$)|(?:^|[\\/])\.git(?:[\\/]|$)|(?:^|[\\/])worktrees?(?:[\\/]|$)|(?:^|[\s(])\/(?:Users|private|tmp|var|home|workspaces|opt|etc|root)(?:[\\/\s]|$)|(?:^|[\s(])\/[^\s/]+\/|(?:^|[\s(])[A-Za-z]:[\\/][^\s]+|(?:^|[\s(])\\\\[^\s]+/i;
 const UNSAFE_URL_PATTERN = /\b(?:https?|ftp):\/\/|\bwww\./i;
 const UNSAFE_LOG_PATTERN = /(?:^\s*(?:\d{4}-\d{2}-\d{2}T[^\s]+\s+)?(?:INFO|WARN|ERROR|DEBUG)\b|\[(?:INFO|WARN|ERROR|DEBUG)\]\s*)/i;
@@ -53,7 +47,6 @@ const UNSAFE_CONTROL_PATTERN = /[\u0000-\u001F\u007F-\u009F]/;
 export class ControlPlaneProjector {
   static project(source: ControlPlaneProjectionSource, generatedAt: string): ControlPlaneSnapshotV1 {
     assertUniqueSourceIDs(source.rows);
-    assertSourceBounds(source);
 
     const sourceReady = source.sourcePoll !== null
       && source.completeSourcePoll !== null
@@ -114,9 +107,7 @@ export class ControlPlaneProjector {
       ...dependencyEdges(tickets),
     ];
     assertUniqueEdgeIDs(workMapEdges);
-    if (workMapEdges.length > WORK_MAP_RENDER_BUDGET.maxEdges) {
-      throw new Error("control-plane projection exceeds the edge render budget");
-    }
+    assertEmittedGraphBounds([projectNode, ...ticketNodes], workMapEdges);
 
     const reason = freshnessReason(source);
     const countsAvailable = sourceReady
@@ -229,13 +220,15 @@ function safeObservationContent(observation: LinearIssueObservation): boolean {
 function safeFindingContent(findings: readonly ShadowDecision["findings"][number][]): boolean {
   return findings.every(finding => safeDisplayText(finding.name)
     && (finding.summary === undefined || safeDisplayText(finding.summary))
-    && (finding.code === undefined || CONTROLLED_FINDING_CODES.has(finding.code)));
+    && (finding.code === undefined || CONTROLLED_FINDING_CODES.has(finding.code as (typeof CONTROL_PLANE_FINDING_CODES)[number])));
 }
 
 function safeDisplayText(value: string): boolean {
   return value.length <= CONTROL_PLANE_MAX_TEXT_LENGTH
     && !UNSAFE_CONTROL_PATTERN.test(value)
-    && !UNSAFE_CONTENT_PATTERN.test(value)
+    && !UNSAFE_SECRET_PATTERN.test(value)
+    && !UNSAFE_PROMPT_PATTERN.test(value)
+    && !UNSAFE_LOG_CONTENT_PATTERN.test(value)
     && !UNSAFE_PATH_PATTERN.test(value)
     && !UNSAFE_URL_PATTERN.test(value)
     && !UNSAFE_LOG_PATTERN.test(value);
@@ -250,25 +243,12 @@ function assertUniqueSourceIDs(rows: readonly ControlPlaneProjectionSourceRow[])
   }
 }
 
-function assertSourceBounds(source: ControlPlaneProjectionSource): void {
-  // The source graph contains the allow-listed project plus one canonical
-  // decision row per shadow ticket. Dependencies are relationships, not
-  // nodes, and duplicate declarations on one row are one relationship.
-  const sourceNodeCount = 1 + source.rows.length;
-  if (sourceNodeCount > CONTROL_PLANE_SOURCE_NODE_LIMIT) {
-    throw new Error("canonical source exceeds the Work Map node bound");
+function assertEmittedGraphBounds(nodes: readonly WorkMapNodeV1[], edges: readonly WorkMapEdgeV1[]): void {
+  if (nodes.length > CONTROL_PLANE_SOURCE_NODE_LIMIT) {
+    throw new Error("emitted Work Map exceeds the node bound");
   }
-
-  const relationshipKeys = new Set<string>();
-  for (const row of source.rows) {
-    relationshipKeys.add(`contains:${row.decision.value.id}`);
-    const dependencies = new Set(row.admissionSnapshot?.value.dependencies ?? []);
-    for (const dependency of dependencies) {
-      relationshipKeys.add(`blocks:${row.decision.value.id}:${dependency}`);
-    }
-  }
-  if (relationshipKeys.size > CONTROL_PLANE_SOURCE_EDGE_LIMIT) {
-    throw new Error("canonical source exceeds the Work Map edge bound");
+  if (edges.length > CONTROL_PLANE_SOURCE_EDGE_LIMIT) {
+    throw new Error("emitted Work Map exceeds the edge bound");
   }
 }
 

@@ -62,6 +62,20 @@ export const WORK_MAP_RELATIONSHIPS = [
   "hands_off_to",
 ] as const;
 
+/** Finding codes that the canonical factory currently emits and the projector may expose. */
+export const CONTROL_PLANE_FINDING_CODES = [
+  "active_dependency",
+  "admission_not_dispatchable",
+  "branch_owner",
+  "capacity_exhausted",
+  "policy_evidence_unavailable",
+  "predicted_path_overlap",
+  "required_evidence_missing",
+  "semantic_overlap",
+] as const;
+
+export type ControlPlaneFindingCode = (typeof CONTROL_PLANE_FINDING_CODES)[number];
+
 export type ControlPlaneSourceKind =
   | "factory_shadow"
   | "factory_shadow_fixture"
