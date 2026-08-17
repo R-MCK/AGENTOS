@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyDrag, scenePointFromClient, viewportAfterZoom, WORK_MAP_MOTION } from "./geometry";
-import { releaseVelocity, resolveDrag } from "./physics";
+import { recoverFinitePositions, releaseVelocity, resolveDrag, springPosition } from "./physics";
 
 describe("Work Map physics", () => {
   it("uses client coordinates once, keeps a zoom anchor fixed, and clamps scale", () => {
@@ -35,5 +35,29 @@ describe("Work Map physics", () => {
 
     expect(Math.hypot(release.x, release.y)).toBeCloseTo(WORK_MAP_MOTION.maximumReleaseProjection);
     expect(releaseVelocity({ x: Number.NaN, y: 0 }, { x: 1, y: 1 })).toEqual({ x: 0, y: 0 });
+  });
+
+  it("recovers every spring failure to the last finite current position or canonical origin", () => {
+    const current = { x: 10, y: 20 };
+    const cases = [
+      springPosition(current, { x: Number.NaN, y: 0 }, { x: 0, y: 0 }, 0.1),
+      springPosition(current, { x: 0, y: 0 }, { x: Infinity, y: 0 }, 0.1),
+      springPosition(current, { x: 0, y: 0 }, { x: 0, y: 0 }, Number.NaN),
+      springPosition(current, { x: 0, y: 0 }, { x: 0, y: 0 }, Infinity),
+      springPosition({ x: Number.NEGATIVE_INFINITY, y: 20 }, { x: Number.POSITIVE_INFINITY, y: 0 }, { x: 0, y: 0 }, 0.1),
+    ];
+
+    expect(cases.slice(0, 4)).toEqual([current, current, current, current]);
+    expect(cases[4]).toEqual({ x: 0, y: 0 });
+    expect(cases.every(point => Number.isFinite(point.x) && Number.isFinite(point.y))).toBe(true);
+  });
+
+  it("replaces every non-finite layout coordinate with a finite fallback", () => {
+    const recovered = recoverFinitePositions({ good: { x: 1, y: 2 }, nan: { x: Number.NaN, y: 3 }, infinite: { x: Infinity, y: Number.NEGATIVE_INFINITY } }, { x: 8, y: 9 });
+    const canonical = recoverFinitePositions({ invalid: { x: Number.NaN, y: 0 } }, { x: Infinity, y: 0 });
+
+    expect(recovered).toEqual({ good: { x: 1, y: 2 }, nan: { x: 8, y: 9 }, infinite: { x: 8, y: 9 } });
+    expect(canonical).toEqual({ invalid: { x: 0, y: 0 } });
+    expect(Object.values(recovered).every(point => Number.isFinite(point.x) && Number.isFinite(point.y))).toBe(true);
   });
 });

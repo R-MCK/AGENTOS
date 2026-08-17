@@ -42,15 +42,15 @@ export function releaseVelocity(translation: WorkMapPoint, predictedEndTranslati
 }
 
 export function springPosition(start: WorkMapPoint, target: WorkMapPoint, initialVelocity: WorkMapPoint, elapsedSeconds: number): WorkMapPoint {
-  if (!isFinitePoint(start) || !isFinitePoint(target) || !isFinitePoint(initialVelocity)) return target;
-  if (!Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0) return start;
+  const finiteCurrent = isFinitePoint(start) ? start : { x: 0, y: 0 };
+  if (!isFinitePoint(target) || !isFinitePoint(initialVelocity) || !Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0) return finiteCurrent;
   const omega = 2 * Math.PI / WORK_MAP_MOTION.springResponseSeconds;
   const coordinate = (from: number, to: number, velocity: number) => {
     const displacement = from - to;
     return to + (displacement + (velocity + omega * displacement) * elapsedSeconds) * Math.exp(-omega * elapsedSeconds);
   };
   const result = { x: coordinate(start.x, target.x, initialVelocity.x), y: coordinate(start.y, target.y, initialVelocity.y) };
-  return isFinitePoint(result) ? result : target;
+  return isFinitePoint(result) ? result : finiteCurrent;
 }
 
 /** Replaces corrupt transient layout coordinates with a finite origin before rendering or interaction. */

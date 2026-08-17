@@ -6,11 +6,11 @@ export const WORK_MAP_PREFERENCES_KEY = "agentos.work-map.preferences.v1";
 const PREFERENCES_VERSION = 1;
 
 export type WorkMapStorage = Readonly<{ getItem(key: string): string | null; setItem(key: string, value: string): void }>;
-export type WorkMapPresentationFilter = Readonly<{ timeRange: WorkMapTimeRange; query: string; statuses: readonly WorkMapNodeStatus[]; kinds: readonly WorkMapNodeKind[] }>;
+export type WorkMapPresentationFilter = Readonly<{ timeRange: WorkMapTimeRange; query: string; statuses: readonly WorkMapNodeStatus[]; kinds: readonly WorkMapNodeKind[]; projectID: string | null; taskID: string | null; agentID: string | null; runnerID: string | null; gateID: string | null }>;
 export type WorkMapPresentationPreferences = Readonly<{ filter: WorkMapPresentationFilter; constellationViewport: WorkMapViewport; projectViewports: Readonly<Record<string, WorkMapViewport>>; pins: Readonly<Record<string, WorkMapPoint>> }>;
 
 export const DEFAULT_WORK_MAP_PRESENTATION_PREFERENCES: WorkMapPresentationPreferences = {
-  filter: { timeRange: "live", query: "", statuses: [], kinds: [] },
+  filter: { timeRange: "live", query: "", statuses: [], kinds: [], projectID: null, taskID: null, agentID: null, runnerID: null, gateID: null },
   constellationViewport: DEFAULT_WORK_MAP_VIEWPORT,
   projectViewports: {},
   pins: {},
@@ -20,6 +20,8 @@ const timeRanges = new Set<WorkMapTimeRange>(["live", "24h", "7d", "30d", "all"]
 const statuses = new Set<WorkMapNodeStatus>(["running", "waiting", "blocked", "passed", "failed", "completed", "unknown", "restricted"]);
 const kinds = new Set<WorkMapNodeKind>(["project", "shadow_ticket", "task_run", "agent_attempt", "gate", "artifact", "runner", "human_input", "history_group", "overflow_group"]);
 const plainObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const safeIdentifier = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9._:-]{1,500}$/.test(value);
+const nullableSafeIdentifier = (value: unknown): value is string | null => value === null || safeIdentifier(value);
 
 export function loadWorkMapPreferences(storage: WorkMapStorage, key = WORK_MAP_PREFERENCES_KEY): WorkMapPresentationPreferences {
   if (key !== WORK_MAP_PREFERENCES_KEY) return DEFAULT_WORK_MAP_PRESENTATION_PREFERENCES;
@@ -44,7 +46,7 @@ export function saveWorkMapPreferences(storage: WorkMapStorage, preferences: Wor
 function parsePreferences(raw: unknown): WorkMapPresentationPreferences | null {
   if (!plainObject(raw) || raw.version !== PREFERENCES_VERSION || !plainObject(raw.filter) || !plainObject(raw.constellationViewport) || !plainObject(raw.projectViewports) || !plainObject(raw.pins)) return null;
   const filter = raw.filter;
-  if (!timeRanges.has(filter.timeRange as WorkMapTimeRange) || typeof filter.query !== "string" || filter.query.length > 500 || !validArray(filter.statuses, statuses) || !validArray(filter.kinds, kinds)) return null;
+  if (!timeRanges.has(filter.timeRange as WorkMapTimeRange) || typeof filter.query !== "string" || filter.query.length > 500 || !validArray(filter.statuses, statuses) || !validArray(filter.kinds, kinds) || !nullableSafeIdentifier(filter.projectID) || !nullableSafeIdentifier(filter.taskID) || !nullableSafeIdentifier(filter.agentID) || !nullableSafeIdentifier(filter.runnerID) || !nullableSafeIdentifier(filter.gateID)) return null;
   const constellationViewport = parseViewport(raw.constellationViewport);
   if (!constellationViewport) return null;
   const projectViewports: Record<string, WorkMapViewport> = {};
@@ -62,7 +64,7 @@ function parsePreferences(raw: unknown): WorkMapPresentationPreferences | null {
     if (!isFinitePoint(safePoint)) return null;
     pins[pinKey] = safePoint;
   }
-  return { filter: { timeRange: filter.timeRange as WorkMapTimeRange, query: filter.query, statuses: [...filter.statuses] as WorkMapNodeStatus[], kinds: [...filter.kinds] as WorkMapNodeKind[] }, constellationViewport, projectViewports, pins };
+  return { filter: { timeRange: filter.timeRange as WorkMapTimeRange, query: filter.query, statuses: [...filter.statuses] as WorkMapNodeStatus[], kinds: [...filter.kinds] as WorkMapNodeKind[], projectID: filter.projectID, taskID: filter.taskID, agentID: filter.agentID, runnerID: filter.runnerID, gateID: filter.gateID }, constellationViewport, projectViewports, pins };
 }
 
 function validArray<T extends string>(value: unknown, allowed: ReadonlySet<T>): value is readonly T[] {

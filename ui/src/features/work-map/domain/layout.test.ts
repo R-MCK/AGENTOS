@@ -21,6 +21,14 @@ describe("canonicalWorkMapLayout", () => {
     expect(pinned.pinnedNodeIDs).toEqual(new Set(["project-a"]));
   });
 
+  it("keeps an explicit pin even when it collides with an unpinned lane node", () => {
+    const nodes = [node("project-a", "project", null), node("task-a", "task_run", "project-a"), node("gate-a", "gate", "task-a")];
+    const layout = canonicalWorkMapLayout(nodes, { kind: "project", projectNodeID: "project-a" }, { "task-a": { x: 280, y: 0 } });
+
+    expect(layout.positions["task-a"]).toEqual(layout.positions["gate-a"]);
+    expect(layout.pinnedNodeIDs).toEqual(new Set(["task-a"]));
+  });
+
   it("keeps a focused project in deterministic non-overlapping lanes", () => {
     const nodes = [
       node("project-a", "project", null),
