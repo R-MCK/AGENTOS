@@ -48,9 +48,11 @@ operational truth; authenticated transport, live canonical records,
 distribution, deployment, provider/IAM, and production gates remain
 `UNKNOWN`.
 
-At remediation head `d544775`, the UI suite is 140/140 and the server layers
+At final controls head `9450e70`, the UI suite is 143/143 and the server layers
 remain 134 unit, 42 integration, and 2 acceptance tests; the full Tauri preview
-verifier, including the packaged app, passed.
+verifier, including the packaged app, passed. Factory-shadow filters expose only
+applicable `Restricted`/`Unknown` statuses, `Projects`, and `Shadow tickets`;
+they do not imply operational task-run, agent, runner, or gate state.
 
 For the exact automated matrix, browser/package measurements, screenshots, and
 remaining UNKNOWNs, see the [Tauri preview runbook](docs/runbooks/tauri-preview.md).
