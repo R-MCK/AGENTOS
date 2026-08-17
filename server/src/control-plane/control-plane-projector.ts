@@ -4,6 +4,9 @@ import {
   CONTROL_PLANE_MAX_INBOX_ITEMS,
   CONTROL_PLANE_MAX_TEXT_LENGTH,
   CONTROL_PLANE_MAX_TICKETS,
+  CONTROL_PLANE_SOURCE_EDGE_LIMIT,
+  CONTROL_PLANE_SOURCE_NODE_LIMIT,
+  WORK_MAP_RENDER_BUDGET,
   opaqueDigestV1,
   opaqueIdentifierV1,
   type ControlPlaneProjectV1,
@@ -15,7 +18,7 @@ import {
   type WorkMapEdgeV1,
   type WorkMapNodeV1,
 } from "../domain/control-plane-read-model.js";
-import type { ShadowDecision } from "../domain/factory-records.js";
+import type { LinearIssueObservation, ShadowDecision } from "../domain/factory-records.js";
 import type { ControlPlaneProjectionSource, ControlPlaneProjectionSourceRow } from "../store/factory-store.js";
 
 const PROJECT_ID = opaqueIdentifierV1(canonicalEvidenceDigest({ kind: "project", scope: "filecopia" }));
@@ -26,6 +29,22 @@ const PROJECT: ControlPlaneProjectV1 = {
   defaultBranch: "main",
 };
 
+const CONTROLLED_FINDING_CODES = new Set([
+  "active_dependency",
+  "admission_not_dispatchable",
+  "branch_owner",
+  "capacity_exhausted",
+  "predicted_path_overlap",
+  "required_evidence_missing",
+  "semantic_overlap",
+]);
+
+const UNSAFE_CONTENT_PATTERN = /\b(?:api[\s_-]*key|access[\s_-]*key|bearer|credential|jwt|password|passwd|private[\s_-]*key|secret|token)\b|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|\bwww\.|\b(?:assistant|system|user)\s*:|\b(?:ignore|disregard)\s+(?:all\s+)?(?:previous|prior|above)\b|\b(?:stack\s*trace|traceback|stderr|stdout|exception)\b/i;
+const UNSAFE_PATH_PATTERN = /(?:^|[\\/])\.\.(?:[\\/]|$)|(?:^|[\\/])\.git(?:[\\/]|$)|(?:^|[\\/])worktrees?(?:[\\/]|$)|(?:^|[\s(])\/(?:Users|private|tmp|var|home|workspaces|opt|etc|root)(?:[\\/\s]|$)|(?:^|[\s(])\/[^\s/]+\/|(?:^|[\s(])[A-Za-z]:[\\/][^\s]+|(?:^|[\s(])\\\\[^\s]+/i;
+const UNSAFE_URL_PATTERN = /\b(?:https?|ftp):\/\/|\bwww\./i;
+const UNSAFE_LOG_PATTERN = /(?:^\s*(?:\d{4}-\d{2}-\d{2}T[^\s]+\s+)?(?:INFO|WARN|ERROR|DEBUG)\b|\[(?:INFO|WARN|ERROR|DEBUG)\]\s*)/i;
+const UNSAFE_CONTROL_PATTERN = /[\u0000-\u001F\u007F-\u009F]/;
+
 /**
  * Converts one coherent canonical source into the read-only V1 control-plane
  * envelope. No source record is returned directly: every field below is an
@@ -34,12 +53,13 @@ const PROJECT: ControlPlaneProjectV1 = {
 export class ControlPlaneProjector {
   static project(source: ControlPlaneProjectionSource, generatedAt: string): ControlPlaneSnapshotV1 {
     assertUniqueSourceIDs(source.rows);
+    assertSourceBounds(source);
 
     const sourceReady = source.sourcePoll !== null
       && source.completeSourcePoll !== null
       && source.completeSourcePoll.value.complete
       && source.evaluation !== null
-      && source.evaluation.value.id === source.completeSourcePoll.value.evaluationID
+      && projectedPollIsCoherent(source)
       && hasExpectedRows(source);
 
     const safeRows = sourceReady
@@ -93,10 +113,17 @@ export class ControlPlaneProjector {
       ...tickets.map(ticket => edge(PROJECT.id, ticket.id, "contains")),
       ...dependencyEdges(tickets),
     ];
+    assertUniqueEdgeIDs(workMapEdges);
+    if (workMapEdges.length > WORK_MAP_RENDER_BUDGET.maxEdges) {
+      throw new Error("control-plane projection exceeds the edge render budget");
+    }
 
     const reason = freshnessReason(source);
-    const shadowHeld = tickets.filter(ticket => ticket.stage === "shadow_held").length;
-    const shadowNeedsAttention = tickets.filter(ticket => ticket.stage === "shadow_needs_attention").length;
+    const countsAvailable = sourceReady
+      && (reason === null || (source.sourcePoll?.value.complete === false && source.rows.every(isSafeRow)));
+    const shadowCandidates = countsAvailable ? tickets.length : null;
+    const shadowHeld = countsAvailable ? tickets.filter(ticket => ticket.stage === "shadow_held").length : null;
+    const shadowNeedsAttention = countsAvailable ? tickets.filter(ticket => ticket.stage === "shadow_needs_attention").length : null;
     const snapshotID = opaqueIdentifierV1(canonicalEvidenceDigest({
       schema: "agentos.control-plane",
       version: 1,
@@ -129,7 +156,7 @@ export class ControlPlaneProjector {
       },
       cursor: { sequence: source.asOfSequence, snapshotID },
       counters: {
-        shadowCandidates: tickets.length,
+        shadowCandidates,
         shadowHeld,
         shadowNeedsAttention,
         activeTasks: null,
@@ -149,10 +176,22 @@ function freshnessReason(source: ControlPlaneProjectionSource): ControlPlaneSnap
   if (source.sourcePoll === null) return "no_source_poll";
   if (!source.sourcePoll.value.complete) return "poll_incomplete";
   if (source.completeSourcePoll === null || source.evaluation === null) return "canonical_join_incomplete";
-  if (source.completeSourcePoll.value.evaluationID !== source.evaluation.value.id) return "canonical_join_incomplete";
+  if (!projectedPollIsCoherent(source)) return "canonical_join_incomplete";
   if (!hasExpectedRows(source)) return "canonical_join_incomplete";
   if (source.rows.some(row => !isSafeRow(row))) return "canonical_join_incomplete";
   return null;
+}
+
+function projectedPollIsCoherent(source: ControlPlaneProjectionSource): boolean {
+  if (source.sourcePoll === null || source.completeSourcePoll === null || source.evaluation === null) return false;
+  const latest = source.sourcePoll.value;
+  const complete = source.completeSourcePoll.value;
+  if (latest.complete) {
+    return latest.id === complete.id
+      && source.sourcePoll.payloadDigest === source.completeSourcePoll.payloadDigest
+      && latest.evaluationID === source.evaluation.value.id;
+  }
+  return complete.evaluationID === source.evaluation.value.id;
 }
 
 function hasExpectedRows(source: ControlPlaneProjectionSource): boolean {
@@ -175,8 +214,31 @@ function isSafeRow(row: ControlPlaneProjectionSourceRow): boolean {
   const observation = row.observation.value;
   return decision.admissionSnapshotID === snapshot.id
     && decision.issueID === snapshot.issueID
+    && decision.episodeID === snapshot.episodeID
     && snapshot.issueID === observation.issueID
-    && snapshot.sourceRevision === observation.sourceRevision;
+    && snapshot.sourceRevision === observation.sourceRevision
+    && safeObservationContent(observation)
+    && safeFindingContent(decision.findings);
+}
+
+function safeObservationContent(observation: LinearIssueObservation): boolean {
+  return safeDisplayText(observation.identifier)
+    && (observation.title === undefined || observation.title === null || safeDisplayText(observation.title));
+}
+
+function safeFindingContent(findings: readonly ShadowDecision["findings"][number][]): boolean {
+  return findings.every(finding => safeDisplayText(finding.name)
+    && (finding.summary === undefined || safeDisplayText(finding.summary))
+    && (finding.code === undefined || CONTROLLED_FINDING_CODES.has(finding.code)));
+}
+
+function safeDisplayText(value: string): boolean {
+  return value.length <= CONTROL_PLANE_MAX_TEXT_LENGTH
+    && !UNSAFE_CONTROL_PATTERN.test(value)
+    && !UNSAFE_CONTENT_PATTERN.test(value)
+    && !UNSAFE_PATH_PATTERN.test(value)
+    && !UNSAFE_URL_PATTERN.test(value)
+    && !UNSAFE_LOG_PATTERN.test(value);
 }
 
 function assertUniqueSourceIDs(rows: readonly ControlPlaneProjectionSourceRow[]): void {
@@ -188,11 +250,41 @@ function assertUniqueSourceIDs(rows: readonly ControlPlaneProjectionSourceRow[])
   }
 }
 
+function assertSourceBounds(source: ControlPlaneProjectionSource): void {
+  // The source graph contains the allow-listed project plus one canonical
+  // decision row per shadow ticket. Dependencies are relationships, not
+  // nodes, and duplicate declarations on one row are one relationship.
+  const sourceNodeCount = 1 + source.rows.length;
+  if (sourceNodeCount > CONTROL_PLANE_SOURCE_NODE_LIMIT) {
+    throw new Error("canonical source exceeds the Work Map node bound");
+  }
+
+  const relationshipKeys = new Set<string>();
+  for (const row of source.rows) {
+    relationshipKeys.add(`contains:${row.decision.value.id}`);
+    const dependencies = new Set(row.admissionSnapshot?.value.dependencies ?? []);
+    for (const dependency of dependencies) {
+      relationshipKeys.add(`blocks:${row.decision.value.id}:${dependency}`);
+    }
+  }
+  if (relationshipKeys.size > CONTROL_PLANE_SOURCE_EDGE_LIMIT) {
+    throw new Error("canonical source exceeds the Work Map edge bound");
+  }
+}
+
 function assertUniqueProjectedIDs(tickets: readonly ShadowTicketV1[]): void {
   const seen = new Set<string>();
   for (const ticket of tickets) {
     if (seen.has(ticket.id)) throw new Error("duplicate projected control-plane ID");
     seen.add(ticket.id);
+  }
+}
+
+function assertUniqueEdgeIDs(edges: readonly WorkMapEdgeV1[]): void {
+  const seen = new Set<string>();
+  for (const graphEdge of edges) {
+    if (seen.has(graphEdge.id)) throw new Error("duplicate projected Work Map edge ID");
+    seen.add(graphEdge.id);
   }
 }
 
@@ -213,7 +305,8 @@ function projectTicket(
     episodeID: decision.episodeID,
   }));
   const stage = actionStage(decision.action);
-  const dependencies = (snapshot.dependencies ?? [])
+  const dependencies = [...new Set(snapshot.dependencies ?? [])]
+    .sort()
     .map(dependency => allRows.find(candidate => candidate.admissionSnapshot?.value.issueID === dependency))
     .filter((candidate): candidate is ControlPlaneProjectionSourceRow => candidate !== undefined && isSafeRow(candidate))
     .map(candidate => ticketID(candidate.decision.value));

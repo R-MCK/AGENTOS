@@ -252,9 +252,9 @@ export type ControlPlaneSnapshotV1 = Readonly<{
     snapshotID: OpaqueIdentifierV1;
   }>;
   counters: Readonly<{
-    shadowCandidates: number;
-    shadowHeld: number;
-    shadowNeedsAttention: number;
+    shadowCandidates: number | null;
+    shadowHeld: number | null;
+    shadowNeedsAttention: number | null;
     activeTasks: null;
     readyForHuman: null;
     onlineRunners: null;

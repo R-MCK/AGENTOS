@@ -3,6 +3,7 @@ import type {
   ControlPlaneEventPageV1,
   OpaqueDigestV1,
   OpaqueIdentifierV1,
+  ControlPlaneSnapshotV1,
   ShadowTicketV1,
   TaskRunNodeV1,
   WorkMapEdgeV1,
@@ -27,6 +28,18 @@ describe("control plane V1 read model contract", () => {
     expect(CONTROL_PLANE_SOURCE_NODE_LIMIT).toBe(1_000);
     expect(CONTROL_PLANE_SOURCE_EDGE_LIMIT).toBe(2_000);
     expect(CONTROL_PLANE_MAX_TEXT_LENGTH).toBe(500);
+  });
+
+  it("allows unavailable shadow counts without treating them as proved zero", () => {
+    const counters: ControlPlaneSnapshotV1["counters"] = {
+      shadowCandidates: null,
+      shadowHeld: null,
+      shadowNeedsAttention: null,
+      activeTasks: null,
+      readyForHuman: null,
+      onlineRunners: null,
+    };
+    expect(counters.shadowCandidates).toBeNull();
   });
 
   it("keeps work map relationships closed", () => {
