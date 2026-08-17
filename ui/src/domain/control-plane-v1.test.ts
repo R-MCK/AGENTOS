@@ -51,6 +51,24 @@ describe("control-plane V1 client contract", () => {
     expect(() => parseControlPlaneSnapshot(operational)).toThrow();
   });
 
+  it("requires explicit, acyclic in-project ownership and permits nullable node times", () => {
+    const nullable = cloneGolden();
+    const nodes = (nullable.workMap as { nodes: Array<Record<string, unknown>> }).nodes;
+    nodes[0] = { ...nodes[0], updatedAt: null };
+    expect(parseControlPlaneSnapshot(nullable).workMap.nodes[0]?.updatedAt).toBeNull();
+
+    const missingProject = cloneGolden();
+    const missingNodes = (missingProject.workMap as { nodes: Array<Record<string, unknown>> }).nodes;
+    missingNodes[1] = { ...missingNodes[1], projectID: "f".repeat(64) };
+    expect(() => parseControlPlaneSnapshot(missingProject)).toThrow();
+
+    const cycle = cloneGolden();
+    const cycleNodes = (cycle.workMap as { nodes: Array<Record<string, unknown>> }).nodes;
+    cycleNodes[0] = { ...cycleNodes[0], parentID: cycleNodes[1]!.id };
+    cycleNodes[1] = { ...cycleNodes[1], parentID: cycleNodes[0]!.id };
+    expect(() => parseControlPlaneSnapshot(cycle)).toThrow();
+  });
+
   it("rejects invalid scalar values, unknown discriminants, and oversized source graphs", () => {
     expect(() => parseControlPlaneSnapshot({
       ...cloneGolden(),

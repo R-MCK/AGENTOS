@@ -81,6 +81,9 @@ export class ControlPlaneProjector {
     const ticketNodes: WorkMapNodeV1[] = tickets.map(ticket => ({
       id: ticket.id,
       kind: "shadow_ticket",
+      projectID: PROJECT.id,
+      parentID: PROJECT.id,
+      updatedAt: ticket.observedAt,
       label: ticket.identifier,
       title: ticket.title,
       details: {
@@ -94,6 +97,9 @@ export class ControlPlaneProjector {
     const projectNode: WorkMapNodeV1 = {
       id: PROJECT.id,
       kind: "project",
+      projectID: PROJECT.id,
+      parentID: null,
+      updatedAt: source.sourcePoll?.value.observedAt ?? null,
       label: PROJECT.name,
       title: PROJECT.name,
       details: {
@@ -249,6 +255,14 @@ function assertEmittedGraphBounds(nodes: readonly WorkMapNodeV1[], edges: readon
   }
   if (edges.length > CONTROL_PLANE_SOURCE_EDGE_LIMIT) {
     throw new Error("emitted Work Map exceeds the edge bound");
+  }
+  const nodesByID = new Map(nodes.map(node => [node.id, node]));
+  for (const node of nodes) {
+    if (node.kind === "project") {
+      if (node.id !== node.projectID || node.parentID !== null) throw new Error("project ownership is invalid");
+    } else if (node.parentID === null || nodesByID.get(node.parentID)?.projectID !== node.projectID) {
+      throw new Error("emitted Work Map ownership is invalid");
+    }
   }
 }
 

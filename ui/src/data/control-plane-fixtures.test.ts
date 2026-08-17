@@ -33,6 +33,9 @@ describe("control-plane fixtures", () => {
     expect(snapshot.source.kind).toBe("work_map_budget_fixture");
     expect(snapshot.workMap.nodes).toHaveLength(250);
     expect(snapshot.workMap.edges).toHaveLength(500);
+    expect(snapshot.workMap.nodes.every(node => node.projectID === snapshot.projects[0]!.id)).toBe(true);
+    expect(snapshot.workMap.nodes.every(node => node.kind === "project" ? node.parentID === null : node.parentID !== null)).toBe(true);
+    expect(snapshot.workMap.nodes.every(node => node.updatedAt !== undefined)).toBe(true);
     expect(new Set(snapshot.workMap.nodes.map(node => node.kind))).toEqual(new Set([
       "project", "shadow_ticket", "task_run", "agent_attempt", "gate", "artifact", "runner", "human_input",
     ]));

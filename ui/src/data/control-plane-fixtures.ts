@@ -93,6 +93,9 @@ export function createShadowControlPlaneFixture(): ControlPlaneSnapshotV1 {
         {
           id: projectID,
           kind: "project",
+          projectID,
+          parentID: null,
+          updatedAt: OBSERVED_TIME,
           label: "FileCopia",
           title: "FileCopia",
           details: { projectID, name: "FileCopia", repository: "filecopia/dms" },
@@ -100,6 +103,9 @@ export function createShadowControlPlaneFixture(): ControlPlaneSnapshotV1 {
         {
           id: ticketID,
           kind: "shadow_ticket",
+          projectID,
+          parentID: projectID,
+          updatedAt: OBSERVED_TIME,
           label: "FIL-642",
           title: "Shadow admission is held for human review",
           details: {
@@ -131,6 +137,9 @@ export function createWorkMapBudgetFixture(): ControlPlaneSnapshotV1 {
   const nodes: Array<Record<string, unknown>> = [{
     id: projectID,
     kind: "project",
+    projectID,
+    parentID: null,
+    updatedAt: FIXTURE_TIME,
     label: "FileCopia",
     title: "FileCopia",
     details: { projectID, name: "FileCopia", repository: "filecopia/dms" },
@@ -147,6 +156,9 @@ export function createWorkMapBudgetFixture(): ControlPlaneSnapshotV1 {
     nodes.push({
       id: ticket.id,
       kind: "shadow_ticket",
+      projectID,
+      parentID: projectID,
+      updatedAt: ticket.observedAt,
       label: ticket.identifier,
       title: ticket.title,
       details: {
@@ -172,12 +184,12 @@ export function createWorkMapBudgetFixture(): ControlPlaneSnapshotV1 {
     const stage = RUN_STAGES[index % RUN_STAGES.length]!;
 
     nodes.push(
-      { id: runID, kind: "task_run", label: `Synthetic task run ${index + 1}`, details: { runID, issueIdentifier: ticket.identifier, stage, outcome: "UNKNOWN" } },
-      { id: attemptID, kind: "agent_attempt", label: `Synthetic attempt ${index + 1}`, details: { attemptID, runID, stage, outcome: "UNKNOWN" } },
-      { id: gateID, kind: "gate", label: `Synthetic gate ${index + 1}`, details: { gateID, runID, name: "Synthetic acceptance gate", outcome: "UNKNOWN" } },
-      { id: artifactID, kind: "artifact", label: `Synthetic artifact ${index + 1}`, details: { artifactID, runID, kind: "synthetic_artifact", outcome: "UNKNOWN" } },
-      { id: runnerID, kind: "runner", label: `Synthetic runner ${index + 1}`, details: { runnerID, name: `fixture-runner-${index + 1}`, health: index % 3 === 0 ? "online" : index % 3 === 1 ? "busy" : "offline" } },
-      { id: inputID, kind: "human_input", label: `Synthetic human input ${index + 1}`, details: { inputID, runID, kind: "approval", status: "open", outcome: "UNKNOWN" } },
+      { id: runID, kind: "task_run", projectID, parentID: ticket.id, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:00:00.000Z`, label: `Synthetic task run ${index + 1}`, details: { runID, issueIdentifier: ticket.identifier, stage, outcome: "UNKNOWN" } },
+      { id: attemptID, kind: "agent_attempt", projectID, parentID: runID, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:01:00.000Z`, label: `Synthetic attempt ${index + 1}`, details: { attemptID, runID, stage, outcome: "UNKNOWN" } },
+      { id: gateID, kind: "gate", projectID, parentID: runID, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:02:00.000Z`, label: `Synthetic gate ${index + 1}`, details: { gateID, runID, name: "Synthetic acceptance gate", outcome: "UNKNOWN" } },
+      { id: artifactID, kind: "artifact", projectID, parentID: runID, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:03:00.000Z`, label: `Synthetic artifact ${index + 1}`, details: { artifactID, runID, kind: "synthetic_artifact", outcome: "UNKNOWN" } },
+      { id: runnerID, kind: "runner", projectID, parentID: projectID, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:04:00.000Z`, label: `Synthetic runner ${index + 1}`, details: { runnerID, name: `fixture-runner-${index + 1}`, health: index % 3 === 0 ? "online" : index % 3 === 1 ? "busy" : "offline" } },
+      { id: inputID, kind: "human_input", projectID, parentID: runID, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:05:00.000Z`, label: `Synthetic human input ${index + 1}`, details: { inputID, runID, kind: "approval", status: "open", outcome: "UNKNOWN" } },
     );
 
     edge(projectID, runID, "contains");

@@ -100,6 +100,9 @@ describe("control plane V1 read model contract", () => {
     const invalidRun: TaskRunNodeV1 = {
       id: opaqueIdentifierV1("b".repeat(64)),
       kind: "task_run",
+      projectID: opaqueIdentifierV1("d".repeat(64)),
+      parentID: opaqueIdentifierV1("d".repeat(64)),
+      updatedAt: null,
       label: "Not a real run",
       details: {
         runID: opaqueIdentifierV1("c".repeat(64)),

@@ -159,6 +159,9 @@ export type WorkMapNodeKind =
 type WorkMapNodeBase<K extends WorkMapNodeKind, D> = Readonly<{
   id: OpaqueIdentifierV1;
   kind: K;
+  projectID: OpaqueIdentifierV1;
+  parentID: OpaqueIdentifierV1 | null;
+  updatedAt: string | null;
   label?: string;
   title?: string;
   subtitle?: string;

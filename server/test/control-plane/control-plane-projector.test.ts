@@ -129,6 +129,11 @@ describe("ControlPlaneProjector", () => {
     ]);
     expect(snapshot.counters).toMatchObject({ activeTasks: null, readyForHuman: null, onlineRunners: null });
     expect(new Set(snapshot.workMap.nodes.map((node) => node.kind))).toEqual(new Set(["project", "shadow_ticket"]));
+    const project = snapshot.workMap.nodes.find(node => node.kind === "project")!;
+    expect(project).toMatchObject({ projectID: project.id, parentID: null, updatedAt: source().sourcePoll!.value.observedAt });
+    expect(snapshot.workMap.nodes.filter(node => node.kind === "shadow_ticket")).toEqual(expect.arrayContaining([
+      expect.objectContaining({ projectID: project.id, parentID: project.id, updatedAt: expect.any(String) }),
+    ]));
     expect(JSON.stringify(snapshot)).not.toMatch(/description|acceptanceCriteria|worktree|token|PRIVATE/);
   });
 
@@ -153,6 +158,7 @@ describe("ControlPlaneProjector", () => {
     expect(snapshot.freshness).toMatchObject({ complete: false, reason: "no_source_poll", sourceObservedAt: null });
     expect(snapshot.counters).toMatchObject({ shadowCandidates: null, shadowHeld: null, shadowNeedsAttention: null });
     expect(snapshot.workMap.nodes).toHaveLength(1);
+    expect(snapshot.workMap.nodes[0]).toMatchObject({ kind: "project", parentID: null, updatedAt: null });
   });
 
   it("reports zero shadow counts only when a complete source proves zero", () => {

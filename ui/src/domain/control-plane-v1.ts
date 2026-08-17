@@ -53,6 +53,9 @@ const finding = z.object({
 const projectNode = z.object({
   id: opaqueIdentifier,
   kind: z.literal("project"),
+  projectID: opaqueIdentifier,
+  parentID: opaqueIdentifier.nullable(),
+  updatedAt: timestamp.nullable(),
   label: text.optional(),
   title: text.optional(),
   subtitle: text.optional(),
@@ -65,6 +68,9 @@ const projectNode = z.object({
 const shadowTicketNode = z.object({
   id: opaqueIdentifier,
   kind: z.literal("shadow_ticket"),
+  projectID: opaqueIdentifier,
+  parentID: opaqueIdentifier.nullable(),
+  updatedAt: timestamp.nullable(),
   label: text.optional(),
   title: text.optional(),
   subtitle: text.optional(),
@@ -79,6 +85,9 @@ const shadowTicketNode = z.object({
 const taskRunNode = z.object({
   id: opaqueIdentifier,
   kind: z.literal("task_run"),
+  projectID: opaqueIdentifier,
+  parentID: opaqueIdentifier.nullable(),
+  updatedAt: timestamp.nullable(),
   label: text.optional(),
   title: text.optional(),
   subtitle: text.optional(),
@@ -92,6 +101,9 @@ const taskRunNode = z.object({
 const agentAttemptNode = z.object({
   id: opaqueIdentifier,
   kind: z.literal("agent_attempt"),
+  projectID: opaqueIdentifier,
+  parentID: opaqueIdentifier.nullable(),
+  updatedAt: timestamp.nullable(),
   label: text.optional(),
   title: text.optional(),
   subtitle: text.optional(),
@@ -105,6 +117,9 @@ const agentAttemptNode = z.object({
 const gateNode = z.object({
   id: opaqueIdentifier,
   kind: z.literal("gate"),
+  projectID: opaqueIdentifier,
+  parentID: opaqueIdentifier.nullable(),
+  updatedAt: timestamp.nullable(),
   label: text.optional(),
   title: text.optional(),
   subtitle: text.optional(),
@@ -118,6 +133,9 @@ const gateNode = z.object({
 const artifactNode = z.object({
   id: opaqueIdentifier,
   kind: z.literal("artifact"),
+  projectID: opaqueIdentifier,
+  parentID: opaqueIdentifier.nullable(),
+  updatedAt: timestamp.nullable(),
   label: text.optional(),
   title: text.optional(),
   subtitle: text.optional(),
@@ -131,6 +149,9 @@ const artifactNode = z.object({
 const runnerNode = z.object({
   id: opaqueIdentifier,
   kind: z.literal("runner"),
+  projectID: opaqueIdentifier,
+  parentID: opaqueIdentifier.nullable(),
+  updatedAt: timestamp.nullable(),
   label: text.optional(),
   title: text.optional(),
   subtitle: text.optional(),
@@ -143,6 +164,9 @@ const runnerNode = z.object({
 const humanInputNode = z.object({
   id: opaqueIdentifier,
   kind: z.literal("human_input"),
+  projectID: opaqueIdentifier,
+  parentID: opaqueIdentifier.nullable(),
+  updatedAt: timestamp.nullable(),
   label: text.optional(),
   title: text.optional(),
   subtitle: text.optional(),
@@ -275,7 +299,15 @@ const snapshotSchema = z.object({
   };
   const nodeIDSet = new Set(nodeIDs);
   const runIDs = new Set(snapshot.workMap.nodes.filter(node => node.kind === "task_run").map(node => node.id));
+  const nodesByID = new Map(snapshot.workMap.nodes.map(node => [node.id, node]));
+  const projectNodeIDs = new Set(snapshot.workMap.nodes.filter(node => node.kind === "project").map(node => node.id));
   for (const [index, node] of snapshot.workMap.nodes.entries()) {
+    if (!projectNodeIDs.has(node.projectID)) issue(["workMap", "nodes", index, "projectID"], "every node projectID must reference a project node");
+    if (node.kind === "project") {
+      if (node.id !== node.projectID || node.parentID !== null) issue(["workMap", "nodes", index], "project nodes must self-own and have no parent");
+    } else if (node.parentID === null || !nodesByID.has(node.parentID) || nodesByID.get(node.parentID)?.projectID !== node.projectID) {
+      issue(["workMap", "nodes", index, "parentID"], "nonproject nodes require an in-project parent");
+    }
     switch (node.kind) {
       case "project":
         if (node.id !== node.details.projectID || !projectIDs.includes(node.details.projectID)) issue(["workMap", "nodes", index], "project node must reference an exposed project");
@@ -307,6 +339,16 @@ const snapshotSchema = z.object({
         requireFixtureAvailability("humanInput", ["workMap", "nodes", index]);
         if (node.id !== node.details.inputID || !runIDs.has(node.details.runID)) issue(["workMap", "nodes", index], "human input must reference a task run");
         break;
+    }
+  }
+  for (const node of snapshot.workMap.nodes) {
+    const seen = new Set<string>(); let current = node;
+    while (current.parentID !== null) {
+      if (seen.has(current.id)) { issue(["workMap", "nodes"], "parent ownership cannot contain a cycle"); break; }
+      seen.add(current.id);
+      const parent = nodesByID.get(current.parentID);
+      if (!parent) break;
+      current = parent;
     }
   }
 

@@ -75,6 +75,7 @@ describe("projectWorkMap", () => {
     };
     for (const node of snapshot.nodes) {
       if (node.kind === "task_run" || node.kind === "agent_attempt") node.details.outcome = "PASS";
+      if (node.kind === "gate" || node.kind === "artifact") node.details.outcome = "PASS";
       if (node.kind === "human_input") { node.details.status = "resolved"; node.details.outcome = "PASS"; }
     }
 
@@ -101,12 +102,22 @@ describe("projectWorkMap", () => {
     const overflow = base.nodes.find(node => node.kind === "overflow_group")!;
     const expanded = projectWorkMap(snapshot.workMap, DEFAULT_WORK_MAP_FILTER, {
       requestedGroupID: overflow.id,
-      memberIDs: base.expansionMembers.get(overflow.id),
-      edgeIDs: base.expansionEdges.get(overflow.id),
     }, NOW, budget);
 
     expect(expanded.nodes.length).toBeLessThanOrEqual(budget.maxNodes);
     expect(expanded.edges.length).toBeLessThanOrEqual(budget.maxEdges);
     expect(expanded.edges.every(edge => expanded.nodeIDs.has(edge.sourceID) && expanded.nodeIDs.has(edge.targetID))).toBe(true);
+    expect(expanded.nodes.some(node => node.kind !== "overflow_group" && !base.nodeIDs.has(node.id))).toBe(true);
+    expect(expanded.nodes.some(node => node.id === overflow.id)).toBe(false);
+  });
+
+  it("uses real nullable timestamps for finite ranges and never searches opaque identifiers", () => {
+    const snapshot = createWorkMapBudgetFixture();
+    const run = snapshot.workMap.nodes.find(node => node.kind === "task_run")!;
+    run.updatedAt = null;
+    const stale = projectWorkMap(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "24h", query: run.id }, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET);
+    expect(stale.nodeIDs.has(run.id)).toBe(false);
+    const all = projectWorkMap(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all", query: run.id }, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET);
+    expect(all.nodeIDs.has(run.id)).toBe(false);
   });
 });
