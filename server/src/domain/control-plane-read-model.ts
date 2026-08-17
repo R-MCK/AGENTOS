@@ -138,7 +138,8 @@ export type ControlPlaneProjectV1 = Readonly<{
   id: OpaqueIdentifierV1;
   name: string;
   repository: string;
-  defaultBranch: string;
+  /** Null until the source has explicitly observed the repository default branch. */
+  defaultBranch: string | null;
 }>;
 
 export type RunnerAvailabilityV1 = Readonly<{

@@ -44,7 +44,6 @@ describe("projectWorkMap", () => {
   it("keeps ownership ancestors while applying intersecting status, kind, query, and entity filters", () => {
     const snapshot = createWorkMapBudgetFixture();
     const run = snapshot.workMap.nodes.find(node => node.kind === "task_run")!;
-    const ticket = snapshot.workMap.nodes.find(node => node.kind === "shadow_ticket")!;
     const project = snapshot.workMap.nodes.find(node => node.kind === "project")!;
     const filter: WorkMapFilter = {
       ...DEFAULT_WORK_MAP_FILTER,
@@ -58,7 +57,7 @@ describe("projectWorkMap", () => {
 
     const result = projectWorkMap(snapshot.workMap, filter, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET);
 
-    expect(result.nodeIDs).toEqual(new Set([project.id, ticket.id, run.id]));
+    expect(result.nodeIDs).toEqual(new Set([project.id, run.id]));
     expect(result.edges.every(edge => result.nodeIDs.has(edge.sourceID) && result.nodeIDs.has(edge.targetID))).toBe(true);
   });
 
@@ -132,13 +131,15 @@ describe("projectWorkMap", () => {
     const raw = structuredClone(createWorkMapBudgetFixture()) as unknown as Record<string, unknown>;
     const otherProjectID = "f".repeat(64);
     const projects = raw.projects as Array<Record<string, unknown>>;
-    projects.push({ id: otherProjectID, name: "Other", repository: "other/repo", defaultBranch: "main" });
+    projects.push({ id: otherProjectID, name: "Other", repository: "other/repo", defaultBranch: null });
     const map = raw.workMap as { nodes: Array<Record<string, unknown>> };
     const project = map.nodes.find(node => node.kind === "project")!;
     map.nodes.push({ ...project, id: otherProjectID, projectID: otherProjectID, parentID: null, details: { ...(project.details as Record<string, unknown>), projectID: otherProjectID, name: "Other", repository: "other/repo" } });
     const foreignTicket = map.nodes.find(node => node.kind === "shadow_ticket")!;
     foreignTicket.projectID = otherProjectID; foreignTicket.parentID = otherProjectID;
-    const moved = new Set<string>([foreignTicket.id as string]);
+    const foreignRun = map.nodes.find(node => node.kind === "task_run")!;
+    foreignRun.projectID = otherProjectID; foreignRun.parentID = otherProjectID;
+    const moved = new Set<string>([foreignTicket.id as string, foreignRun.id as string]);
     for (let changed = true; changed;) {
       changed = false;
       for (const node of map.nodes) if (moved.has(node.parentID as string) && node.projectID !== otherProjectID) { node.projectID = otherProjectID; moved.add(node.id as string); changed = true; }
@@ -247,13 +248,15 @@ describe("projectWorkMap", () => {
     const raw = structuredClone(createWorkMapBudgetFixture()) as unknown as Record<string, unknown>;
     const projectID = "f".repeat(64);
     const projects = raw.projects as Array<Record<string, unknown>>;
-    projects.push({ id: projectID, name: "Other", repository: "other/repo", defaultBranch: "main" });
+    projects.push({ id: projectID, name: "Other", repository: "other/repo", defaultBranch: null });
     const map = raw.workMap as { nodes: Array<Record<string, unknown>> };
     const originalProject = map.nodes.find(node => node.kind === "project")!;
     map.nodes.push({ ...originalProject, id: projectID, projectID, parentID: null, details: { ...(originalProject.details as Record<string, unknown>), projectID, name: "Other", repository: "other/repo" } });
     const foreignTicket = map.nodes.find(node => node.kind === "shadow_ticket")!;
     foreignTicket.projectID = projectID; foreignTicket.parentID = projectID;
-    const moved = new Set<string>([foreignTicket.id as string]);
+    const foreignRun = map.nodes.find(node => node.kind === "task_run")!;
+    foreignRun.projectID = projectID; foreignRun.parentID = projectID;
+    const moved = new Set<string>([foreignTicket.id as string, foreignRun.id as string]);
     for (let changed = true; changed;) {
       changed = false;
       for (const node of map.nodes) if (moved.has(node.parentID as string) && node.projectID !== projectID) { node.projectID = projectID; moved.add(node.id as string); changed = true; }

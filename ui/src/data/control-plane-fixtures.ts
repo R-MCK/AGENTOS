@@ -87,7 +87,7 @@ export function createShadowControlPlaneFixture(): ControlPlaneSnapshotV1 {
     },
     tickets: [shadowTicket(ticketID, 0)],
     inboxItems: [],
-    projects: [{ id: projectID, name: "FileCopia", repository: "filecopia/dms", defaultBranch: "main" }],
+    projects: [{ id: projectID, name: "FileCopia", repository: "filecopia/dms", defaultBranch: null }],
     workMap: {
       nodes: [
         {
@@ -184,7 +184,7 @@ export function createWorkMapBudgetFixture(): ControlPlaneSnapshotV1 {
     const stage = RUN_STAGES[index % RUN_STAGES.length]!;
 
     nodes.push(
-      { id: runID, kind: "task_run", projectID, parentID: ticket.id, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:00:00.000Z`, label: `Synthetic task run ${index + 1}`, details: { runID, issueIdentifier: ticket.identifier, stage, outcome: "UNKNOWN" } },
+      { id: runID, kind: "task_run", projectID, parentID: projectID, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:00:00.000Z`, label: `Synthetic task run ${index + 1}`, details: { runID, issueIdentifier: ticket.identifier, stage, outcome: "UNKNOWN" } },
       { id: attemptID, kind: "agent_attempt", projectID, parentID: runID, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:01:00.000Z`, label: `Synthetic attempt ${index + 1}`, details: { attemptID, runID, stage, outcome: "UNKNOWN" } },
       { id: gateID, kind: "gate", projectID, parentID: runID, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:02:00.000Z`, label: `Synthetic gate ${index + 1}`, details: { gateID, runID, name: "Synthetic acceptance gate", outcome: "UNKNOWN" } },
       { id: artifactID, kind: "artifact", projectID, parentID: runID, updatedAt: `2026-08-${String(1 + index % 17).padStart(2, "0")}T10:03:00.000Z`, label: `Synthetic artifact ${index + 1}`, details: { artifactID, runID, kind: "synthetic_artifact", outcome: "UNKNOWN" } },
@@ -231,7 +231,7 @@ export function createWorkMapBudgetFixture(): ControlPlaneSnapshotV1 {
     },
     tickets,
     inboxItems: [],
-    projects: [{ id: projectID, name: "FileCopia", repository: "filecopia/dms", defaultBranch: "main" }],
+    projects: [{ id: projectID, name: "FileCopia", repository: "filecopia/dms", defaultBranch: null }],
     workMap: { nodes, edges },
   });
 }

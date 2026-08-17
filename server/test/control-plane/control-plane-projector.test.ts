@@ -131,6 +131,7 @@ describe("ControlPlaneProjector", () => {
     expect(new Set(snapshot.workMap.nodes.map((node) => node.kind))).toEqual(new Set(["project", "shadow_ticket"]));
     const project = snapshot.workMap.nodes.find(node => node.kind === "project")!;
     expect(project).toMatchObject({ projectID: project.id, parentID: null, updatedAt: source().sourcePoll!.value.observedAt });
+    expect(snapshot.projects).toEqual([expect.objectContaining({ defaultBranch: null })]);
     expect(snapshot.workMap.nodes.filter(node => node.kind === "shadow_ticket")).toEqual(expect.arrayContaining([
       expect.objectContaining({ projectID: project.id, parentID: project.id, updatedAt: expect.any(String) }),
     ]));

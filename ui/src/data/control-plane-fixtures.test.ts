@@ -12,6 +12,7 @@ describe("control-plane fixtures", () => {
     const snapshot = parseControlPlaneSnapshot(createShadowControlPlaneFixture());
 
     expect(snapshot.source.kind).toBe("factory_shadow_fixture");
+    expect(snapshot.projects[0]?.defaultBranch).toBeNull();
     expect(snapshot.workMap.nodes.map(node => node.kind)).toEqual(["project", "shadow_ticket"]);
     expect(snapshot.availability).toMatchObject({
       operationalRuns: "not_implemented",

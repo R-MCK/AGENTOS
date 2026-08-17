@@ -26,7 +26,8 @@ const PROJECT: ControlPlaneProjectV1 = {
   id: PROJECT_ID,
   name: "FileCopia",
   repository: "filecopia/dms",
-  defaultBranch: "main",
+  // V1 does not observe repository branch configuration. Never infer it.
+  defaultBranch: null,
 };
 
 const CONTROLLED_FINDING_CODES = new Set(CONTROL_PLANE_FINDING_CODES);

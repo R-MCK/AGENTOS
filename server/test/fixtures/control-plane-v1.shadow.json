@@ -45,7 +45,7 @@
     "id": "0000000000000000000000000000000000000000000000000000000000000002",
     "name": "FileCopia",
     "repository": "filecopia/dms",
-    "defaultBranch": "main"
+    "defaultBranch": null
   }],
   "runners": { "availability": "not_observed", "items": [] },
   "workMap": {

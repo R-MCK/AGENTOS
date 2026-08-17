@@ -18,7 +18,9 @@ function cloneGolden(): Record<string, unknown> {
 
 describe("control-plane V1 client contract", () => {
   it("accepts the shared server golden snapshot", () => {
-    expect(parseControlPlaneSnapshot(golden).schema).toBe("agentos.control-plane");
+    const snapshot = parseControlPlaneSnapshot(golden);
+    expect(snapshot.schema).toBe("agentos.control-plane");
+    expect(snapshot.projects[0]?.defaultBranch).toBeNull();
   });
 
   it("fails closed for incompatible snapshots", () => {
@@ -73,12 +75,70 @@ describe("control-plane V1 client contract", () => {
     const crossProject = cloneGolden();
     const projectID = "d".repeat(64);
     const projects = crossProject.projects as Array<Record<string, unknown>>;
-    projects.push({ id: projectID, name: "Other", repository: "other/repo", defaultBranch: "main" });
+    projects.push({ id: projectID, name: "Other", repository: "other/repo", defaultBranch: null });
     const nodes = (crossProject.workMap as { nodes: Array<Record<string, unknown>> }).nodes;
     const firstProject = nodes[0]!;
     nodes.push({ ...firstProject, id: projectID, projectID, parentID: null, details: { ...(firstProject.details as Record<string, unknown>), projectID, name: "Other", repository: "other/repo" } });
     nodes[1] = { ...nodes[1], projectID, parentID: projectID };
     expect(parseControlPlaneSnapshot(crossProject).workMap.edges[0]?.sourceID).toBe(firstProject.id);
+  });
+
+  it("rejects cross-project ownership, disallowed parent kinds, and unrelated run ancestry", () => {
+    const budget = () => structuredClone(createWorkMapBudgetFixture()) as unknown as Record<string, unknown>;
+    const node = (snapshot: Record<string, unknown>, kind: string, index = 0) => {
+      const nodes = ((snapshot.workMap as { nodes: Array<Record<string, unknown>> }).nodes);
+      return nodes.filter(candidate => candidate.kind === kind)[index]!;
+    };
+    const setParent = (kind: string, parentKind: string) => {
+      const snapshot = budget();
+      const child = node(snapshot, kind);
+      child.parentID = node(snapshot, parentKind).id;
+      expect(() => parseControlPlaneSnapshot(snapshot)).toThrow();
+    };
+
+    const crossProject = budget();
+    const projects = crossProject.projects as Array<Record<string, unknown>>;
+    const otherProjectID = "f".repeat(64);
+    projects.push({ id: otherProjectID, name: "Other", repository: "other/repo", defaultBranch: null });
+    const nodes = (crossProject.workMap as { nodes: Array<Record<string, unknown>> }).nodes;
+    const project = node(crossProject, "project");
+    nodes.push({ ...project, id: otherProjectID, projectID: otherProjectID, parentID: null, details: { ...(project.details as Record<string, unknown>), projectID: otherProjectID, name: "Other", repository: "other/repo" } });
+    node(crossProject, "shadow_ticket").parentID = otherProjectID;
+    expect(() => parseControlPlaneSnapshot(crossProject)).toThrow();
+
+    setParent("shadow_ticket", "task_run");
+    setParent("task_run", "shadow_ticket");
+    setParent("agent_attempt", "gate");
+    setParent("gate", "artifact");
+    setParent("artifact", "gate");
+    setParent("human_input", "artifact");
+    setParent("runner", "task_run");
+
+    for (const kind of ["task_run", "agent_attempt", "gate", "artifact", "human_input"]) {
+      const unrelatedRun = budget();
+      const current = node(unrelatedRun, kind);
+      const secondRun = node(unrelatedRun, "task_run", 1);
+      current.details = { ...(current.details as Record<string, unknown>), runID: secondRun.id };
+      expect(() => parseControlPlaneSnapshot(unrelatedRun)).toThrow();
+    }
+  });
+
+  it("accepts the complete explicit ownership matrix when run ancestry matches", () => {
+    const snapshot = structuredClone(createWorkMapBudgetFixture()) as unknown as Record<string, unknown>;
+    const nodes = (snapshot.workMap as { nodes: Array<Record<string, unknown>> }).nodes;
+    const byKind = (kind: string, index = 0) => nodes.filter(node => node.kind === kind)[index]!;
+    const run = byKind("task_run");
+    const attempt = byKind("agent_attempt");
+    const nestedAttempt = byKind("agent_attempt", 1);
+    nestedAttempt.parentID = attempt.id;
+    nestedAttempt.details = { ...(nestedAttempt.details as Record<string, unknown>), runID: run.id };
+    for (const kind of ["gate", "artifact", "human_input"]) {
+      const child = byKind(kind);
+      child.parentID = attempt.id;
+      child.details = { ...(child.details as Record<string, unknown>), runID: run.id };
+    }
+
+    expect(parseControlPlaneSnapshot(snapshot).workMap.nodes).toHaveLength(250);
   });
 
   it("rejects invalid scalar values, unknown discriminants, and oversized source graphs", () => {

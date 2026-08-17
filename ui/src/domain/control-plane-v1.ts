@@ -255,7 +255,7 @@ const snapshotSchema = z.object({
     id: opaqueIdentifier,
     name: text,
     repository: text,
-    defaultBranch: text,
+    defaultBranch: text.nullable(),
   }).strict()).max(250),
   runners: z.object({
     availability: z.literal("not_observed"),
@@ -298,9 +298,19 @@ const snapshotSchema = z.object({
     if (snapshot.availability[key] !== "fixture_only") issue(path, `${key} must be fixture_only when its node kind is present`);
   };
   const nodeIDSet = new Set(nodeIDs);
-  const runIDs = new Set(snapshot.workMap.nodes.filter(node => node.kind === "task_run").map(node => node.id));
   const nodesByID = new Map(snapshot.workMap.nodes.map(node => [node.id, node]));
   const projectNodeIDs = new Set(snapshot.workMap.nodes.filter(node => node.kind === "project").map(node => node.id));
+  const parentFor = (node: (typeof snapshot.workMap.nodes)[number]) => node.parentID === null ? undefined : nodesByID.get(node.parentID);
+  const parentKindIs = (node: (typeof snapshot.workMap.nodes)[number], ...kinds: string[]) => {
+    const parent = parentFor(node);
+    return parent !== undefined && kinds.includes(parent.kind);
+  };
+  const owningRunID = (node: (typeof snapshot.workMap.nodes)[number]): string | null => {
+    const parent = parentFor(node);
+    if (parent?.kind === "task_run") return parent.details.runID;
+    if (parent?.kind === "agent_attempt") return parent.details.runID;
+    return null;
+  };
   for (const [index, node] of snapshot.workMap.nodes.entries()) {
     if (!projectNodeIDs.has(node.projectID)) issue(["workMap", "nodes", index, "projectID"], "every node projectID must reference a project node");
     if (node.kind === "project") {
@@ -314,30 +324,37 @@ const snapshotSchema = z.object({
         break;
       case "shadow_ticket":
         if (node.id !== node.details.ticketID || !ticketIDs.includes(node.details.ticketID)) issue(["workMap", "nodes", index], "shadow ticket node must reference an exposed ticket");
+        if (!parentKindIs(node, "project")) issue(["workMap", "nodes", index, "parentID"], "shadow ticket parent must be its project");
         break;
       case "task_run":
         requireFixtureAvailability("operationalRuns", ["workMap", "nodes", index]);
         if (node.id !== node.details.runID) issue(["workMap", "nodes", index], "task run node ID must equal details.runID");
+        if (!parentKindIs(node, "project")) issue(["workMap", "nodes", index, "parentID"], "task run parent must be its project");
         break;
       case "agent_attempt":
         requireFixtureAvailability("attempts", ["workMap", "nodes", index]);
-        if (node.id !== node.details.attemptID || !runIDs.has(node.details.runID)) issue(["workMap", "nodes", index], "agent attempt must reference a task run");
+        if (node.id !== node.details.attemptID || node.details.runID !== owningRunID(node)) issue(["workMap", "nodes", index], "agent attempt must own the parent run ancestry");
+        if (!parentKindIs(node, "task_run", "agent_attempt")) issue(["workMap", "nodes", index, "parentID"], "agent attempt parent must be a task run or agent attempt");
         break;
       case "gate":
         requireFixtureAvailability("evidence", ["workMap", "nodes", index]);
-        if (node.id !== node.details.gateID || !runIDs.has(node.details.runID)) issue(["workMap", "nodes", index], "gate must reference a task run");
+        if (node.id !== node.details.gateID || node.details.runID !== owningRunID(node)) issue(["workMap", "nodes", index], "gate must own the parent run ancestry");
+        if (!parentKindIs(node, "task_run", "agent_attempt")) issue(["workMap", "nodes", index, "parentID"], "gate parent must be a task run or agent attempt");
         break;
       case "artifact":
         requireFixtureAvailability("artifacts", ["workMap", "nodes", index]);
-        if (node.id !== node.details.artifactID || !runIDs.has(node.details.runID)) issue(["workMap", "nodes", index], "artifact must reference a task run");
+        if (node.id !== node.details.artifactID || node.details.runID !== owningRunID(node)) issue(["workMap", "nodes", index], "artifact must own the parent run ancestry");
+        if (!parentKindIs(node, "task_run", "agent_attempt")) issue(["workMap", "nodes", index, "parentID"], "artifact parent must be a task run or agent attempt");
         break;
       case "runner":
         requireFixtureAvailability("runners", ["workMap", "nodes", index]);
         if (node.id !== node.details.runnerID) issue(["workMap", "nodes", index], "runner node ID must equal details.runnerID");
+        if (!parentKindIs(node, "project")) issue(["workMap", "nodes", index, "parentID"], "runner parent must be its project");
         break;
       case "human_input":
         requireFixtureAvailability("humanInput", ["workMap", "nodes", index]);
-        if (node.id !== node.details.inputID || !runIDs.has(node.details.runID)) issue(["workMap", "nodes", index], "human input must reference a task run");
+        if (node.id !== node.details.inputID || node.details.runID !== owningRunID(node)) issue(["workMap", "nodes", index], "human input must own the parent run ancestry");
+        if (!parentKindIs(node, "task_run", "agent_attempt")) issue(["workMap", "nodes", index, "parentID"], "human input parent must be a task run or agent attempt");
         break;
     }
   }

@@ -28,5 +28,6 @@ describe("control-plane V1 golden contract fixture", () => {
     expect(snapshot.workMap.nodes.length).toBeLessThanOrEqual(CONTROL_PLANE_SOURCE_NODE_LIMIT);
     expect(snapshot.workMap.edges.length).toBeLessThanOrEqual(CONTROL_PLANE_SOURCE_EDGE_LIMIT);
     expect(snapshot.workMap.nodes.map(node => node.kind)).toEqual(["project", "shadow_ticket"]);
+    expect(snapshot.projects).toEqual([expect.objectContaining({ defaultBranch: null })]);
   });
 });
