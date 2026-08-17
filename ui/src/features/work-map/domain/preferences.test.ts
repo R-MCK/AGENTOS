@@ -7,6 +7,18 @@ const storage = (): WorkMapStorage & { values: Map<string, string> } => {
 };
 
 describe("Work Map presentation preferences", () => {
+  it("migrates an otherwise-valid legacy v1 filter by adding null scope fields", () => {
+    const target = storage();
+    target.values.set(WORK_MAP_PREFERENCES_KEY, '{"version":1,"filter":{"timeRange":"7d","query":"release","statuses":["blocked","waiting"],"kinds":["task_run","gate"]},"constellationViewport":{"offset":{"x":20,"y":-5},"scale":1.25},"projectViewports":{"project::a":{"offset":{"x":3,"y":4},"scale":1}},"pins":{"project-a::task-a":{"x":420,"y":180}}}');
+
+    expect(loadWorkMapPreferences(target)).toEqual({
+      filter: { timeRange: "7d", query: "release", statuses: ["blocked", "waiting"], kinds: ["task_run", "gate"], projectID: null, taskID: null, agentID: null, runnerID: null, gateID: null },
+      constellationViewport: { offset: { x: 20, y: -5 }, scale: 1.25 },
+      projectViewports: { "project::a": { offset: { x: 3, y: 4 }, scale: 1 } },
+      pins: { "project-a::task-a": { x: 420, y: 180 } },
+    });
+  });
+
   it("round-trips only versioned presentation fields", () => {
     const target = storage();
     const preferences = { ...DEFAULT_WORK_MAP_PRESENTATION_PREFERENCES, filter: { ...DEFAULT_WORK_MAP_PRESENTATION_PREFERENCES.filter, query: "release", statuses: ["blocked"] as const, projectID: "project-a", taskID: "task-a", agentID: "agent-a", runnerID: "runner-a", gateID: "gate-a" }, constellationViewport: { offset: { x: 20, y: -5 }, scale: 1.25 }, projectViewports: { "project::a": { offset: { x: 3, y: 4 }, scale: 1 } }, pins: { "project-a::task-a": { x: 420, y: 180 } } };

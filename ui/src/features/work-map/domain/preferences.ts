@@ -46,7 +46,12 @@ export function saveWorkMapPreferences(storage: WorkMapStorage, preferences: Wor
 function parsePreferences(raw: unknown): WorkMapPresentationPreferences | null {
   if (!plainObject(raw) || raw.version !== PREFERENCES_VERSION || !plainObject(raw.filter) || !plainObject(raw.constellationViewport) || !plainObject(raw.projectViewports) || !plainObject(raw.pins)) return null;
   const filter = raw.filter;
-  if (!timeRanges.has(filter.timeRange as WorkMapTimeRange) || typeof filter.query !== "string" || filter.query.length > 500 || !validArray(filter.statuses, statuses) || !validArray(filter.kinds, kinds) || !nullableSafeIdentifier(filter.projectID) || !nullableSafeIdentifier(filter.taskID) || !nullableSafeIdentifier(filter.agentID) || !nullableSafeIdentifier(filter.runnerID) || !nullableSafeIdentifier(filter.gateID)) return null;
+  const projectID = legacyNullableScope(filter.projectID);
+  const taskID = legacyNullableScope(filter.taskID);
+  const agentID = legacyNullableScope(filter.agentID);
+  const runnerID = legacyNullableScope(filter.runnerID);
+  const gateID = legacyNullableScope(filter.gateID);
+  if (!timeRanges.has(filter.timeRange as WorkMapTimeRange) || typeof filter.query !== "string" || filter.query.length > 500 || !validArray(filter.statuses, statuses) || !validArray(filter.kinds, kinds) || projectID === undefined || taskID === undefined || agentID === undefined || runnerID === undefined || gateID === undefined) return null;
   const constellationViewport = parseViewport(raw.constellationViewport);
   if (!constellationViewport) return null;
   const projectViewports: Record<string, WorkMapViewport> = {};
@@ -64,7 +69,13 @@ function parsePreferences(raw: unknown): WorkMapPresentationPreferences | null {
     if (!isFinitePoint(safePoint)) return null;
     pins[pinKey] = safePoint;
   }
-  return { filter: { timeRange: filter.timeRange as WorkMapTimeRange, query: filter.query, statuses: [...filter.statuses] as WorkMapNodeStatus[], kinds: [...filter.kinds] as WorkMapNodeKind[], projectID: filter.projectID, taskID: filter.taskID, agentID: filter.agentID, runnerID: filter.runnerID, gateID: filter.gateID }, constellationViewport, projectViewports, pins };
+  return { filter: { timeRange: filter.timeRange as WorkMapTimeRange, query: filter.query, statuses: [...filter.statuses] as WorkMapNodeStatus[], kinds: [...filter.kinds] as WorkMapNodeKind[], projectID, taskID, agentID, runnerID, gateID }, constellationViewport, projectViewports, pins };
+}
+
+/** Missing scope fields are the exact original v1 wire shape; supplied malformed values remain invalid. */
+function legacyNullableScope(value: unknown): string | null | undefined {
+  if (value === undefined) return null;
+  return nullableSafeIdentifier(value) ? value : undefined;
 }
 
 function validArray<T extends string>(value: unknown, allowed: ReadonlySet<T>): value is readonly T[] {
