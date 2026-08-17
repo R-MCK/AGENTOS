@@ -235,8 +235,14 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
 
   const preferences = useBrowserPreferences(options.matchMedia)
   const snapshot = currentSession.snapshot
-  const baseProjection = useMemo(() => snapshot ? projectWorkMap(snapshot.workMap, filter, { requestedGroupID: null }, nowRef.current(), budget) : emptyProjection, [snapshot, filter, budget])
-  const projection = useMemo(() => snapshot ? projectWorkMap(snapshot.workMap, filter, expansion, nowRef.current(), budget) : emptyProjection, [snapshot, filter, expansion, budget])
+  const sceneFilter = useMemo(() => {
+    if (!snapshot || scene.kind === "constellation") return filter
+    const project = snapshot.workMap.nodes.find(node => node.id === scene.projectNodeID && node.kind === "project")
+    if (!project || (filter.projectID !== null && filter.projectID !== project.projectID)) return null
+    return { ...filter, projectID: project.projectID }
+  }, [filter, scene, snapshot])
+  const baseProjection = useMemo(() => snapshot && sceneFilter ? projectWorkMap(snapshot.workMap, sceneFilter, { requestedGroupID: null }, nowRef.current(), budget) : emptyProjection, [budget, sceneFilter, snapshot])
+  const projection = useMemo(() => snapshot && sceneFilter ? projectWorkMap(snapshot.workMap, sceneFilter, expansion, nowRef.current(), budget) : emptyProjection, [budget, expansion, sceneFilter, snapshot])
   const [layout, setLayout] = useState<WorkMapLayout>(() => ({ positions: {}, pinnedNodeIDs: new Set() }))
 
   useEffect(() => {
@@ -292,7 +298,8 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
     if (keyboardFocusedNodeID && !ids.has(keyboardFocusedNodeID)) setKeyboardFocusedNodeID(null)
     if (localFocusNodeID && !ids.has(localFocusNodeID)) setLocalFocusNodeID(null)
     if (followedNodeID && !ids.has(followedNodeID)) setFollowedNodeID(null)
-    if (scene.kind === "project" && !ids.has(scene.projectNodeID)) {
+    const focusedProjectStillExists = scene.kind !== "project" || snapshot?.workMap.nodes.some(node => node.id === scene.projectNodeID && node.kind === "project")
+    if (scene.kind === "project" && !focusedProjectStillExists) {
       setScene({ kind: "constellation" })
       setViewportState(constellationViewport)
       setExpansion({ requestedGroupID: null })
@@ -300,7 +307,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
       setLocalFocusNodeID(null)
       setFollowedNodeID(null)
     }
-  }, [constellationViewport, followedNodeID, keyboardFocusedNodeID, localFocusNodeID, projection.nodeIDs, scene, selectedNodeID])
+  }, [constellationViewport, followedNodeID, keyboardFocusedNodeID, localFocusNodeID, projection.nodeIDs, scene, selectedNodeID, snapshot])
 
   useEffect(() => {
     saveWorkMapPreferences(storage, toPreferences(filter, constellationViewport, projectViewports, pins))

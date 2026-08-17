@@ -35,6 +35,37 @@ async function loadedController(snapshot = createShadowControlPlaneFixture(), bu
 }
 
 describe("useWorkMapController", () => {
+  it("scopes project focus before budgeting so foreign work cannot starve the selected project", async () => {
+    const raw = structuredClone(createWorkMapBudgetFixture()) as unknown as {
+      projects: Array<Record<string, unknown>>
+      workMap: { nodes: Array<Record<string, unknown>>; edges: Array<Record<string, unknown>> }
+    }
+    const targetProject = raw.workMap.nodes.find(node => node.kind === "project")!
+    const targetRun = raw.workMap.nodes.find(node => node.kind === "task_run")!
+    const foreignProjectID = "f".repeat(64)
+    raw.projects.push({ id: foreignProjectID, name: "Foreign project", repository: "foreign/repo", defaultBranch: null })
+    raw.workMap.nodes.push({ ...targetProject, id: foreignProjectID, projectID: foreignProjectID, parentID: null, label: "Foreign project", title: "Foreign project", details: { ...(targetProject.details as Record<string, unknown>), projectID: foreignProjectID, name: "Foreign project", repository: "foreign/repo" } })
+    for (let index = 0; index < 251; index++) {
+      const id = `${"e".repeat(60)}${index.toString(16).padStart(4, "0")}`
+      raw.workMap.nodes.push({ ...targetRun, id, projectID: foreignProjectID, parentID: foreignProjectID, label: `Foreign blocked work ${index + 1}`, title: `Foreign blocked work ${index + 1}`, details: { ...(targetRun.details as Record<string, unknown>), runID: id, stage: "needs_attention", outcome: "UNKNOWN" } })
+    }
+    const snapshot = parseControlPlaneSnapshot(raw)
+    const { result } = await loadedController(snapshot)
+    act(() => result.current.updateFilter({ timeRange: "all" }))
+    const selectedProject = result.current.projection.nodes.find(node => node.id === targetProject.id)!
+
+    act(() => result.current.focusProject(selectedProject.id))
+
+    expect(result.current.scene).toEqual({ kind: "project", projectNodeID: targetProject.id })
+    expect(result.current.projection.nodes).toHaveLength(250)
+    expect(result.current.projection.nodes.every(node => node.projectID === targetProject.projectID)).toBe(true)
+    expect(result.current.projection.nodes.some(node => node.kind === "overflow_group")).toBe(false)
+
+    act(() => result.current.updateFilter({ projectID: foreignProjectID }))
+    expect(result.current.scene).toEqual({ kind: "project", projectNodeID: targetProject.id })
+    expect(result.current.projection.nodes).toHaveLength(0)
+  })
+
   it("starts in a constellation and focuses projects then local graph selection", async () => {
     const { result } = await loadedController()
     const project = result.current.projection.nodes.find(node => node.kind === "project")!

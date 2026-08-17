@@ -1,0 +1,81 @@
+import { act, render, renderHook, screen } from "@testing-library/react"
+import { userEvent } from "@testing-library/user-event"
+import { describe, expect, it, vi } from "vitest"
+
+import { createWorkMapBudgetFixture } from "@/data/control-plane-fixtures"
+import { parseControlPlaneEventPage } from "@/domain/control-plane-v1"
+import { ControlPlaneSession } from "@/repositories/control-plane-session"
+import { useWorkMapController } from "../use-work-map-controller"
+import { WorkMapControls } from "./WorkMapControls"
+
+const NOW = new Date("2026-08-17T12:00:00.000Z")
+
+function storage() {
+  const values = new Map<string, string>()
+  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) }
+}
+
+async function controls() {
+  const fixture = createWorkMapBudgetFixture()
+  const session = new ControlPlaneSession({
+    loadSnapshot: vi.fn(async () => fixture),
+    events: vi.fn(async after => parseControlPlaneEventPage({ schema: "agentos.control-plane.events", version: 1, after, nextAfter: after, events: [], hasMore: false, gapDetected: false, reconnectRequired: false })),
+  })
+  await session.load()
+  const hook = renderHook(() => useWorkMapController({ session, storage: storage(), now: () => NOW }))
+  act(() => hook.result.current.updateFilter({ timeRange: "all" }))
+  const view = render(<WorkMapControls controller={hook.result.current} />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole("button", { name: "Filters" }))
+  return { ...hook, ...view, fixture, refresh: () => view.rerender(<WorkMapControls controller={hook.result.current} />), user }
+}
+
+describe("WorkMapControls", () => {
+  it("applies status and type checkbox filters by keyboard and shows their active state", async () => {
+    const { refresh, result, user } = await controls()
+    const unknown = screen.getByLabelText("Unknown")
+    unknown.focus()
+    await user.keyboard(" ")
+    expect(result.current.filter.statuses).toEqual(new Set(["unknown"]))
+    refresh()
+    expect(screen.getByRole("button", { name: "Filters (1)" })).toHaveAttribute("aria-expanded", "true")
+
+    await user.click(screen.getByLabelText("Task runs"))
+    expect(result.current.filter.kinds).toEqual(new Set(["task_run"]))
+    refresh()
+    expect(screen.getByRole("button", { name: "Filters (2)" })).toHaveAttribute("aria-expanded", "true")
+  })
+
+  it.each([
+    ["Project", "projectID"],
+    ["Task", "taskID"],
+    ["Agent", "agentID"],
+    ["Runner", "runnerID"],
+    ["Gate", "gateID"],
+  ] as const)("selects an applicable %s without exposing an opaque identifier", async (label, key) => {
+    const { result, user } = await controls()
+    const select = screen.getByLabelText(label) as HTMLSelectElement
+    const option = [...select.options].find(candidate => candidate.value !== "")!
+
+    expect(option.textContent).not.toMatch(/^[a-f0-9]{32,}$/i)
+    await user.selectOptions(select, option.value)
+    expect(result.current.filter[key]).toBe(option.value)
+  })
+
+  it("clears an active intersection without retaining hidden entity choices", async () => {
+    const { refresh, result, user } = await controls()
+    const task = screen.getByLabelText("Task") as HTMLSelectElement
+    const taskOption = [...task.options].find(option => option.value !== "")!
+    await user.selectOptions(task, taskOption.value)
+    refresh()
+    await user.click(screen.getByLabelText("Needs attention"))
+    expect(result.current.filter.statuses).toEqual(new Set(["blocked"]))
+    expect(result.current.hasActiveFilters).toBe(true)
+    refresh()
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }))
+    expect(result.current.filter).toMatchObject({ timeRange: "live", projectID: null, taskID: null, agentID: null, runnerID: null, gateID: null })
+    expect(result.current.filter.statuses).toEqual(new Set())
+    expect(result.current.filter.kinds).toEqual(new Set())
+  })
+})

@@ -13,7 +13,9 @@ import "./work-map.css"
 export function WorkMapView({ controller }: { controller: WorkMapController }) {
   const scene = controller.scene
   const aggregate = controller.expansion.requestedGroupID ? controller.projection.nodes.find(node => node.id === controller.expansion.requestedGroupID) : null
-  const focusedProject = scene.kind === "project" ? controller.projection.nodes.find(node => node.id === scene.projectNodeID) : null
+  const focusedProject = scene.kind === "project"
+    ? controller.projection.nodes.find(node => node.id === scene.projectNodeID) ?? controller.sessionState.snapshot?.workMap.nodes.find(node => node.id === scene.projectNodeID && node.kind === "project")
+    : null
   const empty = !controller.renderedProjection.nodes.length
   const unavailable = controller.status.code === "failed"
   const loadingWithoutSnapshot = controller.status.code === "loading" && controller.sessionState.snapshot === null
