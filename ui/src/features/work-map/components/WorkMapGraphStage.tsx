@@ -1,20 +1,137 @@
-import { normaliseViewport } from "../domain/geometry"
+import { useCallback, useRef } from "react"
+import type React from "react"
+
+import { classifyDrag, normaliseViewport, scenePointFromClient, type WorkMapPoint } from "../domain/geometry"
+import { releaseVelocity, resolveDrag, springPosition } from "../domain/physics"
+import { keyboardDestination } from "../domain/navigation"
 import type { WorkMapController } from "../use-work-map-controller"
 import { WorkMapCanvas } from "./WorkMapCanvas"
 import { WorkMapNodeButton } from "./WorkMapNodeButton"
 
 /** The sole rendered coordinate space: canvas paths and semantic node buttons share this stage. */
 export function WorkMapGraphStage({ controller }: { controller: WorkMapController }) {
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const gesture = useRef<null | {
+    pointerID: number
+    kind: "pan" | "drag"
+    nodeID: string | null
+    startClient: WorkMapPoint
+    startScene: WorkMapPoint
+    startViewport: typeof controller.viewport
+    startPositions: typeof controller.layout.positions
+    lastClient: WorkMapPoint
+    dragged: boolean
+  }>(null)
+  const suppressClickForNode = useRef<string | null>(null)
   const viewport = normaliseViewport(controller.viewport)
   const projection = controller.renderedProjection
+
+  // The layout origin is the visual centre of the viewport. Browser events are
+  // client coordinates; converting to this origin here is the only DOM-space
+  // adjustment before geometry converts screen movement to scene coordinates.
+  const pointAt = useCallback((clientX: number, clientY: number): WorkMapPoint => {
+    const rect = viewportRef.current?.getBoundingClientRect()
+    if (!rect) return { x: clientX, y: clientY }
+    return { x: clientX - rect.left - rect.width / 2, y: clientY - rect.top - rect.height / 2 }
+  }, [])
+  const focusNode = useCallback((nodeID: string) => {
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-work-map-node-id="${nodeID.replaceAll('"', '\\"')}"]`)?.focus())
+  }, [])
+  const finishGesture = useCallback((event: React.PointerEvent<HTMLElement>) => {
+    const active = gesture.current
+    if (!active || active.pointerID !== event.pointerId) return false
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+    gesture.current = null
+    if (active.kind === "drag" && active.dragged) suppressClickForNode.current = active.nodeID
+    if (active.kind === "drag" && active.nodeID && active.dragged) {
+      const translation = { x: active.lastClient.x - active.startClient.x, y: active.lastClient.y - active.startClient.y }
+      const velocity = releaseVelocity(translation, { x: event.clientX - active.startClient.x, y: event.clientY - active.startClient.y })
+      if (!controller.preferences.reducedMotion) {
+        const current = controller.layout.positions[active.nodeID]
+        const target = current ? { x: current.x + velocity.x, y: current.y + velocity.y } : null
+        if (current && target) controller.checkpointLayout({ ...controller.layout.positions, [active.nodeID]: springPosition(current, target, velocity, 0.35) })
+      }
+    }
+    return active.dragged
+  }, [controller])
+  const onNodePointerDown = useCallback((nodeID: string, event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return
+    const client = pointAt(event.clientX, event.clientY)
+    const startScene = scenePointFromClient(client, controller.viewport)
+    gesture.current = { pointerID: event.pointerId, kind: "drag", nodeID, startClient: client, startScene, startViewport: controller.viewport, startPositions: controller.layout.positions, lastClient: client, dragged: false }
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }, [controller.layout.positions, controller.viewport, pointAt])
+  const onPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || (event.target as Element).closest("[data-work-map-node-id]")) return
+    const client = pointAt(event.clientX, event.clientY)
+    gesture.current = { pointerID: event.pointerId, kind: "pan", nodeID: null, startClient: client, startScene: scenePointFromClient(client, controller.viewport), startViewport: controller.viewport, startPositions: controller.layout.positions, lastClient: client, dragged: false }
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }, [controller.layout.positions, controller.viewport, pointAt])
+  const onPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement | HTMLButtonElement>) => {
+    const active = gesture.current
+    if (!active || active.pointerID !== event.pointerId) return
+    const client = pointAt(event.clientX, event.clientY)
+    const screenTranslation = { x: client.x - active.startClient.x, y: client.y - active.startClient.y }
+    if (!active.dragged && classifyDrag(screenTranslation) === "click") return
+    active.dragged = true
+    active.lastClient = client
+    event.preventDefault()
+    if (active.kind === "pan") {
+      controller.setViewport({ offset: { x: active.startViewport.offset.x + screenTranslation.x, y: active.startViewport.offset.y + screenTranslation.y }, scale: active.startViewport.scale })
+      return
+    }
+    if (!active.nodeID) return
+    const currentScene = scenePointFromClient(client, active.startViewport)
+    const startPosition = active.startPositions[active.nodeID]
+    if (!startPosition) return
+    const target = { x: startPosition.x + currentScene.x - active.startScene.x, y: startPosition.y + currentScene.y - active.startScene.y }
+    const resolved = resolveDrag({ draggedID: active.nodeID, target, layout: { positions: active.startPositions, pinnedNodeIDs: controller.layout.pinnedNodeIDs }, edges: projection.edges, visibleNodeIDs: projection.nodeIDs, taskAnchorIDs: new Set(projection.nodes.filter(node => node.kind === "task_run").map(node => node.id)) })
+    controller.checkpointLayout(resolved.positions)
+  }, [controller, pointAt, projection.edges, projection.nodeIDs, projection.nodes])
+  const onPointerUp = useCallback((event: React.PointerEvent<HTMLDivElement | HTMLButtonElement>) => {
+    const didDrag = finishGesture(event)
+    if (didDrag) event.preventDefault()
+  }, [finishGesture])
+  const onWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    controller.zoomViewport(Math.exp(-event.deltaY * 0.001), pointAt(event.clientX, event.clientY))
+  }, [controller, pointAt])
+  const onNodeClick = useCallback((nodeID: string, event: React.MouseEvent<HTMLButtonElement>) => {
+    // Browsers dispatch click after pointerup; a completed drag must not select.
+    if (suppressClickForNode.current === nodeID) {
+      suppressClickForNode.current = null
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+    controller.select(nodeID)
+  }, [controller])
+  const onNodeKeyDown = useCallback((nodeID: string, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === " ") { event.preventDefault(); controller.select(nodeID); controller.focus(nodeID); return }
+    if (event.key === "Enter") { event.preventDefault(); controller.select(nodeID); return }
+    const direction = event.key === "ArrowUp" ? "up" : event.key === "ArrowDown" ? "down" : event.key === "ArrowLeft" ? "left" : event.key === "ArrowRight" ? "right" : null
+    if (!direction) return
+    event.preventDefault()
+    const destination = controller.keyboardFocusedNodeID ? keyboardDestination(controller.keyboardFocusedNodeID, direction, controller.layout.positions, projection.edges) : null
+    controller.stopFollowing()
+    if (controller.moveSelection(direction) && destination) {
+      focusNode(destination)
+    }
+  }, [controller, focusNode, projection.edges])
+  const onKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape") return
+    const restoreNodeID = controller.scene.kind === "project" ? controller.scene.projectNodeID : controller.keyboardFocusedNodeID
+    controller.handleEscape()
+    if (restoreNodeID) focusNode(restoreNodeID)
+  }, [controller, focusNode])
   return (
-    <div className="work-map-viewport">
+    <div ref={viewportRef} className="work-map-viewport" onKeyDown={onKeyDown} onPointerCancel={onPointerUp} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onWheel={onWheel}>
       <div className="work-map-stage" data-testid="work-map-stage" style={{ transform: `translate(${viewport.offset.x}px, ${viewport.offset.y}px) scale(${viewport.scale})` }}>
         <WorkMapCanvas edges={projection.edges} positions={controller.layout.positions} />
         {projection.nodes.map(node => {
           const position = controller.layout.positions[node.id]
           const projectName = projection.nodes.find(candidate => candidate.kind === "project" && candidate.projectID === node.projectID)?.title ?? node.projectID
-          return position ? <WorkMapNodeButton key={node.id} keyboardFocused={controller.keyboardFocusedNodeID === node.id} node={node} onFocus={controller.establishKeyboardFocus} onSelect={controller.select} position={position} projectName={projectName} selected={controller.selectedNodeID === node.id} /> : null
+          return position ? <WorkMapNodeButton key={node.id} keyboardFocused={controller.keyboardFocusedNodeID === node.id} node={node} onContextFocus={controller.focus} onFocus={controller.establishKeyboardFocus} onInspect={controller.select} onKeyDown={onNodeKeyDown} onNodeClick={onNodeClick} onPin={controller.pin} onPointerDown={onNodePointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onUnpin={controller.unpin} pinned={controller.layout.pinnedNodeIDs.has(node.id)} position={position} projectName={projectName} selected={controller.selectedNodeID === node.id} /> : null
         })}
       </div>
     </div>
