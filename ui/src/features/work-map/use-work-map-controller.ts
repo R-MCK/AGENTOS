@@ -419,12 +419,17 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
       setLayoutStatus("paused")
       return
     }
+    const pinnedUpdates = Object.fromEntries(projection.nodes.flatMap(node => {
+      const point = positions[node.id]
+      return layout.pinnedNodeIDs.has(node.id) && point ? [[pinKey(node), point] as const] : []
+    }))
+    if (Object.keys(pinnedUpdates).length > 0) setPins(current => ({ ...current, ...pinnedUpdates }))
     const next: WorkMapLayout = { positions, pinnedNodeIDs: layout.pinnedNodeIDs }
     checkpoints.current[sceneKey(scene)] = positions
     lastFinite.current = next
     setLayout(next)
     setLayoutStatus("ready")
-  }, [layout.pinnedNodeIDs, scene])
+  }, [layout.pinnedNodeIDs, projection.nodes, scene])
   const resetLayout = useCallback(() => {
     const visibleProjectIDs = new Set(projection.nodes.map(node => node.projectID))
     setPins(current => Object.fromEntries(Object.entries(current).filter(([key]) => ![...visibleProjectIDs].some(projectID => key.startsWith(`${projectID}::`)))))

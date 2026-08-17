@@ -4,11 +4,12 @@ import { describe, expect, it, vi } from "vitest"
 import { createShadowControlPlaneFixture, createWorkMapBudgetFixture } from "@/data/control-plane-fixtures"
 import { parseControlPlaneEventPage, parseControlPlaneSnapshot } from "@/domain/control-plane-v1"
 import { ControlPlaneSession } from "@/repositories/control-plane-session"
+import { WORK_MAP_PREFERENCES_KEY } from "./domain/preferences"
 import { useWorkMapController } from "./use-work-map-controller"
 
 function storage() {
   const values = new Map<string, string>()
-  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) }
+  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value), values }
 }
 
 function snapshotAt(sequence: number) {
@@ -95,6 +96,25 @@ describe("useWorkMapController", () => {
     expect(result.current.followedNodeID).toBeNull()
     expect(result.current.layout.pinnedNodeIDs).toContain(project.id)
     expect(result.current.layout.positions[project.id]).toEqual({ x: 41, y: 42 })
+  })
+
+  it("persists finite pinned checkpoints across a confirmed-session rebuild", async () => {
+    const controlPlane = session()
+    await controlPlane.load()
+    const preferences = storage()
+    const { result, unmount } = renderHook(() => useWorkMapController({ session: controlPlane, storage: preferences }))
+    const project = result.current.projection.nodes.find(node => node.kind === "project")!
+    const moved = { x: 141, y: 242 }
+    act(() => result.current.pin(project.id))
+    act(() => result.current.checkpointLayout({ ...result.current.layout.positions, [project.id]: moved }))
+    await act(async () => result.current.retry())
+
+    expect(result.current.layout.positions[project.id]).toEqual(moved)
+    expect(JSON.parse(preferences.values.get(WORK_MAP_PREFERENCES_KEY)!).pins[`${project.projectID}::${project.id}`]).toEqual(moved)
+    unmount()
+
+    const rebuilt = renderHook(() => useWorkMapController({ session: controlPlane, storage: preferences }))
+    expect(rebuilt.result.current.layout.positions[project.id]).toEqual(moved)
   })
 
   it("clears an expanded aggregate that is no longer available in the base projection", async () => {
