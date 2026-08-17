@@ -21,32 +21,35 @@ constellation shows cross-project handoffs; double-click a project to open its
 focused graph. Click a node to open its inspector, double-click to focus its
 local graph, and drag to explore connected work. Node positions can be pinned
 locally and reset with confirmation. Drag the background to pan, use the zoom
-buttons or scroll wheel to zoom, and use the time, entity, status, history, and
-search controls to narrow the graph.
+buttons or scroll wheel to zoom, and use the time, history, and search controls
+where available to narrow the graph. Status, kind, project, and entity filters
+are not implemented in this preview.
 
-Keyboard navigation follows the visible graph: Tab moves through nodes, the
-arrow keys choose a connected node in that direction, Return selects, Space
-focuses the selected subgraph, and Escape exits follow mode, local focus, then
-project focus. Node accessibility labels include type, title, status, and
-project; the inspector presents incoming and outgoing relationships as text.
+Browser QA passed Tab/Arrow navigation and Escape; Return/Space remained
+inconclusive. Node accessibility labels include type, title, status, and
+project in the browser inspector, while native packaged AX exposed outgoing
+relationship entries but not graph-node buttons. Status, kind, project, and
+entity UI filters were absent and remain `UNKNOWN`/not implemented.
 
 The banner intentionally says **Local preview**. All Work Map interactions are
-presentation-only: selection, focus, filtering, pan, zoom, drag, pin, follow,
-and reset cannot mutate task, run, gate, approval, runner, repository, provider,
+presentation-only: selection, focus, pan, zoom, drag, pin, follow, and reset
+cannot mutate task, run, gate, approval, runner, repository, provider,
 deployment, or production state. A live snapshot/event adapter remains separate
 work after the control-plane API contract is approved.
 
 The Tauri Preview uses a runtime-validated repository fixture rather than a
 transport adapter. `factory_shadow_fixture` is its default labelled source;
 `work_map_budget_fixture` is explicitly synthetic and acceptance-only. The
-latter now has an automated fixed-time check proving a bounded projection and
-render of exactly 250 semantic node buttons and 500 canvas edges, including all
-V1 source node kinds and relationships. This automated proof is not browser,
-direct packaged-Tauri, accessibility-tree, FPS, press-latency, live canonical,
-or operational evidence; those gates remain `UNKNOWN` pending separate QA.
+fixed-time acceptance proof renders exactly 250 semantic node buttons and 500
+canvas edges, with no dangling edges and all V1 node kinds and relationships.
+The final browser and direct packaged checks are recorded in the [Tauri preview
+runbook](docs/runbooks/tauri-preview.md). Synthetic budget data is never
+operational truth; authenticated transport, live canonical records,
+distribution, deployment, provider/IAM, and production gates remain
+`UNKNOWN`.
 
-For the exact automated matrix, commands, and direct-QA hand-off placeholders,
-see the [Tauri preview runbook](docs/runbooks/tauri-preview.md).
+For the exact automated matrix, browser/package measurements, screenshots, and
+remaining UNKNOWNs, see the [Tauri preview runbook](docs/runbooks/tauri-preview.md).
 
 For local rendering diagnostics only, the app bundle also accepts
 `--work-map-performance-preview`. This loads one synthetic project containing

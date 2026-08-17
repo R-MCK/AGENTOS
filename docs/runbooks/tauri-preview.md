@@ -25,38 +25,36 @@ production evidence.
 
 ## Automated acceptance evidence — 2026-08-17
 
-Observed in the isolated `tauri-migration` worktree, based on `d709ca4`, on
-macOS/arm64 with Node.js 22.22.3, the local guarded PostgreSQL/Temporal test
-harness, Xcode at `/Applications/Xcode.app`, and no external service mutation.
-The direct Work Map acceptance test fixes time at `2026-08-17T12:00:00.000Z`.
-It proves the explicitly synthetic budget fixture projects and renders exactly
-250 semantic node buttons, 500 bounded edges, all V1 source node kinds and
-edge relationships, and one decorative non-focusable canvas. It does not
-produce operational evidence.
+Observed at the isolated `tauri-migration` head `91a64e4` on macOS/arm64,
+with no external service mutation.
+The fixed-time Work Map acceptance render uses the explicitly synthetic budget
+fixture and proves exactly 250 semantic node buttons, 500 edges, no dangling
+edges, and all V1 node kinds and relationships. Synthetic budget data is never
+operational truth. Screenshots below are observational captures, not automated
+assertions.
 
 | Gate | Status | Observed automated proof | Direct QA hand-off |
 | --- | --- | --- | --- |
-| Contract | PASS | Server unit, integration, and acceptance suites passed (134 + 42 + 2 tests); UI suite passed (112 tests). | Authenticated transport remains UNKNOWN: no client transport is enabled. |
+| Contract | PASS | Server unit, integration, and acceptance suites passed (134 + 42 + 2 tests); UI suite passed (122 tests). | Authenticated transport remains UNKNOWN: no client transport is enabled. |
 | Source-poll completeness | PASS | Included in the passing guarded server test layers above. | No live source poll was observed. |
 | Redaction | PASS | Included in the passing guarded server test layers above. | No live provider payload was observed. |
 | Event recovery | PASS | Included in the passing guarded server test layers above. | No browser or packaged recovery interaction was performed. |
-| Exact synthetic 250/500 fixture | PASS | `ui/src/features/work-map/work-map-budget.acceptance.test.tsx` passed: 250 projected/rendered semantic nodes, 500 projected edges, no dangling fixture or rendered edge. | Fixture is acceptance-only, not operational truth. |
+| Exact synthetic 250/500 fixture | PASS | Deterministic acceptance render: exactly 250 semantic node buttons and 500 edges, no dangling fixture or rendered edge, all V1 node kinds and relationships. | Fixture is acceptance-only, not operational truth. |
 | Server/full-stack suites | PASS | `npm test` 134/134; `npm run test:integration` 42/42; `npm run test:acceptance` 2/2; server typecheck and build passed. | Local harness only; no deployment/provider/IAM evidence. |
-| UI suites | PASS | `npm test` 112/112; typecheck, lint, and build passed. | Lint reported one intentional control-character-regex warning; Vite reported a >500 kB chunk advisory. |
+| UI suites | PASS | `npm test` 122/122; typecheck, lint, and build passed. | Lint and build passed. |
 | CSP/capabilities | PASS | `./script/verify_tauri_preview.sh` passed static policy assertions, locked Rust check, and app bundle verification; it retained the restrictive CSP and empty native permission surface. | Does not prove live transport or native interaction. |
 | Swift regression | PASS | Isolated `swift test` scratch build passed: 1 XCTest performance test and 123 Swift Testing tests. | Reference regression only; it does not prove React Work Map rendering. |
-| Browser `1280x800` | UNKNOWN | Not observed in this task. | Separate QA: capture the factory-shadow and budget fixture routes at exactly `1280x800`. |
-| Browser `390x844` | UNKNOWN | Not observed in this task. | Separate QA: capture the factory-shadow and budget fixture routes at exactly `390x844`. |
-| Packaged pointer/wheel/context menu | UNKNOWN | The Tauri bundle was built but not launched or interacted with. | Separate QA: direct native pointer, wheel, drag, pin/reset, and context-menu checks. |
-| Packaged keyboard/focus | UNKNOWN | Not observed in this task. | Separate QA: Tab, arrows, Return, Space, Escape, and focus restoration. |
-| Accessibility tree | UNKNOWN | Not observed in this task. | Separate QA: verify native names/actions with the accessibility inspector/VoiceOver. |
-| Reduced motion/contrast/transparency | UNKNOWN | Not observed in this task. | Separate QA: direct packaged preference checks and legibility review. |
-| FPS during 250/500 pan/drag | UNKNOWN | No packaged measurement was made. | PASS requires a fresh packaged sample averaging at least 55 FPS. |
-| Press-feedback latency | UNKNOWN | No packaged measurement was made. | PASS requires visible feedback in under 100 ms. |
+| Browser `1280x800` | PASS | Browser-client true dev session semantically rendered all six routes at exact `1280x800`, with no horizontal overflow; StrictMode factory loaded. | Screenshots are observational, not automated. |
+| Browser `390x844` | PASS | Browser-client true dev session semantically rendered all six routes at exact `390x844`, with no horizontal overflow; StrictMode factory loaded. | Screenshots are observational, not automated. |
+| Packaged pointer/wheel/context menu | PASS/PARTIAL | Direct packaged selection/inspection, pan/zoom/recenter, drag, pin/unpin, follow/stop, reset cancel/confirm passed; context menu opened with Inspect/Focus/Pin, but full activation/focus was partial. | Direct packaged evidence is observational. |
+| Packaged keyboard/focus | UNKNOWN/PARTIAL | Tab, Down, and Escape observed; ArrowDown and Space bridge unsupported; full activation/focus remains partial. | Return/Space browser results were inconclusive. |
+| Accessibility tree | UNKNOWN | Native AX exposed 60 outgoing relationship entries, not graph-node buttons; 250-node native AX remains unproven. | Native accessibility evidence is incomplete. |
+| Reduced motion/contrast/transparency | UNKNOWN | Controls were absent in the direct packaged session. | Adaptive QA remains unproven. |
+| FPS during 250/500 pan/drag | UNKNOWN | No supported measurement. | No FPS claim. |
+| Press-feedback latency | UNKNOWN | No supported measurement. | No latency claim. |
 
-`docs/assets/tauri-work-map-acceptance/` is reserved for separately observed
-direct-QA captures. This task added only its `.gitkeep`; any asset supplied by
-another task must be independently recorded by the task that observed it.
+`docs/assets/tauri-work-map-acceptance/` contains the direct-QA JPEG captures
+referenced below. They are observational evidence, not automated assertions.
 
 The automated commands observed for this matrix were:
 
@@ -80,6 +78,73 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
   swift test --disable-sandbox \
   --scratch-path /private/tmp/agentos-task15-tauri-migration-swift-build -q
 ```
+
+### Browser-client details
+
+The required `browser-client: true` dev session semantically rendered all six
+routes—Overview, Inbox, Tasks, Runners, Projects, and Work Map—at exactly
+`1280x800` and `390x844`, with no horizontal overflow. StrictMode loaded the
+factory fixture successfully.
+
+The exact Work Map observations were:
+
+- Desktop viewport `649.6x576`, SVG `650x576`; the singleton was selectable.
+  Default Live focus contained exactly project + `FIL-642` + one edge, and both
+  the edge and its endpoints intersected the viewport.
+- Mobile viewport `360.87x464`, SVG `361x464`; focused state contained two nodes
+  and one edge intersecting simultaneously, with a `358.87px` inspector.
+- Two scene drags produced translation `790,100`; the grid stayed fixed with
+  `transform: none`; recenter returned translation to `0,0`.
+- Budget desktop rendered `250` nodes/`500` edges with `45` intersecting;
+  budget mobile rendered `250` nodes/`500` edges with `35` intersecting.
+
+Browser PASS interactions: select/inspect/focus/Escape; pan, wheel and toolbar
+zoom/recenter; drag; pin/unpin; follow/stop; reset confirmation; search/time;
+Tab/Arrow navigation; and context-menu close/focus. Return/Space were
+inconclusive. Status, kind, project, and entity UI filters were absent, so
+those filters are `UNKNOWN`/not implemented.
+
+The browser captures are actual JPEGs under
+`docs/assets/tauri-work-map-acceptance/`:
+
+![Desktop Work Map](../assets/tauri-work-map-acceptance/desktop-work-map.jpg)
+![Focused desktop Work Map](../assets/tauri-work-map-acceptance/desktop-work-map-focused.jpg)
+![Mobile Work Map](../assets/tauri-work-map-acceptance/mobile-work-map.jpg)
+![Focused mobile Work Map](../assets/tauri-work-map-acceptance/mobile-work-map-focused.jpg)
+
+### Packaged Tauri details
+
+Factory-shadow and budget packages both built PASS. The target was
+`ui/src-tauri/target/release/bundle/macos/AgentOS Tauri Preview.app` with bundle
+ID `com.ryanmckay.AgentOS.TauriPreview`. The Swift bundle manifest SHA was
+unchanged before/after: `5300c47c...3734fe`.
+
+Direct packaged pointer checks passed selection/inspection, pan/zoom/recenter,
+drag, pin/unpin, follow/stop, and reset cancel/confirm. A context menu opened
+with Inspect, Focus, and Pin, but full activation/focus was partial. Tab, Down,
+and Escape were observed; ArrowDown and Space bridge support was unavailable,
+so full keyboard acceptance is `UNKNOWN`/`PARTIAL`. Fullscreen passed.
+
+Native AX exposed 60 outgoing relationship entries but not graph-node buttons,
+so the 250-node native AX gate is `UNKNOWN`. Reduced motion, contrast, and
+transparency controls were absent; direct adaptive QA is `UNKNOWN`. FPS and
+press latency have no supported measure and remain `UNKNOWN`.
+
+Representative packaged captures are actual JPEGs under
+`docs/assets/tauri-work-map-acceptance/`:
+
+![Packaged Work Map](../assets/tauri-work-map-acceptance/packaged-factory-shadow-work-map.jpeg)
+![Packaged inspector](../assets/tauri-work-map-acceptance/packaged-factory-shadow-node-inspector.jpeg)
+![Packaged budget](../assets/tauri-work-map-acceptance/packaged-work-map-budget-dense.jpeg)
+![Packaged fullscreen](../assets/tauri-work-map-acceptance/packaged-work-map-budget-fullscreen.jpeg)
+
+### Security and remaining UNKNOWNs
+
+Live network interception and compiled-framework IPC remain `UNKNOWN`.
+Authenticated transport, live canonical operational records, signing,
+notarization, updater, default cutover, merge, deploy, provider/IAM, and
+production remain `UNKNOWN` and excluded. Synthetic budget data is never
+operational truth.
 
 ## Prerequisites
 
