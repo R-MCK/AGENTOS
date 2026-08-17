@@ -14,16 +14,15 @@ CAPABILITIES_DIR="$TAURI_DIR/capabilities"
 CAPABILITY_PATH="$CAPABILITIES_DIR/default.json"
 DIST_DIR="$UI_DIR/dist"
 SCRIPT_DIR="$ROOT_DIR/script"
+POLICY_SCRIPT="$SCRIPT_DIR/verify_tauri_preview_policy.mjs"
 
 die() {
   printf 'error: %s\n' "$1" >&2
   exit 1
 }
 
-# These expressions deliberately identify executable transport/credential
-# affordances, rather than generic words such as "key" or "fetch" in fixtures,
-# comments, dependency metadata, or test-only guard spies. Source scans exclude
-# tests; artifact scans cover only the app's generated files, never node_modules.
+# Marker checks complement the AST policy checker below for names/routes that
+# should never exist in this preview. They target application outputs only.
 assert_no_match() {
   local label="$1"
   shift
@@ -57,8 +56,10 @@ command -v rustc >/dev/null 2>&1 || die "rustc is required after configuring the
 
 [[ -f "$CONFIG_PATH" ]] || die "missing Tauri config: $CONFIG_PATH"
 [[ -f "$CAPABILITY_PATH" ]] || die "missing default capability file: $CAPABILITY_PATH"
-CAPABILITY_FILES="$(find "$CAPABILITIES_DIR" -type f -name '*.json' -print | LC_ALL=C sort)"
-[[ "$CAPABILITY_FILES" == "$CAPABILITY_PATH" ]] || die "capabilities directory must contain only the allow-listed default.json"
+[[ -f "$POLICY_SCRIPT" ]] || die "missing preview policy checker: $POLICY_SCRIPT"
+printf '%s\n' '== Preview-policy regression =='
+node "$POLICY_SCRIPT" self-test
+node "$POLICY_SCRIPT" capabilities "$CAPABILITIES_DIR"
 
 printf '%s\n' '== Frontend tests =='
 (cd "$UI_DIR" && npm test)
@@ -142,10 +143,9 @@ NODE
 
 assert_no_match "Rust commands or plugins are present" --glob '*.rs' 'tauri::command|generate_handler!|invoke_handler|\.plugin\s*\(' "$TAURI_DIR/src"
 assert_no_match "native shell/filesystem/process/network capability permissions are present" --glob '*.json' '"(shell|fs|process|http|sql|notification|dialog):' "$CAPABILITIES_DIR"
-assert_no_match "preview source contains a transport call, Tauri invoke, or remote origin" --glob '*.{ts,tsx}' --glob '!*.test.*' '\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\binvoke\s*\(|__TAURI_INTERNALS__|@tauri-apps(?:/|["\x27])|https?://|wss?://' "$UI_DIR/src"
+node "$POLICY_SCRIPT" source "$UI_DIR/src"
+node "$POLICY_SCRIPT" tauri-surface "$TAURI_DIR/src" "$TAURI_DIR/Cargo.toml" "$CONFIG_PATH" "$CAPABILITIES_DIR"
 assert_no_match "preview source contains a control-plane HTTP transport marker" --glob '*.{ts,tsx}' --glob '!*.test.*' 'ApiControlPlaneRepository|HttpControlPlaneTransport|/v1/control-plane/(snapshot|events)' "$UI_DIR/src"
-assert_no_match "preview source contains an embedded credential assignment" -i --glob '*.{ts,tsx}' --glob '!*.test.*' '\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|private[_-]?key|password)\b\s*[:=]\s*[\x22\x27\x60][^\x22\x27\x60[:space:]]{8,}' "$UI_DIR/src"
-assert_no_match "preview source contains a recognizable token or private key" --glob '*.{ts,tsx}' --glob '!*.test.*' '(?:Bearer[[:space:]]+[A-Za-z0-9._~-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:^|[^[:alnum:]_])(?:ghp_|github_pat_|sk-(?:proj-)?|rk-|pk_live_|xox[baprs]-)[A-Za-z0-9_=-]{8,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)' "$UI_DIR/src"
 assert_no_match "preview source contains non-bundled navigation" --glob '*.{ts,tsx}' --glob '!*.test.*' 'BrowserRouter|window\.open|location\.(assign|replace)' "$UI_DIR/src"
 
 printf '%s\n' '== Tauri bundle build =='
@@ -153,40 +153,8 @@ printf '%s\n' '== Tauri bundle build =='
 
 [[ -d "$DIST_DIR" ]] || die "frontend build output is missing: $DIST_DIR"
 [[ -f "$DIST_DIR/index.html" ]] || die "frontend bundle index is missing: $DIST_DIR/index.html"
-# Do not reject generic framework helpers: these are concrete client transport
-# calls, Tauri APIs, or the only control-plane HTTP implementation names/routes.
-assert_no_match "built preview contains a transport call or Tauri invoke" --glob '*.{js,mjs,cjs,html,css}' '\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\binvoke\s*\(|__TAURI_INTERNALS__|@tauri-apps(?:/|["\x27])|wss?://' "$DIST_DIR"
+node "$POLICY_SCRIPT" artifact "$DIST_DIR"
 assert_no_match "built preview contains a control-plane HTTP transport marker" --glob '*.{js,mjs,cjs,html,css}' 'ApiControlPlaneRepository|HttpControlPlaneTransport|/v1/control-plane/(snapshot|events)' "$DIST_DIR"
-assert_no_match "built preview contains an embedded credential assignment" -i --glob '*.{js,mjs,cjs,html,css}' '\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|private[_-]?key|password)\b\s*[:=]\s*[\x22\x27\x60][^\x22\x27\x60[:space:]]{8,}' "$DIST_DIR"
-assert_no_match "built preview contains a recognizable token or private key" --glob '*.{js,mjs,cjs,html,css}' '(?:Bearer[[:space:]]+[A-Za-z0-9._~-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:^|[^[:alnum:]_])(?:ghp_|github_pat_|sk-(?:proj-)?|rk-|pk_live_|xox[baprs]-)[A-Za-z0-9_=-]{8,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)' "$DIST_DIR"
-node --input-type=module - "$DIST_DIR" <<'NODE'
-import fs from "node:fs";
-import path from "node:path";
-
-const distDir = process.argv[2];
-const files = fs.readdirSync(distDir, { recursive: true })
-  .filter(file => /\.(?:js|mjs|cjs|html|css)$/.test(file));
-// These are inert diagnostics/schema/namespace constants shipped by React,
-// Base UI, Zod, and SVG support. They are not executable endpoints; new origins
-// still fail closed, while the transport-call check above remains unconditional.
-const allowedVendorOriginPrefixes = [
-  "https://react.dev/errors/",
-  "https://base-ui.com/production-error",
-  "http://json-schema.org/draft-04/schema#",
-  "http://json-schema.org/draft-07/schema#",
-  "https://json-schema.org/draft/2020-12/schema",
-  "http://www.w3.org/",
-  "http://[",
-];
-for (const file of files) {
-  const contents = fs.readFileSync(path.join(distDir, file), "utf8");
-  const origins = contents.match(/https?:\/\/[^\s"'`\\]+/g) ?? [];
-  if (origins.some(origin => !allowedVendorOriginPrefixes.some(prefix => origin.startsWith(prefix)))) {
-    console.error(`error: built preview contains a non-allow-listed remote origin in ${file}`);
-    process.exit(1);
-  }
-}
-NODE
 
 if [[ "$(uname -s)" == "Darwin" ]]; then
   PREVIEW_APP="$(find "$TARGET_DIR/release/bundle" -type d -name '*.app' -print -quit)"
