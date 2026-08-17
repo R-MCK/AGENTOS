@@ -25,8 +25,10 @@ production evidence.
 
 ## Automated acceptance evidence — 2026-08-17
 
-Observed at the isolated `tauri-migration` head `91a64e4` on macOS/arm64,
-with no external service mutation.
+Browser and packaged runtime/capture evidence was observed at source head
+`91a64e4` on macOS/arm64, with no external service mutation. The visual-source
+fix was subsequently committed as `eddc5b2`; the full verifier revalidation
+exited 0 at that head. This evidence documentation commit follows both records.
 The fixed-time Work Map acceptance render uses the explicitly synthetic budget
 fixture and proves exactly 250 semantic node buttons, 500 edges, no dangling
 edges, and all V1 node kinds and relationships. Synthetic budget data is never
@@ -42,7 +44,7 @@ assertions.
 | Exact synthetic 250/500 fixture | PASS | Deterministic acceptance render: exactly 250 semantic node buttons and 500 edges, no dangling fixture or rendered edge, all V1 node kinds and relationships. | Fixture is acceptance-only, not operational truth. |
 | Server/full-stack suites | PASS | `npm test` 134/134; `npm run test:integration` 42/42; `npm run test:acceptance` 2/2; server typecheck and build passed. | Local harness only; no deployment/provider/IAM evidence. |
 | UI suites | PASS | `npm test` 122/122; typecheck, lint, and build passed. | Lint and build passed. |
-| CSP/capabilities | PASS | `./script/verify_tauri_preview.sh` passed static policy assertions, locked Rust check, and app bundle verification; it retained the restrictive CSP and empty native permission surface. | Does not prove live transport or native interaction. |
+| CSP/capabilities | PASS | At source head `eddc5b2`, `./script/verify_tauri_preview.sh` exited 0 with the policy, locked Rust, and packaged checks passing; restrictive CSP and empty native permission surface remained intact. | Does not prove live transport or native interaction. |
 | Swift regression | PASS | Isolated `swift test` scratch build passed: 1 XCTest performance test and 123 Swift Testing tests. | Reference regression only; it does not prove React Work Map rendering. |
 | Browser `1280x800` | PASS | Browser-client true dev session semantically rendered all six routes at exact `1280x800`, with no horizontal overflow; StrictMode factory loaded. | Screenshots are observational, not automated. |
 | Browser `390x844` | PASS | Browser-client true dev session semantically rendered all six routes at exact `390x844`, with no horizontal overflow; StrictMode factory loaded. | Screenshots are observational, not automated. |
@@ -86,6 +88,19 @@ routes—Overview, Inbox, Tasks, Runners, Projects, and Work Map—at exactly
 `1280x800` and `390x844`, with no horizontal overflow. StrictMode loaded the
 factory fixture successfully.
 
+The observed browser family was Brave (version `UNKNOWN`; the inventory did
+not expose a version). The exact startup commands were:
+
+```bash
+VITE_AGENTOS_FIXTURE_MODE=factory_shadow npm run dev -- --host 127.0.0.1 --port 4173
+VITE_AGENTOS_FIXTURE_MODE=work_map_budget npm run dev -- --host 127.0.0.1 --port 4174
+```
+
+The automated UI suite's JSDOM environment does not establish real viewport
+geometry. That limitation is nonblocking for these claims because the required
+direct browser-client session supplied exact-viewport, rendered route and Work
+Map geometry evidence.
+
 The exact Work Map observations were:
 
 - Desktop viewport `649.6x576`, SVG `650x576`; the singleton was selectable.
@@ -117,7 +132,8 @@ The browser captures are actual JPEGs under
 Factory-shadow and budget packages both built PASS. The target was
 `ui/src-tauri/target/release/bundle/macos/AgentOS Tauri Preview.app` with bundle
 ID `com.ryanmckay.AgentOS.TauriPreview`. The Swift bundle manifest SHA was
-unchanged before/after: `5300c47c...3734fe`.
+unchanged before/after:
+`5300c47c2ef2b1248796a2186dee7fb8d683c8c0a57ea254aa53b04eab3734fe`.
 
 Direct packaged pointer checks passed selection/inspection, pan/zoom/recenter,
 drag, pin/unpin, follow/stop, and reset cancel/confirm. A context menu opened
@@ -132,6 +148,10 @@ press latency have no supported measure and remain `UNKNOWN`.
 
 Representative packaged captures are actual JPEGs under
 `docs/assets/tauri-work-map-acceptance/`:
+
+`file` reports `1229x768` for the packaged factory-shadow overview, Work Map,
+live/restored Work Map, inspector, budget dense, and budget pointer-inspect
+captures. The packaged fullscreen capture is `1223x768`.
 
 ![Packaged Work Map](../assets/tauri-work-map-acceptance/packaged-factory-shadow-work-map.jpeg)
 ![Packaged inspector](../assets/tauri-work-map-acceptance/packaged-factory-shadow-node-inspector.jpeg)
@@ -252,7 +272,7 @@ activate any external system as part of rollback.
 
 The following are intentionally not claimed by this preview runbook:
 
-- browser visual captures at `1280x800` and `390x844`;
+- browser version (the inventory did not expose it);
 - VoiceOver/accessibility-tree and full native pointer/keyboard acceptance;
 - direct packaged adaptive-preference checks and exact performance/frame-rate/
   latency measurements;
