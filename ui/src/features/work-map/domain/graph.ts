@@ -8,8 +8,9 @@ export type WorkMapNodeStatus = "running" | "waiting" | "blocked" | "passed" | "
 export type GraphNode = Readonly<{ id: string; kind: WorkMapNodeKind; title: string; label: string; projectID: string; parentID: string | null; status: WorkMapNodeStatus; updatedAt: Date | null; runID: string | null }>;
 export type GraphEdge = Readonly<SourceWorkMapEdge>;
 export type WorkMapGraph = Readonly<{
-  nodes: readonly GraphNode[]; edges: readonly GraphEdge[]; nodesByID: ReadonlyMap<string, GraphNode>;
+  nodes: readonly GraphNode[]; edges: readonly GraphEdge[]; nodesByID: ReadonlyMap<string, GraphNode>; edgesByID: ReadonlyMap<string, GraphEdge>;
   childrenByID: ReadonlyMap<string, readonly string[]>; incomingByID: ReadonlyMap<string, readonly GraphEdge[]>; outgoingByID: ReadonlyMap<string, readonly GraphEdge[]>;
+  indexOperations: Readonly<{ nodeVisits: number; edgeVisits: number }>;
 }>;
 
 const compareIDs = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
@@ -40,8 +41,12 @@ export function createWorkMapGraph(snapshot: WorkMapSnapshot): WorkMapGraph {
   const nodes = snapshot.nodes.map(node => ({ id: node.id, kind: node.kind, title: node.title ?? node.label ?? node.id, label: node.label ?? node.title ?? node.id, projectID: node.projectID, parentID: node.parentID, status: statusFor(node), updatedAt: node.updatedAt ? new Date(node.updatedAt) : null, runID: runIDFor(node) })).sort((a, b) => compareIDs(a.id, b.id));
   const nodesByID = new Map(nodes.map(node => [node.id, node]));
   const edges = snapshot.edges.filter(edge => nodesByID.has(edge.sourceID) && nodesByID.has(edge.targetID)).slice().sort((a, b) => compareIDs(a.id, b.id));
+  const edgesByID = new Map(edges.map(edge => [edge.id, edge]));
   const children = new Map<string, string[]>(); const incoming = new Map<string, GraphEdge[]>(); const outgoing = new Map<string, GraphEdge[]>();
-  for (const node of nodes) if (node.parentID) children.set(node.parentID, [...(children.get(node.parentID) ?? []), node.id].sort(compareIDs));
-  for (const edge of edges) { outgoing.set(edge.sourceID, [...(outgoing.get(edge.sourceID) ?? []), edge]); incoming.set(edge.targetID, [...(incoming.get(edge.targetID) ?? []), edge]); }
-  return { nodes, edges, nodesByID, childrenByID: children, incomingByID: incoming, outgoingByID: outgoing };
+  for (const node of nodes) if (node.parentID) { const values = children.get(node.parentID) ?? []; values.push(node.id); children.set(node.parentID, values); }
+  for (const edge of edges) { const out = outgoing.get(edge.sourceID) ?? []; out.push(edge); outgoing.set(edge.sourceID, out); const input = incoming.get(edge.targetID) ?? []; input.push(edge); incoming.set(edge.targetID, input); }
+  for (const values of children.values()) values.sort(compareIDs);
+  for (const values of incoming.values()) values.sort((left, right) => compareIDs(left.id, right.id));
+  for (const values of outgoing.values()) values.sort((left, right) => compareIDs(left.id, right.id));
+  return { nodes, edges, nodesByID, edgesByID, childrenByID: children, incomingByID: incoming, outgoingByID: outgoing, indexOperations: { nodeVisits: snapshot.nodes.length, edgeVisits: snapshot.edges.length } };
 }

@@ -1,6 +1,8 @@
 import { createWorkMapBudgetFixture } from "@/data/control-plane-fixtures";
 import { describe, expect, it } from "vitest";
+import { createWorkMapGraph } from "./graph";
 import {
+  completedTaskRootIDs,
   DEFAULT_RENDER_BUDGET,
   DEFAULT_WORK_MAP_FILTER,
   projectWorkMap,
@@ -113,11 +115,70 @@ describe("projectWorkMap", () => {
 
   it("uses real nullable timestamps for finite ranges and never searches opaque identifiers", () => {
     const snapshot = createWorkMapBudgetFixture();
-    const run = snapshot.workMap.nodes.find(node => node.kind === "task_run")!;
-    run.updatedAt = null;
-    const stale = projectWorkMap(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "24h", query: run.id }, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET);
-    expect(stale.nodeIDs.has(run.id)).toBe(false);
-    const all = projectWorkMap(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all", query: run.id }, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET);
-    expect(all.nodeIDs.has(run.id)).toBe(false);
+    const runs = snapshot.workMap.nodes.filter(node => node.kind === "task_run");
+    const [fresh, weekOld, monthOld, unknownTime] = runs;
+    for (const [node, updatedAt] of [[fresh, "2026-08-17T01:00:00.000Z"], [weekOld, "2026-08-12T01:00:00.000Z"], [monthOld, "2026-07-25T01:00:00.000Z"], [unknownTime, null]] as const) {
+      node!.label = "Time filter target"; node!.title = "Time filter target"; node!.updatedAt = updatedAt;
+    }
+    const within = (timeRange: WorkMapFilter["timeRange"]) => projectWorkMap(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange, query: "Time filter target" }, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET).nodeIDs;
+    expect(within("24h")).toContain(fresh!.id);
+    expect(within("24h")).not.toContain(weekOld!.id);
+    expect(within("7d")).toContain(weekOld!.id);
+    expect(within("7d")).not.toContain(monthOld!.id);
+    expect(within("30d")).toContain(monthOld!.id);
+    expect(within("30d")).not.toContain(unknownTime!.id);
+  });
+
+  it("keeps agent, gate, runner, and task scope narrow before ownership ancestors are retained", () => {
+    const snapshot = createWorkMapBudgetFixture();
+    const attempt = snapshot.workMap.nodes.find(node => node.kind === "agent_attempt")!;
+    const runID = attempt.details.runID;
+    const gate = snapshot.workMap.nodes.find(node => node.kind === "gate" && node.details.runID === runID)!;
+    const runner = snapshot.workMap.nodes.find(node => node.kind === "runner" && snapshot.workMap.edges.some(edge => edge.sourceID === attempt.id && edge.targetID === node.id))!;
+    const idsFor = (filter: Partial<WorkMapFilter>) => projectWorkMap(snapshot.workMap, { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all", ...filter }, { requestedGroupID: null }, NOW, DEFAULT_RENDER_BUDGET).nodeIDs;
+    expect(idsFor({ agentID: attempt.id })).toContain(attempt.id);
+    expect(idsFor({ agentID: attempt.id })).not.toContain(gate.id);
+    expect(idsFor({ gateID: gate.id })).toContain(gate.id);
+    expect(idsFor({ gateID: gate.id })).not.toContain(attempt.id);
+    expect(idsFor({ runnerID: runner.id })).toContain(runner.id);
+    expect(idsFor({ runnerID: runner.id })).not.toContain(gate.id);
+    expect(idsFor({ taskID: runID, agentID: attempt.id })).toContain(attempt.id);
+    expect(idsFor({ taskID: runID, agentID: attempt.id })).not.toContain(gate.id);
+  });
+
+  it("expands edge-only overflow through independently matched real endpoints", () => {
+    const snapshot = createWorkMapBudgetFixture();
+    const filter = { ...DEFAULT_WORK_MAP_FILTER, timeRange: "all" as const };
+    const budget = { maxNodes: 251, maxEdges: 1 };
+    const base = projectWorkMap(snapshot.workMap, filter, { requestedGroupID: null }, NOW, budget);
+    const group = base.nodes.find(node => node.kind === "overflow_group")!;
+    expect(base.expansionMembers.get(group.id)?.size).toBe(0);
+    expect(base.expansionEdges.get(group.id)?.size).toBeGreaterThan(0);
+    const expanded = projectWorkMap(snapshot.workMap, filter, { requestedGroupID: group.id }, NOW, budget);
+    expect(expanded.edges.map(edge => edge.id)).not.toEqual(base.edges.map(edge => edge.id));
+    expect(expanded.edges.length).toBeLessThanOrEqual(budget.maxEdges);
+    expect(expanded.edges.every(edge => expanded.nodeIDs.has(edge.sourceID) && expanded.nodeIDs.has(edge.targetID))).toBe(true);
+  });
+
+  it("finds completed roots through the full explicit ownership chain, not ID prefixes", () => {
+    const snapshot = createWorkMapBudgetFixture();
+    const tasks = snapshot.workMap.nodes.filter(node => node.kind === "task_run");
+    const [outer, nested] = tasks;
+    const intermediary = snapshot.workMap.nodes.find(node => node.kind === "gate" && node.details.runID === outer!.id)!;
+    outer!.details.outcome = "PASS";
+    nested!.details.outcome = "PASS";
+    nested!.parentID = intermediary.id;
+    const graph = createWorkMapGraph(snapshot.workMap);
+    expect(completedTaskRootIDs(graph, new Set([outer!.id, intermediary.id, nested!.id]))).toEqual([outer!.id]);
+  });
+
+  it("builds graph indexes with one counted pass over the 1000-node/2000-edge source bound", () => {
+    const base = createWorkMapBudgetFixture().workMap;
+    const snapshot = {
+      nodes: Array.from({ length: 4 }, () => base.nodes).flat() as typeof base.nodes,
+      edges: Array.from({ length: 4 }, () => base.edges).flat() as typeof base.edges,
+    };
+    const graph = createWorkMapGraph(snapshot);
+    expect(graph.indexOperations).toEqual({ nodeVisits: 1_000, edgeVisits: 2_000 });
   });
 });

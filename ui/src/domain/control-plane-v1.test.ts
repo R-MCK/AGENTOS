@@ -69,6 +69,18 @@ describe("control-plane V1 client contract", () => {
     expect(() => parseControlPlaneSnapshot(cycle)).toThrow();
   });
 
+  it("keeps ownership isolated when an allowed relationship crosses projects", () => {
+    const crossProject = cloneGolden();
+    const projectID = "d".repeat(64);
+    const projects = crossProject.projects as Array<Record<string, unknown>>;
+    projects.push({ id: projectID, name: "Other", repository: "other/repo", defaultBranch: "main" });
+    const nodes = (crossProject.workMap as { nodes: Array<Record<string, unknown>> }).nodes;
+    const firstProject = nodes[0]!;
+    nodes.push({ ...firstProject, id: projectID, projectID, parentID: null, details: { ...(firstProject.details as Record<string, unknown>), projectID, name: "Other", repository: "other/repo" } });
+    nodes[1] = { ...nodes[1], projectID, parentID: projectID };
+    expect(parseControlPlaneSnapshot(crossProject).workMap.edges[0]?.sourceID).toBe(firstProject.id);
+  });
+
   it("rejects invalid scalar values, unknown discriminants, and oversized source graphs", () => {
     expect(() => parseControlPlaneSnapshot({
       ...cloneGolden(),
