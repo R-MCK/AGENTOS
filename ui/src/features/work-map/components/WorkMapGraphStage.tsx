@@ -59,7 +59,7 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
     if (active.kind === "drag" && active.dragged) suppressNextClick(active.nodeID)
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     if (active.kind === "drag" && active.nodeID && active.dragged) {
-      const scale = controller.viewport.scale
+      const scale = active.startViewport.scale
       const translation = { x: (active.lastClient.x - active.startClient.x) / scale, y: (active.lastClient.y - active.startClient.y) / scale }
       const releaseClient = pointAt(event.clientX, event.clientY)
       const velocity = releaseVelocity(translation, { x: (releaseClient.x - active.startClient.x) / scale, y: (releaseClient.y - active.startClient.y) / scale })

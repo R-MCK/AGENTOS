@@ -75,7 +75,7 @@ function controller(overrides: Partial<WorkMapController> = {}): WorkMapControll
     preferences: { reducedMotion: false, increasedContrast: false, reducedTransparency: false },
     status: { code: "loaded", copy: "Current control-plane snapshot." },
     sessionState: { status: "loaded", snapshot: confirmedSnapshot, confirmedSequence: confirmedSnapshot.cursor.sequence, reconnectRequired: false, reason: null },
-    select: vi.fn(), establishKeyboardFocus: vi.fn(), moveSelection: vi.fn(), focus: vi.fn(), focusProject: vi.fn(), showFullProject: vi.fn(), handleEscape: vi.fn(), setFilter: vi.fn(), updateFilter: vi.fn(), clearFilters: vi.fn(), setViewport: vi.fn(), panViewport: vi.fn(), zoomViewport: vi.fn(), recordViewportPointerAnchor: vi.fn(), recenterViewport: vi.fn(), pin: vi.fn(), unpin: vi.fn(), followSelected: vi.fn(), stopFollowing: vi.fn(), checkpointLayout: vi.fn(), resetLayout: vi.fn(), syncSession: vi.fn(), retry: vi.fn().mockResolvedValue(undefined),
+    select: vi.fn(), establishKeyboardFocus: vi.fn(), moveSelection: vi.fn(), focus: vi.fn(), focusProject: vi.fn(), showFullProject: vi.fn(), handleEscape: vi.fn(), setFilter: vi.fn(), updateFilter: vi.fn(), clearFilters: vi.fn(), setViewport: vi.fn(), panViewport: vi.fn(), zoomViewport: vi.fn(), recordViewportPointerAnchor: vi.fn(), recenterViewport: vi.fn(), pin: vi.fn(), unpin: vi.fn(), followSelected: vi.fn(), stopFollowing: vi.fn(), checkpointLayout: vi.fn(), applyConfirmedLayout: vi.fn(), resetLayout: vi.fn(), syncSession: vi.fn(), retry: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   }
 }
@@ -216,5 +216,25 @@ describe("WorkMapView", () => {
     expect(screen.getByLabelText("Work map")).toHaveAttribute("data-reduced-motion", "true")
     expect(screen.getByLabelText("Work map")).toHaveAttribute("data-increased-contrast", "true")
     expect(screen.getByLabelText("Work map")).toHaveAttribute("data-reduced-transparency", "true")
+  })
+
+  it("follows the selected visible node from the inspector as confirmed positions change", async () => {
+    const controlPlane = session()
+    await controlPlane.load()
+    const { result } = renderHook(() => useWorkMapController({ session: controlPlane, storage: storage(), now: () => new Date("2026-08-17T12:00:00.000Z") }))
+    const projectNode = result.current.projection.nodes.find(node => node.kind === "project")!
+    act(() => result.current.select(projectNode.id))
+    const { rerender } = render(<WorkMapView controller={result.current} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Follow selected node" }))
+    expect(result.current.followedNodeID).toBe(projectNode.id)
+    act(() => result.current.applyConfirmedLayout({ ...result.current.layout.positions, [projectNode.id]: { x: 320, y: 64 } }))
+    rerender(<WorkMapView controller={result.current} />)
+    expect(result.current.viewport).toEqual({ offset: { x: -320, y: -64 }, scale: 1 })
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop following" }))
+    const stoppedViewport = result.current.viewport
+    act(() => result.current.applyConfirmedLayout({ ...result.current.layout.positions, [projectNode.id]: { x: 600, y: 120 } }))
+    expect(result.current.viewport).toEqual(stoppedViewport)
   })
 })

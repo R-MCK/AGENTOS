@@ -64,6 +64,7 @@ export type WorkMapController = Readonly<{
   followSelected(): void
   stopFollowing(): void
   checkpointLayout(positions: Readonly<Record<string, WorkMapPoint>>): void
+  applyConfirmedLayout(positions: Readonly<Record<string, WorkMapPoint>>): void
   resetLayout(): void
   syncSession(): void
   retry(): Promise<void>
@@ -313,6 +314,17 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
     return { ...projection, nodes: projection.nodes.filter(node => visible.has(node.id)), edges: projection.edges.filter(edge => visible.has(edge.sourceID) && visible.has(edge.targetID)), nodeIDs: visible }
   }, [localFocusNodeID, projection, scene.kind])
 
+  useEffect(() => {
+    if (!followedNodeID || currentSession.status !== "loaded" || !renderedProjection.nodeIDs.has(followedNodeID)) return
+    const position = layout.positions[followedNodeID]
+    if (!position || !isFinitePoint(position)) return
+    const scale = normaliseViewport(viewport).scale
+    const next = { offset: { x: -position.x * scale, y: -position.y * scale }, scale }
+    if (viewport.offset.x === next.offset.x && viewport.offset.y === next.offset.y && viewport.scale === next.scale) return
+    setViewportState(next)
+    persistViewport(next)
+  }, [currentSession.status, followedNodeID, layout.positions, persistViewport, renderedProjection.nodeIDs, viewport])
+
   const select = useCallback((nodeID: string | null) => {
     if (nodeID === null || projection.nodeIDs.has(nodeID)) {
       setSelectedNodeID(nodeID)
@@ -416,8 +428,8 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
     if (selectedNodeID && layout.positions[selectedNodeID]) setFollowedNodeID(selectedNodeID)
   }, [layout.positions, selectedNodeID])
   const stopFollowing = useCallback(() => setFollowedNodeID(null), [])
-  const checkpointLayout = useCallback((positions: Readonly<Record<string, WorkMapPoint>>) => {
-    setFollowedNodeID(null)
+  const commitLayout = useCallback((positions: Readonly<Record<string, WorkMapPoint>>, stopFollowing: boolean) => {
+    if (stopFollowing) setFollowedNodeID(null)
     if (!Object.values(positions).every(isFinitePoint)) {
       setLayout(lastFinite.current)
       setLayoutStatus("paused")
@@ -434,6 +446,8 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
     setLayout(next)
     setLayoutStatus("ready")
   }, [layout.pinnedNodeIDs, projection.nodes, scene])
+  const checkpointLayout = useCallback((positions: Readonly<Record<string, WorkMapPoint>>) => commitLayout(positions, true), [commitLayout])
+  const applyConfirmedLayout = useCallback((positions: Readonly<Record<string, WorkMapPoint>>) => commitLayout(positions, false), [commitLayout])
   const resetLayout = useCallback(() => {
     const visibleProjectIDs = new Set(projection.nodes.map(node => node.projectID))
     setPins(current => Object.fromEntries(Object.entries(current).filter(([key]) => ![...visibleProjectIDs].some(projectID => key.startsWith(`${projectID}::`)))))
@@ -461,7 +475,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
     scene, projection, renderedProjection, layout, layoutStatus, selectedNodeID, selectedNode, localFocusNodeID, followedNodeID, followedNode, keyboardFocusedNodeID, hasActiveFilters, canResetLayout: layoutStatus === "paused" || layout.pinnedNodeIDs.size > 0, expansion, filter, viewport, viewportPointerAnchor, preferences,
     status: sessionStatus(currentSession, layoutStatus), sessionState: currentSession,
     select, establishKeyboardFocus, moveSelection, focus, focusProject, showFullProject, handleEscape, setFilter: setFilterAndPersist, updateFilter, clearFilters,
-    setViewport, panViewport, zoomViewport, recordViewportPointerAnchor, recenterViewport, pin, unpin, followSelected, stopFollowing, checkpointLayout, resetLayout,
+    setViewport, panViewport, zoomViewport, recordViewportPointerAnchor, recenterViewport, pin, unpin, followSelected, stopFollowing, checkpointLayout, applyConfirmedLayout, resetLayout,
     syncSession, retry,
   }
 }

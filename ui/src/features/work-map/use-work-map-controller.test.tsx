@@ -94,6 +94,21 @@ describe("useWorkMapController", () => {
     expect(result.current.viewportPointerAnchor).toEqual({ x: 48, y: -22 })
   })
 
+  it("recentres a followed visible node for confirmed layout updates and stops after manual stop", async () => {
+    const { result } = await loadedController()
+    const project = result.current.projection.nodes.find(node => node.kind === "project")!
+    act(() => result.current.select(project.id))
+    act(() => result.current.followSelected())
+    act(() => result.current.applyConfirmedLayout({ ...result.current.layout.positions, [project.id]: { x: 380, y: -45 } }))
+    expect(result.current.followedNodeID).toBe(project.id)
+    expect(result.current.viewport).toEqual({ offset: { x: -380, y: 45 }, scale: 1 })
+
+    act(() => result.current.stopFollowing())
+    const stoppedViewport = result.current.viewport
+    act(() => result.current.applyConfirmedLayout({ ...result.current.layout.positions, [project.id]: { x: 720, y: 30 } }))
+    expect(result.current.viewport).toEqual(stoppedViewport)
+  })
+
   it("stops follow before checkpointing a pinned manual layout", async () => {
     const { result } = await loadedController()
     const project = result.current.projection.nodes.find(node => node.kind === "project")!
