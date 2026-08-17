@@ -36,6 +36,18 @@ and reset cannot mutate task, run, gate, approval, runner, repository, provider,
 deployment, or production state. A live snapshot/event adapter remains separate
 work after the control-plane API contract is approved.
 
+The Tauri Preview uses a runtime-validated repository fixture rather than a
+transport adapter. `factory_shadow_fixture` is its default labelled source;
+`work_map_budget_fixture` is explicitly synthetic and acceptance-only. The
+latter now has an automated fixed-time check proving a bounded projection and
+render of exactly 250 semantic node buttons and 500 canvas edges, including all
+V1 source node kinds and relationships. This automated proof is not browser,
+direct packaged-Tauri, accessibility-tree, FPS, press-latency, live canonical,
+or operational evidence; those gates remain `UNKNOWN` pending separate QA.
+
+For the exact automated matrix, commands, and direct-QA hand-off placeholders,
+see the [Tauri preview runbook](docs/runbooks/tauri-preview.md).
+
 For local rendering diagnostics only, the app bundle also accepts
 `--work-map-performance-preview`. This loads one synthetic project containing
 exactly 250 nodes and 500 edges, opens its focused graph, and labels the source

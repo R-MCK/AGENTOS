@@ -7,7 +7,7 @@ const FIXTURE_TIME = "2026-08-17T12:00:00.000Z";
 const OBSERVED_TIME = "2026-08-17T11:59:00.000Z";
 const RUN_STAGES = [
   "observed", "reviewing", "queued", "preparing", "running", "validating", "remediating",
-  "publishing_pr", "ready_for_human", "needs_attention", "awaiting_input", "failed", "cancelled", "lost",
+  "publishing_pr", "ready_for_human", "needs_attention", "awaiting_input",
 ] as const;
 
 function fixtureID(value: number): string {
