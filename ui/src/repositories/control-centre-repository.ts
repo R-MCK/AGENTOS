@@ -1,6 +1,9 @@
-import type { ControlCentreSnapshot, DraftTaskInput, TaskRecord } from "@/domain/control-plane"
+import type {
+  ControlPlaneEventPageV1,
+  ControlPlaneSnapshotV1,
+} from "@/domain/control-plane-v1"
 
-export interface ControlCentreRepository {
-  loadSnapshot(): Promise<ControlCentreSnapshot>
-  createLocalDraft(input: DraftTaskInput): Promise<TaskRecord>
+export interface ControlPlaneRepository {
+  loadSnapshot(signal: AbortSignal): Promise<ControlPlaneSnapshotV1>
+  events(after: number, signal: AbortSignal): Promise<ControlPlaneEventPageV1>
 }
