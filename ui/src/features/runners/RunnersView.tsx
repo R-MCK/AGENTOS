@@ -11,7 +11,7 @@ function statusTone(health: RunnerHealth): "neutral" | "positive" | "info" {
 
 function lastSeenLabel(lastSeenAt: string): string {
   const time = lastSeenAt.includes("T") ? lastSeenAt.slice(11, 16) : "unknown time"
-  return `Offline — last seen ${time} UTC`
+  return `Last seen ${time} UTC`
 }
 
 export function RunnersView({ runners }: { runners: readonly RunnerRecord[] }) {
@@ -37,8 +37,10 @@ export function RunnerCard({ runner }: { runner: RunnerRecord }) {
         <StatusPill tone={statusTone(runner.health)}>{healthLabel}</StatusPill>
       </div>
       {runner.activeTaskTitle ? <p className="record-detail">Running: {runner.activeTaskTitle}</p> : <p className="record-detail">No active task</p>}
-      <small>Profiles: {runner.profiles.join(", ")}</small>
-      {runner.health === "offline" ? <small>{lastSeenLabel(runner.lastSeenAt)}</small> : null}
+      <ul className="record-meta" aria-label="Runner metadata">
+        <li>Profiles: {runner.profiles.join(", ")}</li>
+        <li>{lastSeenLabel(runner.lastSeenAt)}</li>
+      </ul>
     </SurfaceCard>
   )
 }

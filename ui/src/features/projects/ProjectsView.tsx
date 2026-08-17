@@ -21,11 +21,14 @@ export function ProjectCard({ project }: { project: ProjectRecord }) {
     <SurfaceCard className="record-card">
       <div className="record-heading">
         <div className="record-icon"><CheckCircle2 size={17} aria-hidden="true" /></div>
-        <div><h2>{project.name}</h2><p>{project.repository}</p></div>
+        <div><h2>{project.name}</h2></div>
       </div>
       <p className="record-detail">{project.autonomySummary}</p>
-      <small>Default branch: {project.defaultBranch}</small>
-      <small>Required gates: {project.requiredGates.join(", ")}</small>
+      <ul className="record-meta" aria-label="Project metadata">
+        <li>Repository: {project.repository}</li>
+        <li>Default branch: {project.defaultBranch}</li>
+        <li>Required gates: {project.requiredGates.join(", ")}</li>
+      </ul>
     </SurfaceCard>
   )
 }
