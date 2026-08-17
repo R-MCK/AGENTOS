@@ -281,10 +281,15 @@ export class PostgresFactoryStore implements FactoryStore {
       );
       const sourcePollRow = sourcePollResult.rows[0];
       const sourcePoll = sourcePollRow === undefined ? null : canonicalFromRow(sourcePollRow);
+      const completeSourcePollResult = await client.query<PayloadRow<FactorySourcePoll>>(
+        "SELECT payload, payload_digest FROM factory_source_polls WHERE complete = true ORDER BY created_at DESC, id DESC LIMIT 1",
+      );
+      const completeSourcePollRow = completeSourcePollResult.rows[0];
+      const completeSourcePoll = completeSourcePollRow === undefined ? null : canonicalFromRow(completeSourcePollRow);
 
-      const evaluation = sourcePoll?.value.evaluationID === null || sourcePoll === null
+      const evaluation = completeSourcePoll?.value.evaluationID === null || completeSourcePoll === null
         ? null
-        : await this.readCanonicalWithClient<ShadowEvaluation>(client, "shadow_evaluations", sourcePoll.value.evaluationID);
+        : await this.readCanonicalWithClient<ShadowEvaluation>(client, "shadow_evaluations", completeSourcePoll.value.evaluationID);
       const decisions = evaluation === null
         ? []
         : (await client.query<PayloadRow<ShadowDecision>>(
@@ -349,7 +354,7 @@ export class PostgresFactoryStore implements FactoryStore {
         "database returned an invalid event sequence",
       );
       await client.query("COMMIT");
-      return { sourcePoll, evaluation, rows, openEpisodeCount, asOfSequence };
+      return { sourcePoll, completeSourcePoll, evaluation, rows, openEpisodeCount, asOfSequence };
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;

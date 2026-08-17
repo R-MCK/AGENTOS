@@ -46,7 +46,10 @@ export type ControlPlaneProjectionSourceRow = Readonly<{
 
 /** A single repeatable-read source for the read-only control-plane projector. */
 export type ControlPlaneProjectionSource = Readonly<{
+  /** Latest poll, including incomplete polls, for freshness. */
   sourcePoll: CanonicalRecord<FactorySourcePoll> | null;
+  /** Latest complete poll, which alone anchors the evaluated ticket projection. */
+  completeSourcePoll: CanonicalRecord<FactorySourcePoll> | null;
   evaluation: CanonicalRecord<ShadowEvaluation> | null;
   rows: readonly ControlPlaneProjectionSourceRow[];
   openEpisodeCount: number;

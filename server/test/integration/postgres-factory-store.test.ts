@@ -474,6 +474,7 @@ describe("PostgresFactoryStore", () => {
     const source = await store.readControlPlaneSource();
 
     expect(source.sourcePoll?.value.evaluationID).toBe(source.evaluation?.value.id ?? null);
+    expect(source.completeSourcePoll).toEqual(source.sourcePoll);
     expect(source.evaluation).toEqual(canonicalRecord(evaluation));
     expect(source.rows).toEqual([{
       decision: canonicalRecord(decision),
@@ -506,6 +507,41 @@ describe("PostgresFactoryStore", () => {
       },
     });
     expect(JSON.stringify(row?.joinFailure)).not.toContain(snapshot.issueID);
+  });
+
+  it("keeps the prior complete projection when the latest source poll is incomplete", async () => {
+    const observation = issue();
+    await store.observeIssue(observation);
+    const snapshot = admissionSnapshot({ sourceRevision: observation.sourceRevision });
+    await store.recordAdmissionSnapshot(snapshot);
+    const evaluation = evaluationFor(snapshot, "projection-source-before-incomplete-poll");
+    const decision = decisionFor(evaluation, snapshot, "projection-source-before-incomplete-poll");
+    const completePoll = sourcePollFor(evaluation, "projection-source-before-incomplete-poll");
+    await store.recordShadowEvaluation(evaluation, [decision], completePoll);
+    const incompletePollIdentity = {
+      scope: "filecopia" as const,
+      observedAt: isoTimestamp("2026-08-16T09:01:00.000Z"),
+      complete: false as const,
+      observedIssueCount: 1,
+      observationSetDigest: canonicalDigest({ poll: "incomplete-after-complete" }),
+      evaluationID: null,
+    };
+    const incompletePoll = { ...incompletePollIdentity, id: canonicalSourcePollID(incompletePollIdentity) };
+    await store.recordIncompleteSourcePoll(incompletePoll);
+    const confirmedSequence = (await store.recentEvents(1)).at(-1)?.sequence ?? 0;
+
+    const source = await store.readControlPlaneSource();
+
+    expect(source.sourcePoll).toEqual(canonicalRecord(incompletePoll));
+    expect(source.completeSourcePoll).toEqual(canonicalRecord(completePoll));
+    expect(source.evaluation).toEqual(canonicalRecord(evaluation));
+    expect(source.rows).toEqual([{
+      decision: canonicalRecord(decision),
+      admissionSnapshot: canonicalRecord(snapshot),
+      observation: canonicalRecord(observation),
+      joinFailure: null,
+    }]);
+    expect(source.asOfSequence).toBe(confirmedSequence);
   });
 
   it("reads the latest canonical issue observation and applies event bounds", async () => {

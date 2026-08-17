@@ -437,6 +437,7 @@ class MemoryFactoryStore implements FactoryStore {
   async readControlPlaneSource(): Promise<ControlPlaneProjectionSource> {
     return {
       sourcePoll: null,
+      completeSourcePoll: null,
       evaluation: null,
       rows: [],
       openEpisodeCount: await this.openEpisodeCount(),
