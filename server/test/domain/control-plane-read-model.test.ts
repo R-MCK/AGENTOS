@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type {
   ControlPlaneEventPageV1,
+  OpaqueDigestV1,
+  OpaqueIdentifierV1,
   ShadowTicketV1,
   TaskRunNodeV1,
   WorkMapEdgeV1,
@@ -11,6 +13,7 @@ import {
   CONTROL_PLANE_MAX_TEXT_LENGTH,
   CONTROL_PLANE_SOURCE_EDGE_LIMIT,
   CONTROL_PLANE_SOURCE_NODE_LIMIT,
+  opaqueIdentifierV1,
   WORK_MAP_RENDER_BUDGET,
   WORK_MAP_RELATIONSHIPS,
 } from "../../src/domain/control-plane-read-model.js";
@@ -56,7 +59,7 @@ describe("control plane V1 read model contract", () => {
 
   it("keeps shadow would-dispatch distinct from operational task runs", () => {
     const shadow: ShadowTicketV1 = {
-      id: "a".repeat(64),
+      id: opaqueIdentifierV1("a".repeat(64)),
       identifier: "FIL-123",
       title: "Read-only shadow candidate",
       stage: "shadow_would_dispatch",
@@ -67,11 +70,11 @@ describe("control plane V1 read model contract", () => {
     expect(shadow.stage).toBe("shadow_would_dispatch");
 
     const invalidRun: TaskRunNodeV1 = {
-      id: "b".repeat(64),
+      id: opaqueIdentifierV1("b".repeat(64)),
       kind: "task_run",
       label: "Not a real run",
       details: {
-        runID: "c".repeat(64),
+        runID: opaqueIdentifierV1("c".repeat(64)),
         // @ts-expect-error A hypothetical shadow disposition is not an operational run stage.
         stage: "shadow_would_dispatch",
         outcome: "PASS",
@@ -80,20 +83,50 @@ describe("control plane V1 read model contract", () => {
     expect(invalidRun).toBeDefined();
   });
 
-  it("does not allow run, PR, or runner fields on shadow tickets", () => {
-    const invalidShadow: ShadowTicketV1 = {
-      id: "d".repeat(64),
+  it("brands opaque IDs and rejects raw Linear IDs in dependencies", () => {
+    const rawLinearID = "FIL-123";
+    // @ts-expect-error Raw source identifiers cannot be transport opaque identifiers.
+    const invalidOpaqueIdentifier: OpaqueIdentifierV1 = rawLinearID;
+    // @ts-expect-error Even a hex string must be branded before transport use.
+    const invalidOpaqueDigest: OpaqueDigestV1 = "a".repeat(64);
+
+    const ticket: ShadowTicketV1 = {
+      id: opaqueIdentifierV1("d".repeat(64)),
       identifier: "FIL-123",
       title: "Shadow candidate",
       stage: "shadow_would_dispatch",
       outcome: "PASS",
       observedAt: "2026-08-17T09:00:00.000Z",
       findings: [],
-      // @ts-expect-error Shadow tickets cannot carry operational run/PR/runner fields.
-      runID: "e".repeat(64),
-      pullRequestURL: "https://example.test/pr/1",
-      runnerID: "f".repeat(64),
     };
-    expect(invalidShadow).toBeDefined();
+
+    // @ts-expect-error Dependencies must use opaque relation IDs, not Linear identifiers.
+    const invalidDependencies: ShadowTicketV1 = { ...ticket, dependencies: [rawLinearID] };
+    expect(invalidOpaqueIdentifier).toBeDefined();
+    expect(invalidOpaqueDigest).toBeDefined();
+    expect(invalidDependencies).toBeDefined();
+  });
+
+  it("independently rejects run, PR, and runner fields on shadow tickets", () => {
+    const ticket: ShadowTicketV1 = {
+      id: opaqueIdentifierV1("e".repeat(64)),
+      identifier: "FIL-123",
+      title: "Shadow candidate",
+      stage: "shadow_would_dispatch",
+      outcome: "PASS",
+      observedAt: "2026-08-17T09:00:00.000Z",
+      findings: [],
+    };
+
+    // @ts-expect-error Shadow tickets cannot carry an operational run ID.
+    const withRunID: ShadowTicketV1 = { ...ticket, runID: opaqueIdentifierV1("f".repeat(64)) };
+    // @ts-expect-error Shadow tickets cannot carry a pull request URL.
+    const withPullRequestURL: ShadowTicketV1 = { ...ticket, pullRequestURL: "https://example.test/pr/1" };
+    // @ts-expect-error Shadow tickets cannot carry a runner ID.
+    const withRunnerID: ShadowTicketV1 = { ...ticket, runnerID: opaqueIdentifierV1("0".repeat(64)) };
+
+    expect(withRunID).toBeDefined();
+    expect(withPullRequestURL).toBeDefined();
+    expect(withRunnerID).toBeDefined();
   });
 });

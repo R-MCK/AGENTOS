@@ -1,5 +1,27 @@
 import type { EvidenceOutcome, FactoryRunState } from "./factory-records.js";
 
+declare const opaqueSHA256IdentifierBrand: unique symbol;
+declare const opaqueSHA256DigestBrand: unique symbol;
+
+/** Transport-owned identifiers are SHA-256-shaped values, never source IDs. */
+export type OpaqueIdentifierV1 = string & {
+  readonly [opaqueSHA256IdentifierBrand]: "OpaqueSHA256IdentifierV1";
+};
+
+/** Transport-owned digests are SHA-256-shaped values, never arbitrary text. */
+export type OpaqueDigestV1 = string & {
+  readonly [opaqueSHA256DigestBrand]: "OpaqueSHA256DigestV1";
+};
+
+/** Branding helpers keep construction at the projection boundary. Task 6 validates the shape at runtime. */
+export function opaqueIdentifierV1(value: string): OpaqueIdentifierV1 {
+  return value as OpaqueIdentifierV1;
+}
+
+export function opaqueDigestV1(value: string): OpaqueDigestV1 {
+  return value as OpaqueDigestV1;
+}
+
 /** The only media type accepted by the V1 control-plane read channel. */
 export const CONTROL_PLANE_MEDIA_TYPE = "application/vnd.agentos.control-plane+json;v=1" as const;
 export const CONTROL_PLANE_EVENT_MEDIA_TYPE = CONTROL_PLANE_MEDIA_TYPE;
@@ -61,26 +83,26 @@ export type ShadowFindingV1 = Readonly<{
 
 /** A redacted, safe view of one canonical shadow decision. */
 export type ShadowTicketV1 = Readonly<{
-  id: string;
+  id: OpaqueIdentifierV1;
   identifier: string;
   title: string;
   stage: ShadowTicketStage;
   outcome: EvidenceOutcome;
   observedAt: string;
   findings: readonly ShadowFindingV1[];
-  issueIDDigest?: string;
+  issueIDDigest?: OpaqueDigestV1;
   episodeID?: number;
   admissionOutcome?: EvidenceOutcome;
   overlapFindings?: readonly ShadowFindingV1[];
   hypotheticalSlot?: number | null;
-  evidenceDigest?: string;
-  dependencies?: readonly string[];
+  evidenceDigest?: OpaqueDigestV1;
+  dependencies?: readonly OpaqueIdentifierV1[];
 }>;
 
 /** Only findings that create a real blocker are surfaced in the inbox. */
 export type ShadowBlockerV1 = Readonly<{
-  id: string;
-  ticketID: string;
+  id: OpaqueIdentifierV1;
+  ticketID: OpaqueIdentifierV1;
   kind: "blocker";
   title: string;
   detail: string;
@@ -89,7 +111,7 @@ export type ShadowBlockerV1 = Readonly<{
 }>;
 
 export type ControlPlaneProjectV1 = Readonly<{
-  id: string;
+  id: OpaqueIdentifierV1;
   name: string;
   repository: string;
   defaultBranch: string;
@@ -111,7 +133,7 @@ export type WorkMapNodeKind =
   | "human_input";
 
 type WorkMapNodeBase<K extends WorkMapNodeKind, D> = Readonly<{
-  id: string;
+  id: OpaqueIdentifierV1;
   kind: K;
   label?: string;
   title?: string;
@@ -120,13 +142,13 @@ type WorkMapNodeBase<K extends WorkMapNodeKind, D> = Readonly<{
 }>;
 
 export type ProjectNodeV1 = WorkMapNodeBase<"project", Readonly<{
-  projectID: string;
+  projectID: OpaqueIdentifierV1;
   name: string;
   repository: string;
 }>>;
 
 export type ShadowTicketNodeV1 = WorkMapNodeBase<"shadow_ticket", Readonly<{
-  ticketID: string;
+  ticketID: OpaqueIdentifierV1;
   identifier: string;
   stage: ShadowTicketStage;
   outcome: EvidenceOutcome;
@@ -134,42 +156,42 @@ export type ShadowTicketNodeV1 = WorkMapNodeBase<"shadow_ticket", Readonly<{
 }>>;
 
 export type TaskRunNodeV1 = WorkMapNodeBase<"task_run", Readonly<{
-  runID: string;
+  runID: OpaqueIdentifierV1;
   issueIdentifier?: string;
   stage: FactoryRunState;
   outcome: EvidenceOutcome;
 }>>;
 
 export type AgentAttemptNodeV1 = WorkMapNodeBase<"agent_attempt", Readonly<{
-  attemptID: string;
-  runID: string;
+  attemptID: OpaqueIdentifierV1;
+  runID: OpaqueIdentifierV1;
   stage: FactoryRunState;
   outcome: EvidenceOutcome;
 }>>;
 
 export type GateNodeV1 = WorkMapNodeBase<"gate", Readonly<{
-  gateID: string;
-  runID: string;
+  gateID: OpaqueIdentifierV1;
+  runID: OpaqueIdentifierV1;
   name: string;
   outcome: EvidenceOutcome;
 }>>;
 
 export type ArtifactNodeV1 = WorkMapNodeBase<"artifact", Readonly<{
-  artifactID: string;
-  runID: string;
+  artifactID: OpaqueIdentifierV1;
+  runID: OpaqueIdentifierV1;
   kind: string;
   outcome: EvidenceOutcome;
 }>>;
 
 export type RunnerNodeV1 = WorkMapNodeBase<"runner", Readonly<{
-  runnerID: string;
+  runnerID: OpaqueIdentifierV1;
   name: string;
   health: "online" | "busy" | "offline";
 }>>;
 
 export type HumanInputNodeV1 = WorkMapNodeBase<"human_input", Readonly<{
-  inputID: string;
-  runID: string;
+  inputID: OpaqueIdentifierV1;
+  runID: OpaqueIdentifierV1;
   kind: "approval" | "question" | "blocker";
   status: "open" | "resolved";
   outcome: EvidenceOutcome;
@@ -189,9 +211,9 @@ export type WorkMapNodeV1 =
 export type WorkMapRelationship = (typeof WORK_MAP_RELATIONSHIPS)[number];
 
 export type WorkMapEdgeV1 = Readonly<{
-  id: string;
-  sourceID: string;
-  targetID: string;
+  id: OpaqueIdentifierV1;
+  sourceID: OpaqueIdentifierV1;
+  targetID: OpaqueIdentifierV1;
   relationship: WorkMapRelationship;
 }>;
 
@@ -217,7 +239,7 @@ export type ControlPlaneSnapshotV1 = Readonly<{
   }>;
   cursor: Readonly<{
     sequence: number;
-    snapshotID: string;
+    snapshotID: OpaqueIdentifierV1;
   }>;
   counters: Readonly<{
     shadowCandidates: number;
