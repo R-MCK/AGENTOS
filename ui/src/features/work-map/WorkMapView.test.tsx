@@ -1,8 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
+import { createShadowControlPlaneFixture } from "@/data/control-plane-fixtures"
+import { parseControlPlaneEventPage } from "@/domain/control-plane-v1"
+import { ControlPlaneSession } from "@/repositories/control-plane-session"
 import type { WorkMapController } from "./use-work-map-controller"
+import { useWorkMapController } from "./use-work-map-controller"
 import { WorkMapView } from "./WorkMapView"
 
 const project = {
@@ -38,6 +42,7 @@ const aggregate = {
   updatedAt: null,
   runID: null,
 }
+const confirmedSnapshot = createShadowControlPlaneFixture()
 
 function controller(overrides: Partial<WorkMapController> = {}): WorkMapController {
   const projection = {
@@ -69,10 +74,22 @@ function controller(overrides: Partial<WorkMapController> = {}): WorkMapControll
     viewport: { scale: 1, offset: { x: 0, y: 0 } },
     preferences: { reducedMotion: false, increasedContrast: false, reducedTransparency: false },
     status: { code: "loaded", copy: "Current control-plane snapshot." },
-    sessionState: { status: "loading", snapshot: null, confirmedSequence: null, reconnectRequired: false, reason: null },
+    sessionState: { status: "loaded", snapshot: confirmedSnapshot, confirmedSequence: confirmedSnapshot.cursor.sequence, reconnectRequired: false, reason: null },
     select: vi.fn(), establishKeyboardFocus: vi.fn(), moveSelection: vi.fn(), focus: vi.fn(), focusProject: vi.fn(), showFullProject: vi.fn(), handleEscape: vi.fn(), setFilter: vi.fn(), updateFilter: vi.fn(), clearFilters: vi.fn(), setViewport: vi.fn(), panViewport: vi.fn(), zoomViewport: vi.fn(), recenterViewport: vi.fn(), pin: vi.fn(), unpin: vi.fn(), followSelected: vi.fn(), stopFollowing: vi.fn(), checkpointLayout: vi.fn(), resetLayout: vi.fn(), syncSession: vi.fn(), retry: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   }
+}
+
+function storage() {
+  const values = new Map<string, string>()
+  return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) }
+}
+
+function session(snapshot = createShadowControlPlaneFixture()) {
+  return new ControlPlaneSession({
+    loadSnapshot: vi.fn(async () => snapshot),
+    events: vi.fn(async after => parseControlPlaneEventPage({ schema: "agentos.control-plane.events", version: 1, after, nextAfter: after, events: [], hasMore: false, gapDetected: false, reconnectRequired: false })),
+  })
 }
 
 describe("WorkMapView", () => {
@@ -93,8 +110,8 @@ describe("WorkMapView", () => {
     expect(screen.getByRole("navigation", { name: "Work map breadcrumb" })).toHaveTextContent("Project constellation")
     expect(screen.getByRole("navigation", { name: "Work map breadcrumb" })).toHaveTextContent("Earlier history")
     expect(screen.getByRole("heading", { name: "Inspector" })).toBeInTheDocument()
-    expect(screen.getByText("Incoming: FileCopia")).toBeInTheDocument()
-    expect(screen.getByText("Outgoing: Earlier history")).toBeInTheDocument()
+    expect(screen.getByText("Incoming: contains — FileCopia")).toBeInTheDocument()
+    expect(screen.getByText("Outgoing: produces — Earlier history")).toBeInTheDocument()
     expect(screen.getByText(/Restricted node: only a bounded summary is available/i)).toBeInTheDocument()
   })
 
@@ -120,6 +137,7 @@ describe("WorkMapView", () => {
   ] as const)("renders the %s status truthfully", (code, copy) => {
     render(<WorkMapView controller={controller({ status: { code, copy } })} />)
     expect(screen.getByRole("status")).toHaveTextContent(copy)
+    if (code === "reconciling") expect(screen.getByRole("heading", { name: "Project constellation" })).toBeInTheDocument()
   })
 
   it("renders retry and empty states without implying work that is not available", async () => {
@@ -132,5 +150,71 @@ describe("WorkMapView", () => {
 
     rerender(<WorkMapView controller={controller({ projection: { nodes: [], edges: [], nodeIDs: new Set(), expansionMembers: new Map(), expansionEdges: new Map() }, renderedProjection: { nodes: [], edges: [], nodeIDs: new Set(), expansionMembers: new Map(), expansionEdges: new Map() }, selectedNodeID: null, selectedNode: null })} />)
     expect(screen.getByRole("heading", { name: "No work matches this view" })).toBeInTheDocument()
+  })
+
+  it("uses one normalized controller viewport transform for raw canvas paths and large-coordinate nodes", async () => {
+    const largePosition = { x: 2_000, y: -1_800 }
+    const controlPlane = session()
+    await controlPlane.load()
+    const { result } = renderHook(() => useWorkMapController({ session: controlPlane, storage: storage(), now: () => new Date("2026-08-17T12:00:00.000Z") }))
+    act(() => result.current.updateFilter({ timeRange: "all" }))
+    const projectNode = result.current.projection.nodes.find(node => node.kind === "project")!
+    act(() => result.current.focusProject(projectNode.id))
+    const ticketNode = result.current.projection.nodes.find(node => node.kind === "shadow_ticket")!
+    act(() => {
+      result.current.checkpointLayout({ ...result.current.layout.positions, [ticketNode.id]: largePosition })
+      result.current.setViewport({ offset: { x: 75, y: -42 }, scale: 5 })
+    })
+    const { rerender } = render(<WorkMapView controller={result.current} />)
+
+    expect(screen.getByTestId("work-map-stage")).toHaveStyle({ transform: "translate(75px, -42px) scale(2.5)" })
+    expect(screen.getByRole("button", { name: /shadow ticket:/i })).toHaveStyle({ left: "2000px", top: "-1800px" })
+    expect(screen.getByTestId(`work-map-edge-${confirmedSnapshot.workMap.edges[0]!.id}`)).toHaveAttribute("d", expect.stringContaining("2000 -1800"))
+    fireEvent.click(screen.getByRole("button", { name: "Recenter" }))
+    rerender(<WorkMapView controller={result.current} />)
+    expect(screen.getByTestId("work-map-stage")).toHaveStyle({ transform: "translate(0px, 0px) scale(1)" })
+  })
+
+  it("renders every typed edge relationship with a visible label and non-color canvas pattern", () => {
+    const relationships = ["contains", "executes", "delegates_to", "evaluates", "produces", "blocks", "waits_on", "hands_off_to"] as const
+    const edges = relationships.map(relationship => ({ id: relationship, sourceID: ticket.id, targetID: aggregate.id, relationship }))
+    const projection = { nodes: [project, ticket, aggregate], edges, nodeIDs: new Set([project.id, ticket.id, aggregate.id]), expansionMembers: new Map(), expansionEdges: new Map() }
+    render(<WorkMapView controller={controller({ scene: { kind: "project", projectNodeID: project.id }, projection, renderedProjection: projection })} />)
+
+    for (const relationship of relationships) {
+      expect(screen.getByTestId(`work-map-edge-${relationship}`)).toHaveAttribute("data-relationship", relationship)
+      expect(screen.getByTestId(`work-map-edge-${relationship}`)).toHaveClass(`work-map-edge--${relationship}`)
+    }
+    for (const label of ["contains", "executes", "delegates to", "evaluates", "produces", "blocks", "waits on", "hands off to"]) expect(screen.getByText(`Outgoing: ${label} — Earlier history`)).toBeInTheDocument()
+  })
+
+  it("distinguishes an unconfirmed loading surface from a confirmed empty projection", () => {
+    const empty = { nodes: [], edges: [], nodeIDs: new Set<string>(), expansionMembers: new Map(), expansionEdges: new Map() }
+    const { rerender } = render(<WorkMapView controller={controller({ status: { code: "loading", copy: "Loading the work map." }, sessionState: { status: "loading", snapshot: null, confirmedSequence: null, reconnectRequired: false, reason: null }, projection: empty, renderedProjection: empty, selectedNodeID: null, selectedNode: null })} />)
+    expect(screen.getByRole("heading", { name: "Loading work map" })).toBeInTheDocument()
+
+    rerender(<WorkMapView controller={controller({ projection: empty, renderedProjection: empty, selectedNodeID: null, selectedNode: null })} />)
+    expect(screen.getByRole("heading", { name: "No work matches this view" })).toBeInTheDocument()
+  })
+
+  it("exposes controller preferences and never inspects a node hidden by the real constellation projection", async () => {
+    const controlPlane = session()
+    await controlPlane.load()
+    const { result } = renderHook(() => useWorkMapController({ session: controlPlane, storage: storage(), now: () => new Date("2026-08-17T12:00:00.000Z") }))
+    act(() => result.current.updateFilter({ timeRange: "all" }))
+    const ticketNode = result.current.projection.nodes.find(node => node.kind === "shadow_ticket")!
+    const { rerender } = render(<WorkMapView controller={result.current} />)
+
+    expect(screen.getByRole("heading", { name: "Project constellation" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /project: filecopia/i })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /shadow ticket:/i })).not.toBeInTheDocument()
+    act(() => result.current.select(ticketNode.id))
+    rerender(<WorkMapView controller={result.current} />)
+    expect(screen.getByText("Selected node is not visible in this scene.")).toBeInTheDocument()
+
+    rerender(<WorkMapView controller={controller({ preferences: { reducedMotion: true, increasedContrast: true, reducedTransparency: true } })} />)
+    expect(screen.getByLabelText("Work map")).toHaveAttribute("data-reduced-motion", "true")
+    expect(screen.getByLabelText("Work map")).toHaveAttribute("data-increased-contrast", "true")
+    expect(screen.getByLabelText("Work map")).toHaveAttribute("data-reduced-transparency", "true")
   })
 })

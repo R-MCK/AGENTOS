@@ -48,7 +48,7 @@ export function WorkMapNodeButton({ node, position, projectName, selected, keybo
       data-status={node.status}
       onClick={() => onSelect(node.id)}
       onFocus={() => onFocus(node.id)}
-      style={{ left: `${position.x + 500}px`, top: `${position.y + 320}px` }}
+      style={{ left: `${position.x}px`, top: `${position.y}px` }}
       type="button"
     >
       <span className="work-map-node-icon" aria-hidden="true"><Icon /></span>
