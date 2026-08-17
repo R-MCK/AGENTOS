@@ -346,9 +346,9 @@ const snapshotSchema = z.object({
     while (current.parentID !== null) {
       if (seen.has(current.id)) { issue(["workMap", "nodes"], "parent ownership cannot contain a cycle"); break; }
       seen.add(current.id);
-      const parent = nodesByID.get(current.parentID);
-      if (!parent) break;
-      current = parent;
+      const parentNode = nodesByID.get(current.parentID);
+      if (!parentNode) break;
+      current = parentNode;
     }
   }
 

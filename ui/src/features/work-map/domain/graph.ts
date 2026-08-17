@@ -46,7 +46,7 @@ export function createWorkMapGraph(snapshot: WorkMapSnapshot): WorkMapGraph {
     if (depthByID.has(node.id)) continue;
     const trail: string[] = []; let current: string | null = node.id;
     while (current !== null && !depthByID.has(current)) { trail.push(current); const parentID: string | null = nodesByID.get(current)?.parentID ?? null; if (parentID !== null) parentLinkVisits++; current = parentID; }
-    for (const id of trail.reverse()) { const parentID = nodesByID.get(id)?.parentID ?? null; const parent = parentID ? nodesByID.get(parentID) : undefined; depthByID.set(id, parentID ? (depthByID.get(parentID) ?? 0) + 1 : 0); hasTaskRunAncestorByID.set(id, parent?.kind === "task_run" || (parentID ? hasTaskRunAncestorByID.get(parentID) === true : false)); }
+    for (const id of trail.reverse()) { const parentID = nodesByID.get(id)?.parentID ?? null; const parentNode = parentID ? nodesByID.get(parentID) : undefined; depthByID.set(id, parentID ? (depthByID.get(parentID) ?? 0) + 1 : 0); hasTaskRunAncestorByID.set(id, parentNode?.kind === "task_run" || (parentID ? hasTaskRunAncestorByID.get(parentID) === true : false)); }
   }
   const edges = snapshot.edges.filter(edge => nodesByID.has(edge.sourceID) && nodesByID.has(edge.targetID)).slice().sort((a, b) => compareIDs(a.id, b.id));
   const edgesByID = new Map(edges.map(edge => [edge.id, edge]));
