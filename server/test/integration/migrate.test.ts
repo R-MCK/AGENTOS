@@ -21,11 +21,12 @@ describe("durable factory migration ledger", () => {
         "002_shadow_evaluations.sql",
         "003_shadow_evaluation_materialization_order.sql",
         "004_transactional_event_cursor.sql",
+        "005_factory_source_polls.sql",
       ]);
       const ledger = await blank.pool.query<{ filename: string; has_applied_at: boolean }>(
         "SELECT filename, applied_at IS NOT NULL AS has_applied_at FROM agentos_factory_metadata.migration_ledger ORDER BY filename",
       );
-      expect(ledger.rows).toHaveLength(4);
+      expect(ledger.rows).toHaveLength(5);
       expect(ledger.rows.every((row) => row.has_applied_at)).toBe(true);
       expect(await applyMigrations(blank.pool)).toEqual([]);
     } finally {

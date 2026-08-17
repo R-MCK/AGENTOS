@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { createApp } from "../../src/http/app.js";
 import type { CanonicalRecord, FactorySnapshotRead, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
-import type { AdmissionSnapshot, ControlPlaneEvent, EligibilityEpisode, LinearIssueObservation, ShadowDecision, ShadowEvaluation } from "../../src/domain/factory-records.js";
+import type { AdmissionSnapshot, ControlPlaneEvent, EligibilityEpisode, FactorySourcePoll, LinearIssueObservation, ShadowDecision, ShadowEvaluation } from "../../src/domain/factory-records.js";
 import type { AdmissionSnapshotID, ISOTimestamp, LinearIssueID, ShadowDecisionID, ShadowEvaluationID } from "../../src/domain/ids.js";
 import { admissionSnapshot, issue } from "../support/factory-fixtures.js";
 import { admissionSnapshotID, episodeID, shadowDecisionID, shadowEvaluationID, isoTimestamp } from "../../src/domain/ids.js";
@@ -381,7 +381,9 @@ class MemoryFactoryStore implements FactoryStore {
   }
   async recordAdmissionSnapshot(_snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> { throw new Error("not used"); }
   async admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null> { return this.snapshots.get(id) ?? null; }
-  async recordShadowEvaluation(_evaluation: ShadowEvaluation, _decisions: readonly ShadowDecision[]): Promise<CanonicalRecord<ShadowEvaluation>> { throw new Error("not used"); }
+  async recordIncompleteSourcePoll(_poll: FactorySourcePoll): Promise<CanonicalRecord<FactorySourcePoll>> { throw new Error("not used"); }
+  async recordShadowEvaluation(_evaluation: ShadowEvaluation, _decisions: readonly ShadowDecision[], _poll?: FactorySourcePoll): Promise<CanonicalRecord<ShadowEvaluation>> { throw new Error("not used"); }
+  async latestSourcePoll(): Promise<CanonicalRecord<FactorySourcePoll> | null> { return null; }
   async latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null> { return [...this.evaluations.values()].at(-1) ?? null; }
   async shadowDecisionsForEvaluation(evaluationID: ShadowEvaluationID): Promise<readonly CanonicalRecord<ShadowDecision>[]> {
     return [...this.decisions.values()].filter((decision) => decision.value.evaluationID === evaluationID);

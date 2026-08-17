@@ -4,6 +4,7 @@ import type {
   AdmissionSnapshot,
   ControlPlaneEvent,
   EligibilityEpisode,
+  FactorySourcePoll,
   JSONValue,
   LinearIssueObservation,
   ShadowDecision,
@@ -284,12 +285,53 @@ export class PostgresFactoryStore implements FactoryStore {
     return this.readCanonical("admission_snapshots", id);
   }
 
+  async recordIncompleteSourcePoll(poll: FactorySourcePoll): Promise<CanonicalRecord<FactorySourcePoll>> {
+    assertSourcePoll(poll, false);
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const inserted = await client.query<PayloadRow<FactorySourcePoll>>(
+        `INSERT INTO factory_source_polls
+          (id, observed_at, complete, evaluation_id, payload, payload_digest)
+         VALUES ($1, $2, false, NULL, $3::jsonb, $4)
+         ON CONFLICT (id) DO NOTHING
+         RETURNING payload, payload_digest`,
+        [poll.id, poll.observedAt, JSON.stringify(poll), digest(poll)],
+      );
+      const canonical = inserted.rowCount === 1
+        ? canonicalFromRow(inserted.rows[0]!)
+        : await this.requireMatchingCanonical<FactorySourcePoll>(client, "factory_source_polls", poll.id, digest(poll));
+      if (inserted.rowCount === 1) {
+        await this.appendEvent(client, "factory_source_poll_recorded", "factory_source_poll", poll.id, {
+          pollID: poll.id,
+          complete: false,
+          observedAt: poll.observedAt,
+          observedIssueCount: poll.observedIssueCount,
+        });
+      }
+      await client.query("COMMIT");
+      return canonical;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async recordShadowEvaluation(
     evaluation: ShadowEvaluation,
     decisions: readonly ShadowDecision[],
+    poll?: FactorySourcePoll,
   ): Promise<CanonicalRecord<ShadowEvaluation>> {
     if (decisions.length !== evaluation.admissionSnapshotIDs.length) {
       throw new Error("a complete shadow evaluation must contain exactly one decision for every admission snapshot");
+    }
+    if (poll !== undefined) {
+      assertSourcePoll(poll, true);
+      if (poll.evaluationID !== evaluation.id) {
+        throw new Error("complete source poll must reference its shadow evaluation");
+      }
     }
     const client = await this.pool.connect();
     try {
@@ -310,6 +352,27 @@ export class PostgresFactoryStore implements FactoryStore {
           evaluationID: evaluation.id,
           capacity: evaluation.capacity,
         });
+      }
+      if (poll !== undefined) {
+        const pollInserted = await client.query<PayloadRow<FactorySourcePoll>>(
+          `INSERT INTO factory_source_polls
+            (id, observed_at, complete, evaluation_id, payload, payload_digest)
+           VALUES ($1, $2, true, $3, $4::jsonb, $5)
+           ON CONFLICT (id) DO NOTHING
+           RETURNING payload, payload_digest`,
+          [poll.id, poll.observedAt, poll.evaluationID, JSON.stringify(poll), digest(poll)],
+        );
+        if (pollInserted.rowCount === 0) {
+          await this.requireMatchingCanonical<FactorySourcePoll>(client, "factory_source_polls", poll.id, digest(poll));
+        } else {
+          await this.appendEvent(client, "factory_source_poll_recorded", "factory_source_poll", poll.id, {
+            pollID: poll.id,
+            complete: true,
+            observedAt: poll.observedAt,
+            observedIssueCount: poll.observedIssueCount,
+            evaluationID: evaluation.id,
+          });
+        }
       }
       for (const [position, decision] of decisions.entries()) {
         this.assertDecisionMatchesEvaluation(evaluation, decision, position);
@@ -341,6 +404,14 @@ export class PostgresFactoryStore implements FactoryStore {
     } finally {
       client.release();
     }
+  }
+
+  async latestSourcePoll(): Promise<CanonicalRecord<FactorySourcePoll> | null> {
+    const result = await this.pool.query<PayloadRow<FactorySourcePoll>>(
+      "SELECT payload, payload_digest FROM factory_source_polls ORDER BY created_at DESC, id DESC LIMIT 1",
+    );
+    const row = result.rows[0];
+    return row === undefined ? null : canonicalFromRow(row);
   }
 
   async latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null> {
@@ -462,7 +533,7 @@ export class PostgresFactoryStore implements FactoryStore {
   }
 
   private async readCanonical<T>(
-    table: "admission_snapshots" | "shadow_decisions",
+    table: "admission_snapshots" | "shadow_decisions" | "factory_source_polls",
     id: string,
   ): Promise<CanonicalRecord<T> | null> {
     return this.readCanonicalWithClient<T>(this.pool, table, id);
@@ -470,7 +541,7 @@ export class PostgresFactoryStore implements FactoryStore {
 
   private async readCanonicalWithClient<T>(
     client: Pool | PoolClient,
-    table: "admission_snapshots" | "shadow_decisions" | "shadow_evaluations",
+    table: "admission_snapshots" | "shadow_decisions" | "shadow_evaluations" | "factory_source_polls",
     id: string,
   ): Promise<CanonicalRecord<T> | null> {
     const result = await client.query<PayloadRow<T>>(`SELECT payload, payload_digest FROM ${table} WHERE id = $1`, [id]);
@@ -480,7 +551,7 @@ export class PostgresFactoryStore implements FactoryStore {
 
   private async requireMatchingCanonical<T>(
     client: Pool | PoolClient,
-    table: "admission_snapshots" | "shadow_decisions" | "shadow_evaluations",
+    table: "admission_snapshots" | "shadow_decisions" | "shadow_evaluations" | "factory_source_polls",
     id: string,
     expectedDigest: string,
   ): Promise<CanonicalRecord<T>> {
@@ -649,6 +720,21 @@ export class PostgresFactoryStore implements FactoryStore {
        VALUES ($1, $2, now(), $3, $4, $5, $6::jsonb, $7)`,
       [sequence, controlPlaneEventID(`event-${sequence}`), kind, aggregateType, aggregateID, JSON.stringify(payload), digest(payload)],
     );
+  }
+}
+
+function assertSourcePoll(poll: FactorySourcePoll, expectedComplete: boolean): void {
+  if (poll.scope !== "filecopia") throw new Error("source poll scope must be filecopia");
+  if (poll.complete !== expectedComplete) throw new Error("source poll completeness does not match its persistence path");
+  if (poll.complete !== (poll.evaluationID !== null)) {
+    throw new Error("source poll completeness must match its evaluation link");
+  }
+  if (poll.id.trim().length === 0) throw new Error("source poll ID must not be empty");
+  if (!Number.isSafeInteger(poll.observedIssueCount) || poll.observedIssueCount < 0) {
+    throw new Error("source poll issue count must be a non-negative safe integer");
+  }
+  if (!/^[a-f0-9]{64}$/.test(poll.observationSetDigest)) {
+    throw new Error("source poll observation-set digest must be lowercase SHA-256 hex");
   }
 }
 

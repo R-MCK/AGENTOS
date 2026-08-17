@@ -12,6 +12,16 @@ import type {
   ShadowEvaluationID,
 } from "./ids.js";
 
+export type FactorySourcePoll = Readonly<{
+  id: string;
+  scope: "filecopia";
+  observedAt: ISOTimestamp;
+  complete: boolean;
+  observedIssueCount: number;
+  observationSetDigest: string;
+  evaluationID: ShadowEvaluationID | null;
+}>;
+
 export type FactoryRunState =
   | "observed"
   | "reviewing"

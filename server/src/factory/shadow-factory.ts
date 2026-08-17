@@ -5,9 +5,11 @@ import {
   compareEligibleCandidates,
   evaluateEligibility,
 } from "../domain/eligibility-policy.js";
+import { canonicalEvidenceDigest } from "../domain/admission-reviewer.js";
 import type {
   AdmissionSnapshot,
   EvidenceOutcome,
+  FactorySourcePoll,
   LinearIssueObservation,
   ShadowDecision,
   ShadowEvaluation,
@@ -19,6 +21,7 @@ import {
   canonicalShadowDecisionID,
   canonicalShadowEvaluationID,
 } from "../domain/shadow-evaluation-identity.js";
+import { canonicalSourcePollID, type SourcePollIdentityInput } from "../domain/source-poll-identity.js";
 import { buildShadowSchedule } from "../domain/shadow-scheduler.js";
 import type { FactoryStore } from "../store/factory-store.js";
 import type { AdmissionFactsProvider } from "./admission-facts-provider.js";
@@ -90,10 +93,16 @@ export class ShadowFactory {
       projectID: FILECOPIA_PROJECT_ID,
     });
     const observed = await this.observePoll(poll.issues, poll.complete);
+    const sourcePollIdentity = buildSourcePollIdentity(poll.issues, poll.complete, evaluationIdentity);
 
     // A partial view can establish neither a complete candidate set nor safe
     // capacity/overlap facts. Observations are retained, but nothing advances.
     if (!poll.complete) {
+      await this.options.store.recordIncompleteSourcePoll({
+        ...sourcePollIdentity,
+        id: canonicalSourcePollID(sourcePollIdentity),
+        evaluationID: null,
+      });
       return summary(this.options.now(), false, poll.issues.length, []);
     }
 
@@ -149,7 +158,12 @@ export class ShadowFactory {
       };
       return decision;
     });
-    await this.options.store.recordShadowEvaluation(evaluation, decisions);
+    const sourcePoll: FactorySourcePoll = {
+      ...sourcePollIdentity,
+      id: canonicalSourcePollID(sourcePollIdentity),
+      evaluationID: evaluation.id,
+    };
+    await this.options.store.recordShadowEvaluation(evaluation, decisions, sourcePoll);
     const identifiers = new Map(candidates.map((candidate) => [candidate.observation.issueID, candidate.observation.identifier]));
 
     return summary(evaluation.evaluatedAt, true, poll.issues.length, decisions.map((decision) => safeDecision(decision, identifiers.get(decision.issueID))));
@@ -186,6 +200,25 @@ export class ShadowFactory {
       frozenAt: candidate.observation.observedAt,
     })).value;
   }
+}
+
+function buildSourcePollIdentity(
+  issues: readonly LinearIssueObservation[],
+  complete: boolean,
+  evaluationIdentity: ISOTimestamp,
+): SourcePollIdentityInput {
+  const observedAt = issues.map((issue) => issue.observedAt).sort().at(-1) ?? evaluationIdentity;
+  return {
+    scope: "filecopia",
+    observedAt,
+    complete,
+    observedIssueCount: issues.length,
+    observationSetDigest: canonicalEvidenceDigest(
+      [...issues]
+        .sort((left, right) => left.issueID.localeCompare(right.issueID))
+        .map((issue) => ({ ...issue })),
+    ),
+  };
 }
 
 function compareObservationIDs(a: LinearIssueObservation, b: LinearIssueObservation): number {

@@ -6,6 +6,7 @@ import type {
   AdmissionSnapshot,
   ControlPlaneEvent,
   EligibilityEpisode,
+  FactorySourcePoll,
   LinearIssueObservation,
   ShadowDecision,
   ShadowEvaluation,
@@ -59,6 +60,11 @@ describe("FileCopia shadow factory", () => {
     expect(summary.wouldDispatch).toEqual([]);
     expect(summary.pollComplete).toBe(false);
     expect(await store.openEpisodes()).toHaveLength(1);
+    expect(store.sourcePolls.at(-1)).toMatchObject({
+      complete: false,
+      observedIssueCount: 0,
+      evaluationID: null,
+    });
   });
 
   it("rejects a concurrent poll before it reads Linear or reconciles state", async () => {
@@ -355,6 +361,7 @@ class MemoryFactoryStore implements FactoryStore {
   readonly snapshotRecords = new Map<AdmissionSnapshotID, CanonicalRecord<AdmissionSnapshot>>();
   readonly decisionRecords = new Map<ShadowDecisionID, CanonicalRecord<ShadowDecision>>();
   readonly evaluationRecords = new Map<ShadowEvaluationID, CanonicalRecord<ShadowEvaluation>>();
+  readonly sourcePollRecords = new Map<string, CanonicalRecord<FactorySourcePoll>>();
   episodeOpenEvents = 0;
   readonly completePollReconciliations: LinearIssueID[][] = [];
   private pollLeaseHeld = false;
@@ -370,6 +377,11 @@ class MemoryFactoryStore implements FactoryStore {
   get evaluations(): readonly ShadowEvaluation[] {
     return [...this.evaluationRecords.values()].map((record) => record.value);
   }
+
+  get sourcePolls(): readonly FactorySourcePoll[] {
+    return [...this.sourcePollRecords.values()].map((record) => record.value);
+  }
+
 
   async observeIssue(observation: LinearIssueObservation, poll: PollResult = { complete: true }): Promise<ObserveIssueResult> {
     const observationKey = `${observation.issueID}:${observation.sourceRevision}`;
@@ -444,13 +456,29 @@ class MemoryFactoryStore implements FactoryStore {
     return this.snapshotRecords.get(id) ?? null;
   }
 
-  async recordShadowEvaluation(evaluation: ShadowEvaluation, decisions: readonly ShadowDecision[]): Promise<CanonicalRecord<ShadowEvaluation>> {
-    const current = this.evaluationRecords.get(evaluation.id);
+  async recordIncompleteSourcePoll(poll: FactorySourcePoll): Promise<CanonicalRecord<FactorySourcePoll>> {
+    const current = this.sourcePollRecords.get(poll.id);
     if (current !== undefined) return current;
+    const record = canonical(poll);
+    this.sourcePollRecords.set(poll.id, record);
+    return record;
+  }
+
+  async recordShadowEvaluation(evaluation: ShadowEvaluation, decisions: readonly ShadowDecision[], poll?: FactorySourcePoll): Promise<CanonicalRecord<ShadowEvaluation>> {
+    const current = this.evaluationRecords.get(evaluation.id);
+    if (current !== undefined) {
+      if (poll !== undefined && !this.sourcePollRecords.has(poll.id)) this.sourcePollRecords.set(poll.id, canonical(poll));
+      return current;
+    }
     const record = canonical(evaluation);
     this.evaluationRecords.set(evaluation.id, record);
     for (const decision of decisions) this.decisionRecords.set(decision.id, canonical(decision));
+    if (poll !== undefined) this.sourcePollRecords.set(poll.id, canonical(poll));
     return record;
+  }
+
+  async latestSourcePoll(): Promise<CanonicalRecord<FactorySourcePoll> | null> {
+    return [...this.sourcePollRecords.values()].at(-1) ?? null;
   }
 
   async latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null> {

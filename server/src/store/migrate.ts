@@ -83,6 +83,7 @@ const CANONICAL_FACTORY_TABLES = [
   "admission_snapshots",
   "shadow_decisions",
   "shadow_evaluations",
+  "factory_source_polls",
   "control_plane_events",
 ] as const;
 

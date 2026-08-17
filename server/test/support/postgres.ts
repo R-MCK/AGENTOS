@@ -73,6 +73,7 @@ export async function resetFactoryDatabase(pool: Pool): Promise<void> {
   await pool.query(`
     TRUNCATE TABLE
       control_plane_events,
+      factory_source_polls,
       shadow_decisions,
       shadow_evaluations,
       admission_snapshots,

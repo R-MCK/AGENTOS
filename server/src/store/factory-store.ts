@@ -2,6 +2,7 @@ import type {
   AdmissionSnapshot,
   ControlPlaneEvent,
   EligibilityEpisode,
+  FactorySourcePoll,
   LinearIssueObservation,
   ShadowDecision,
   ShadowEvaluation,
@@ -53,7 +54,13 @@ export interface FactoryStore {
   readSnapshot(): Promise<FactorySnapshotRead>;
   recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>>;
   admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null>;
-  recordShadowEvaluation(evaluation: ShadowEvaluation, decisions: readonly ShadowDecision[]): Promise<CanonicalRecord<ShadowEvaluation>>;
+  recordIncompleteSourcePoll(poll: FactorySourcePoll): Promise<CanonicalRecord<FactorySourcePoll>>;
+  recordShadowEvaluation(
+    evaluation: ShadowEvaluation,
+    decisions: readonly ShadowDecision[],
+    poll?: FactorySourcePoll,
+  ): Promise<CanonicalRecord<ShadowEvaluation>>;
+  latestSourcePoll(): Promise<CanonicalRecord<FactorySourcePoll> | null>;
   latestCompleteShadowEvaluation(): Promise<CanonicalRecord<ShadowEvaluation> | null>;
   shadowDecisionsForEvaluation(evaluationID: ShadowEvaluationID): Promise<readonly CanonicalRecord<ShadowDecision>[]>;
   shadowDecision(id: ShadowDecisionID): Promise<CanonicalRecord<ShadowDecision> | null>;

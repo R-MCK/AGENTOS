@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { admissionSnapshotID, episodeID, isoTimestamp, issueID, shadowDecisionID, shadowEvaluationID } from "../../src/domain/ids.js";
+import { canonicalSourcePollID } from "../../src/domain/source-poll-identity.js";
 import { PostgresFactoryStore } from "../../src/store/postgres-factory-store.js";
 import { applyMigrations } from "../../src/store/migrate.js";
 import {
@@ -43,6 +44,7 @@ describe("PostgresFactoryStore", () => {
       "admission_snapshots",
       "control_plane_events",
       "eligibility_episodes",
+      "factory_source_polls",
       "linear_issue_observations",
       "shadow_decisions",
       "shadow_evaluations",
@@ -103,6 +105,87 @@ describe("PostgresFactoryStore", () => {
 
     await store.observeIssue(issue());
     expect((await store.eventsAfter(0)).map((event) => event.sequence)).toEqual([1]);
+  });
+
+  it("persists an incomplete source poll without creating a complete evaluation", async () => {
+    const identity = {
+      scope: "filecopia" as const,
+      observedAt: isoTimestamp("2026-08-16T09:00:00.000Z"),
+      complete: false as const,
+      observedIssueCount: 1,
+      observationSetDigest: "a".repeat(64),
+    };
+    const poll = {
+      ...identity,
+      id: canonicalSourcePollID(identity),
+      evaluationID: null,
+    } as const;
+
+    expect(await store.recordIncompleteSourcePoll(poll)).toMatchObject({ value: poll });
+    expect(await store.latestSourcePoll()).toMatchObject({ value: { complete: false, observedIssueCount: 1, evaluationID: null } });
+    expect(await store.latestCompleteShadowEvaluation()).toBeNull();
+    expect((await store.eventsAfter(0)).map((event) => event.kind)).toEqual(["factory_source_poll_recorded"]);
+    expect((await store.eventsAfter(0))[0]?.payload).not.toHaveProperty("issueID");
+  });
+
+  it("commits a complete source poll with its evaluation and decisions atomically", async () => {
+    await store.observeIssue(issue());
+    const snapshot = admissionSnapshot();
+    await store.recordAdmissionSnapshot(snapshot);
+    const evaluation = evaluationFor(snapshot, "evaluation-source-poll");
+    const decision = decisionFor(evaluation, snapshot, "decision-source-poll");
+    const identity = {
+      scope: "filecopia" as const,
+      observedAt: evaluation.evaluatedAt,
+      complete: true as const,
+      observedIssueCount: 1,
+      observationSetDigest: "b".repeat(64),
+    };
+    const poll = { ...identity, id: canonicalSourcePollID(identity), evaluationID: evaluation.id } as const;
+
+    await store.recordShadowEvaluation(evaluation, [decision], poll);
+
+    expect(await store.latestSourcePoll()).toMatchObject({ value: poll });
+    expect(await store.latestCompleteShadowEvaluation()).toMatchObject({ value: evaluation });
+  });
+
+  it("rolls back the complete poll and evaluation when a decision insert fails", async () => {
+    await store.observeIssue(issue());
+    const snapshot = admissionSnapshot({ id: admissionSnapshotID("snapshot-atomic-failure") });
+    await store.recordAdmissionSnapshot(snapshot);
+    const evaluation = evaluationFor(snapshot, "evaluation-atomic-failure");
+    const decision = decisionFor(evaluation, snapshot, "decision-atomic-failure");
+    const identity = {
+      scope: "filecopia" as const,
+      observedAt: evaluation.evaluatedAt,
+      complete: true as const,
+      observedIssueCount: 1,
+      observationSetDigest: "c".repeat(64),
+    };
+    const poll = { ...identity, id: canonicalSourcePollID(identity), evaluationID: evaluation.id } as const;
+    await pool.query(`
+      CREATE FUNCTION reject_shadow_decision_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'forced shadow decision insert failure';
+      END;
+      $$;
+      CREATE TRIGGER reject_shadow_decision_insert
+      BEFORE INSERT ON shadow_decisions
+      FOR EACH ROW EXECUTE FUNCTION reject_shadow_decision_insert();
+    `);
+    try {
+      await expect(store.recordShadowEvaluation(evaluation, [decision], poll)).rejects.toThrow(/forced shadow decision insert failure/);
+    } finally {
+      await pool.query("DROP TRIGGER IF EXISTS reject_shadow_decision_insert ON shadow_decisions");
+      await pool.query("DROP FUNCTION IF EXISTS reject_shadow_decision_insert()");
+    }
+
+    expect(await store.latestSourcePoll()).toBeNull();
+    expect(await store.latestCompleteShadowEvaluation()).toBeNull();
+    expect(await store.eventsAfter(0)).toHaveLength(2);
+
+    await store.recordShadowEvaluation(evaluation, [decision], poll);
+    expect((await store.eventsAfter(0)).map((event) => event.sequence)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it("acquires a non-blocking exclusive session lease for full poll execution", async () => {
@@ -493,9 +576,9 @@ describe("PostgresFactoryStore", () => {
     );
 
     // Controlled isolated fixture for a database that had only migrations 001
-    // and 002 applied. Re-run 003 and 004 in their recorded historical order.
+    // and 002 applied. Re-run 003, 004, and 005 in their recorded historical order.
     await pool.query("DROP TABLE control_plane_event_cursor_metadata");
-    await pool.query("DELETE FROM agentos_factory_metadata.migration_ledger WHERE filename IN ('003_shadow_evaluation_materialization_order.sql', '004_transactional_event_cursor.sql')");
+    await pool.query("DELETE FROM agentos_factory_metadata.migration_ledger WHERE filename IN ('003_shadow_evaluation_materialization_order.sql', '004_transactional_event_cursor.sql', '005_factory_source_polls.sql')");
     await applyMigrations(pool);
     const upgraded = await pool.query<{ id: string; materialization_sequence: string }>(
       "SELECT id, materialization_sequence::text FROM shadow_evaluations ORDER BY materialization_sequence",
