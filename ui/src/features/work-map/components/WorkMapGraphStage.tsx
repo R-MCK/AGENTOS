@@ -8,6 +8,22 @@ import type { WorkMapController } from "../use-work-map-controller"
 import { WorkMapCanvas } from "./WorkMapCanvas"
 import { WorkMapNodeButton } from "./WorkMapNodeButton"
 
+const NODE_SIZE = { width: 184, height: 146 }
+const FRAME_PADDING = 8
+
+function fittedProjectViewport(positions: Readonly<Record<string, WorkMapPoint>>, viewport: { width: number; height: number }): typeof DEFAULT_FRAME {
+  const points = Object.values(positions).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y))
+  if (!points.length || viewport.width <= 1 || viewport.height <= 1) return DEFAULT_FRAME
+  const minX = Math.min(...points.map(point => point.x)) - NODE_SIZE.width / 2
+  const maxX = Math.max(...points.map(point => point.x)) + NODE_SIZE.width / 2
+  const minY = Math.min(...points.map(point => point.y)) - NODE_SIZE.height / 2
+  const maxY = Math.max(...points.map(point => point.y)) + NODE_SIZE.height / 2
+  const scale = Math.min(2.5, Math.max(0.35, Math.min((viewport.width - FRAME_PADDING * 2) / (maxX - minX), (viewport.height - FRAME_PADDING * 2) / (maxY - minY))))
+  return { offset: { x: -(minX + maxX) * scale / 2, y: -(minY + maxY) * scale / 2 }, scale }
+}
+
+const DEFAULT_FRAME = { offset: { x: 0, y: 0 }, scale: 0.35 }
+
 /** The sole rendered coordinate space: canvas paths and semantic node buttons share this stage. */
 export function WorkMapGraphStage({ controller }: { controller: WorkMapController }) {
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -45,6 +61,11 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
       window.removeEventListener("resize", measure)
     }
   }, [])
+
+  useLayoutEffect(() => {
+    if (controller.scene.kind !== "project" || !controller.isViewportAutoFramed || !controller.frameViewport) return
+    controller.frameViewport(fittedProjectViewport(controller.layout.positions, viewportSize))
+  }, [controller, viewportSize])
 
   // The layout origin is the visual centre of the viewport. Browser events are
   // client coordinates; converting to this origin here is the only DOM-space

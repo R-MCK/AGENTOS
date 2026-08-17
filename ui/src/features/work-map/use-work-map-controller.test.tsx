@@ -50,6 +50,31 @@ describe("useWorkMapController", () => {
     expect(result.current.localFocusNodeID).toBe(ticket.id)
   })
 
+  it("auto-frames only an initial or explicit-recentered project view and preserves a manual viewport", async () => {
+    const { result } = await loadedController()
+    const project = result.current.projection.nodes.find(node => node.kind === "project")!
+    const framed = { offset: { x: 32, y: -18 }, scale: 0.62 }
+    const manual = { offset: { x: 91, y: 37 }, scale: 0.8 }
+
+    act(() => result.current.focusProject(project.id))
+    expect(result.current.isViewportAutoFramed).toBe(true)
+    act(() => result.current.frameViewport?.(framed))
+    expect(result.current.viewport).toEqual(framed)
+    act(() => result.current.setViewport(manual))
+    expect(result.current.isViewportAutoFramed).toBe(false)
+    act(() => result.current.frameViewport?.({ offset: { x: 0, y: 0 }, scale: 0.35 }))
+    expect(result.current.viewport).toEqual(manual)
+
+    act(() => result.current.handleEscape())
+    act(() => result.current.focusProject(project.id))
+    expect(result.current.isViewportAutoFramed).toBe(false)
+    expect(result.current.viewport).toEqual(manual)
+    act(() => result.current.recenterViewport())
+    expect(result.current.isViewportAutoFramed).toBe(true)
+    act(() => result.current.frameViewport?.(framed))
+    expect(result.current.viewport).toEqual(framed)
+  })
+
   it("unwinds Escape in follow, local, aggregate, then project order", async () => {
     const { result } = await loadedController(createWorkMapBudgetFixture(), { maxNodes: 20, maxEdges: 30 })
     act(() => result.current.updateFilter({ timeRange: "all" }))

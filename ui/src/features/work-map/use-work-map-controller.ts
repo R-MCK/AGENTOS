@@ -40,6 +40,8 @@ export type WorkMapController = Readonly<{
   expansion: WorkMapProjectionExpansion
   filter: WorkMapFilter
   viewport: WorkMapViewport
+  /** True only while the renderer may adapt the initial/recentred project frame to measured stage bounds. */
+  isViewportAutoFramed?: boolean
   viewportPointerAnchor: WorkMapPoint
   preferences: WorkMapBrowserPreferences
   status: Readonly<{ code: WorkMapStatusCode; copy: string }>
@@ -59,6 +61,7 @@ export type WorkMapController = Readonly<{
   zoomViewport(factor: number, anchor?: WorkMapPoint): void
   recordViewportPointerAnchor(anchor: WorkMapPoint): void
   recenterViewport(): void
+  frameViewport?(viewport: WorkMapViewport): void
   pin(nodeID: string): void
   unpin(nodeID: string): void
   followSelected(): void
@@ -224,6 +227,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   const [projectViewports, setProjectViewports] = useState<Readonly<Record<string, WorkMapViewport>>>(initialPreferences.projectViewports)
   const initialViewport = initialPreferences.constellationViewport
   const [viewport, setViewportState] = useState<WorkMapViewport>(initialViewport)
+  const [viewportAutoFramed, setViewportAutoFramed] = useState(false)
   const [viewportPointerAnchor, setViewportPointerAnchor] = useState<WorkMapPoint>({ x: 0, y: 0 })
   const [layoutStatus, setLayoutStatus] = useState<WorkMapLayoutStatus>("ready")
   const checkpoints = useRef<Record<string, Readonly<Record<string, WorkMapPoint>>>>({})
@@ -351,8 +355,10 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
     if (!project || project.kind !== "project") return false
     persistViewport(viewport)
     const nextScene: WorkMapSceneMode = { kind: "project", projectNodeID }
+    const savedViewport = projectViewports[sceneKey(nextScene)]
     setScene(nextScene)
-    setViewportState(projectViewports[sceneKey(nextScene)] ?? DEFAULT_PROJECT_VIEWPORT)
+    setViewportAutoFramed(!savedViewport)
+    setViewportState(savedViewport ?? DEFAULT_PROJECT_VIEWPORT)
     setSelectedNodeID(projectNodeID)
     setLocalFocusNodeID(null)
     setFollowedNodeID(null)
@@ -392,6 +398,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
       persistViewport(viewport)
       setScene({ kind: "constellation" })
       setViewportState(constellationViewport)
+      setViewportAutoFramed(false)
       setSelectedNodeID(null)
       setKeyboardFocusedNodeID(null)
     }
@@ -405,6 +412,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
 
   const setViewport = useCallback((next: WorkMapViewport) => {
     setFollowedNodeID(null)
+    setViewportAutoFramed(false)
     const safe = normaliseViewport(next)
     setViewportState(safe)
     persistViewport(safe)
@@ -412,7 +420,21 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   const panViewport = useCallback((translation: WorkMapPoint) => setViewport(viewportAfterPan(viewport, translation)), [setViewport, viewport])
   const zoomViewport = useCallback((factor: number, anchor: WorkMapPoint = { x: 0, y: 0 }) => setViewport(viewportAfterZoom(viewport, factor, anchor)), [setViewport, viewport])
   const recordViewportPointerAnchor = useCallback((anchor: WorkMapPoint) => { if (isFinitePoint(anchor)) setViewportPointerAnchor(anchor) }, [])
-  const recenterViewport = useCallback(() => setViewport(scene.kind === "project" ? DEFAULT_PROJECT_VIEWPORT : DEFAULT_WORK_MAP_VIEWPORT), [scene.kind, setViewport])
+  const recenterViewport = useCallback(() => {
+    if (scene.kind !== "project") { setViewport(DEFAULT_WORK_MAP_VIEWPORT); return }
+    setFollowedNodeID(null)
+    setViewportAutoFramed(true)
+    setViewportState(DEFAULT_PROJECT_VIEWPORT)
+    setProjectViewports(current => {
+      const { [sceneKey(scene)]: _, ...remaining } = current
+      return remaining
+    })
+  }, [scene, setViewport])
+  const frameViewport = useCallback((next: WorkMapViewport) => {
+    if (!viewportAutoFramed || scene.kind !== "project") return
+    const safe = normaliseViewport(next)
+    setViewportState(current => current.offset.x === safe.offset.x && current.offset.y === safe.offset.y && current.scale === safe.scale ? current : safe)
+  }, [scene.kind, viewportAutoFramed])
 
   const pin = useCallback((nodeID: string) => {
     const node = currentNode(nodeID), point = layout.positions[nodeID]
@@ -426,7 +448,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   }, [currentNode])
 
   const followSelected = useCallback(() => {
-    if (selectedNodeID && layout.positions[selectedNodeID]) setFollowedNodeID(selectedNodeID)
+    if (selectedNodeID && layout.positions[selectedNodeID]) { setViewportAutoFramed(false); setFollowedNodeID(selectedNodeID) }
   }, [layout.positions, selectedNodeID])
   const stopFollowing = useCallback(() => setFollowedNodeID(null), [])
   const commitLayout = useCallback((positions: Readonly<Record<string, WorkMapPoint>>, stopFollowing: boolean) => {
@@ -473,10 +495,10 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   const hasActiveFilters = filter.timeRange !== DEFAULT_WORK_MAP_FILTER.timeRange || filter.query !== "" || filter.statuses.size > 0 || filter.kinds.size > 0 || filter.projectID !== null || filter.taskID !== null || filter.agentID !== null || filter.runnerID !== null || filter.gateID !== null
 
   return {
-    scene, projection, renderedProjection, layout, layoutStatus, selectedNodeID, selectedNode, localFocusNodeID, followedNodeID, followedNode, keyboardFocusedNodeID, hasActiveFilters, canResetLayout: layoutStatus === "paused" || layout.pinnedNodeIDs.size > 0, expansion, filter, viewport, viewportPointerAnchor, preferences,
+    scene, projection, renderedProjection, layout, layoutStatus, selectedNodeID, selectedNode, localFocusNodeID, followedNodeID, followedNode, keyboardFocusedNodeID, hasActiveFilters, canResetLayout: layoutStatus === "paused" || layout.pinnedNodeIDs.size > 0, expansion, filter, viewport, isViewportAutoFramed: viewportAutoFramed, viewportPointerAnchor, preferences,
     status: sessionStatus(currentSession, layoutStatus), sessionState: currentSession,
     select, establishKeyboardFocus, moveSelection, focus, focusProject, showFullProject, handleEscape, setFilter: setFilterAndPersist, updateFilter, clearFilters,
-    setViewport, panViewport, zoomViewport, recordViewportPointerAnchor, recenterViewport, pin, unpin, followSelected, stopFollowing, checkpointLayout, applyConfirmedLayout, resetLayout,
+    setViewport, panViewport, zoomViewport, recordViewportPointerAnchor, recenterViewport, frameViewport, pin, unpin, followSelected, stopFollowing, checkpointLayout, applyConfirmedLayout, resetLayout,
     syncSession, retry,
   }
 }

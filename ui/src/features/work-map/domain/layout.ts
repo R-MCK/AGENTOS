@@ -68,13 +68,13 @@ function projectPositions(nodes: readonly GraphNode[], projectNodeID: string): R
   for (const task of taskRoots) attemptsByTask.set(task.id, attemptSubtree(task.id, attemptChildren, visited));
   const laneY = taskLanes(taskRoots, attemptsByTask, gates, outputs, fallbacks, nodesByID);
   const positions: Record<string, WorkMapPoint> = {};
-  for (const project of sorted(scoped.filter(node => node.kind === "project"))) positions[project.id] = { x: -700, y: 0 };
-  for (const task of taskRoots) positions[task.id] = { x: -420, y: laneY.get(task.id) ?? 0 };
+  for (const project of sorted(scoped.filter(node => node.kind === "project"))) positions[project.id] = { x: -400, y: 0 };
+  for (const task of taskRoots) positions[task.id] = { x: -240, y: laneY.get(task.id) ?? 0 };
   for (const task of taskRoots) placeAttempts(attemptsByTask.get(task.id) ?? [], laneY.get(task.id) ?? 0, nodesByID, positions);
   placeAttempts(sorted(attempts.filter(node => !visited.has(node.id))), 0, nodesByID, positions);
-  placeColumn(gates, 280, nodesByID, laneY, positions);
-  placeColumn(outputs, 520, nodesByID, laneY, positions);
-  placeColumn(fallbacks, 720, nodesByID, laneY, positions);
+  placeColumn(gates, 180, nodesByID, laneY, positions);
+  placeColumn(outputs, 300, nodesByID, laneY, positions);
+  placeColumn(fallbacks, 400, nodesByID, laneY, positions);
   return positions;
 }
 
@@ -112,7 +112,7 @@ function taskLanes(taskRoots: readonly GraphNode[], attemptsByTask: ReadonlyMap<
 }
 
 function placeAttempts(attempts: readonly GraphNode[], taskY: number, nodesByID: ReadonlyMap<string, GraphNode>, positions: Record<string, WorkMapPoint>): void {
-  for (const [index, attempt] of attempts.entries()) positions[attempt.id] = { x: Math.min(agentDepth(attempt.id, nodesByID) * 56, 224), y: taskY + centredY(index, attempts.length, ATTEMPT_SPACING) };
+  for (const [index, attempt] of attempts.entries()) positions[attempt.id] = { x: Math.min(agentDepth(attempt.id, nodesByID) * 44, 132), y: taskY + centredY(index, attempts.length, ATTEMPT_SPACING) };
 }
 
 function placeColumn(nodes: readonly GraphNode[], x: number, nodesByID: ReadonlyMap<string, GraphNode>, laneY: ReadonlyMap<string, number>, positions: Record<string, WorkMapPoint>): void {

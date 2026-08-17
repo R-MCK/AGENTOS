@@ -23,7 +23,7 @@ describe("canonicalWorkMapLayout", () => {
 
   it("keeps an explicit pin even when it collides with an unpinned lane node", () => {
     const nodes = [node("project-a", "project", null), node("task-a", "task_run", "project-a"), node("gate-a", "gate", "task-a")];
-    const layout = canonicalWorkMapLayout(nodes, { kind: "project", projectNodeID: "project-a" }, { "task-a": { x: 280, y: 0 } });
+    const layout = canonicalWorkMapLayout(nodes, { kind: "project", projectNodeID: "project-a" }, { "task-a": { x: 180, y: 0 } });
 
     expect(layout.positions["task-a"]).toEqual(layout.positions["gate-a"]);
     expect(layout.pinnedNodeIDs).toEqual(new Set(["task-a"]));
@@ -48,12 +48,12 @@ describe("canonicalWorkMapLayout", () => {
     const firstLane = ["task-a", "attempt-a", "attempt-b", "gate-a", "artifact-a", "input-a"].map(id => layout.positions[id]!.y);
     const secondLane = ["task-b", "gate-b"].map(id => layout.positions[id]!.y);
 
-    expect(layout.positions["task-a"]?.x).toBe(-420);
+    expect(layout.positions["task-a"]?.x).toBe(-240);
     expect(layout.positions["attempt-a"]?.x).toBe(0);
-    expect(layout.positions["attempt-b"]?.x).toBe(56);
-    expect(layout.positions["gate-a"]?.x).toBe(280);
-    expect(layout.positions["artifact-a"]?.x).toBe(520);
-    expect(layout.positions["input-a"]?.x).toBe(520);
+    expect(layout.positions["attempt-b"]?.x).toBe(44);
+    expect(layout.positions["gate-a"]?.x).toBe(180);
+    expect(layout.positions["artifact-a"]?.x).toBe(300);
+    expect(layout.positions["input-a"]?.x).toBe(300);
     expect(Math.max(...firstLane)).toBeLessThan(Math.min(...secondLane));
     expect(layout.positions["foreign-task"]).toBeUndefined();
   });
