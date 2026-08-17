@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { createApp } from "../../src/http/app.js";
-import type { CanonicalRecord, FactorySnapshotRead, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
+import type { CanonicalRecord, ControlPlaneProjectionSource, FactorySnapshotRead, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
 import type { AdmissionSnapshot, ControlPlaneEvent, EligibilityEpisode, FactorySourcePoll, LinearIssueObservation, ShadowDecision, ShadowEvaluation } from "../../src/domain/factory-records.js";
 import type { AdmissionSnapshotID, ISOTimestamp, LinearIssueID, ShadowDecisionID, ShadowEvaluationID } from "../../src/domain/ids.js";
 import { admissionSnapshot, issue } from "../support/factory-fixtures.js";
@@ -377,6 +377,15 @@ class MemoryFactoryStore implements FactoryStore {
       decisions: evaluation === null ? [] : [...this.decisions.values()].filter((decision) => decision.value.evaluationID === evaluation.value.id),
       openEpisodeCount: await this.openEpisodeCount(),
       lastSequence: this.events.at(-1)?.sequence ?? 0,
+    };
+  }
+  async readControlPlaneSource(): Promise<ControlPlaneProjectionSource> {
+    return {
+      sourcePoll: null,
+      evaluation: null,
+      rows: [],
+      openEpisodeCount: await this.openEpisodeCount(),
+      asOfSequence: this.events.at(-1)?.sequence ?? 0,
     };
   }
   async recordAdmissionSnapshot(_snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>> { throw new Error("not used"); }

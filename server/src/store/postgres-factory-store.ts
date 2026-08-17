@@ -24,6 +24,9 @@ import {
   MAX_OBSERVATION_ISSUES,
   MAX_STORE_EVENT_READ,
   type CanonicalRecord,
+  type ControlPlaneJoinFailure,
+  type ControlPlaneProjectionSource,
+  type ControlPlaneProjectionSourceRow,
   type FactoryStore,
   type FactorySnapshotRead,
   type ObserveIssueResult,
@@ -261,6 +264,92 @@ export class PostgresFactoryStore implements FactoryStore {
       const lastSequence = parseSafeCount(cursorResult.rows[0]?.sequence ?? "0", "database returned an invalid event sequence");
       await client.query("COMMIT");
       return { evaluation, decisions, openEpisodeCount: openCount, lastSequence };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async readControlPlaneSource(): Promise<ControlPlaneProjectionSource> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      const sourcePollResult = await client.query<PayloadRow<FactorySourcePoll>>(
+        "SELECT payload, payload_digest FROM factory_source_polls ORDER BY created_at DESC, id DESC LIMIT 1",
+      );
+      const sourcePollRow = sourcePollResult.rows[0];
+      const sourcePoll = sourcePollRow === undefined ? null : canonicalFromRow(sourcePollRow);
+
+      const evaluation = sourcePoll?.value.evaluationID === null || sourcePoll === null
+        ? null
+        : await this.readCanonicalWithClient<ShadowEvaluation>(client, "shadow_evaluations", sourcePoll.value.evaluationID);
+      const decisions = evaluation === null
+        ? []
+        : (await client.query<PayloadRow<ShadowDecision>>(
+          "SELECT payload, payload_digest FROM shadow_decisions WHERE evaluation_id = $1 ORDER BY evaluation_position ASC",
+          [evaluation.value.id],
+        )).rows.map(canonicalFromRow);
+
+      const rows: ControlPlaneProjectionSourceRow[] = [];
+      for (const decision of decisions) {
+        const admissionSnapshot = await this.readCanonicalWithClient<AdmissionSnapshot>(
+          client,
+          "admission_snapshots",
+          decision.value.admissionSnapshotID,
+        );
+        if (admissionSnapshot === null) {
+          rows.push({
+            decision,
+            admissionSnapshot: null,
+            observation: null,
+            joinFailure: controlPlaneJoinFailure("missing_admission_snapshot", {
+              evaluationID: decision.value.evaluationID,
+              decisionID: decision.value.id,
+              admissionSnapshotID: decision.value.admissionSnapshotID,
+            }),
+          });
+          continue;
+        }
+
+        const observation = await this.readObservationWithClient(
+          client,
+          admissionSnapshot.value.issueID,
+          admissionSnapshot.value.sourceRevision,
+        );
+        rows.push({
+          decision,
+          admissionSnapshot,
+          observation,
+          joinFailure: observation === null
+            ? controlPlaneJoinFailure("missing_observation", {
+              evaluationID: decision.value.evaluationID,
+              decisionID: decision.value.id,
+              admissionSnapshotID: admissionSnapshot.value.id,
+              issueID: admissionSnapshot.value.issueID,
+              sourceRevision: admissionSnapshot.value.sourceRevision,
+            })
+            : null,
+        });
+      }
+
+      const openCountResult = await client.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM eligibility_episodes WHERE ended_at IS NULL",
+      );
+      const openEpisodeCount = parseSafeCount(
+        openCountResult.rows[0]?.count,
+        "database returned an invalid open episode count",
+      );
+      const cursorResult = await client.query<{ sequence: string | null }>(
+        "SELECT max(sequence)::text AS sequence FROM control_plane_events",
+      );
+      const asOfSequence = parseSafeCount(
+        cursorResult.rows[0]?.sequence ?? "0",
+        "database returned an invalid event sequence",
+      );
+      await client.query("COMMIT");
+      return { sourcePoll, evaluation, rows, openEpisodeCount, asOfSequence };
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
@@ -588,6 +677,19 @@ export class PostgresFactoryStore implements FactoryStore {
     return canonicalFromRow(row);
   }
 
+  private async readObservationWithClient(
+    client: Pool | PoolClient,
+    issueID: string,
+    sourceRevision: string,
+  ): Promise<CanonicalRecord<LinearIssueObservation> | null> {
+    const result = await client.query<PayloadRow<LinearIssueObservation>>(
+      "SELECT payload, payload_digest FROM linear_issue_observations WHERE issue_id = $1 AND source_revision = $2",
+      [issueID, sourceRevision],
+    );
+    const row = result.rows[0];
+    return row === undefined ? null : canonicalFromRow(row);
+  }
+
   private async currentEpisodeForUpdate(
     client: PoolClient,
     issueID: string,
@@ -736,6 +838,13 @@ function assertSourcePoll(poll: FactorySourcePoll, expectedComplete: boolean): v
 
 function digest(value: unknown): string {
   return canonicalEvidenceDigest(value);
+}
+
+function controlPlaneJoinFailure(
+  kind: ControlPlaneJoinFailure["kind"],
+  canonicalJoinIdentity: object,
+): ControlPlaneJoinFailure {
+  return { kind, digest: digest({ kind, ...canonicalJoinIdentity }) };
 }
 
 function canonicalFromRow<T>(row: PayloadRow<T>): CanonicalRecord<T> {

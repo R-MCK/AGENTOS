@@ -24,7 +24,7 @@ import {
   type ShadowEvaluationID,
 } from "../../src/domain/ids.js";
 import type { EpisodeTransition, PollResult } from "../../src/factory/episode-tracker.js";
-import type { CanonicalRecord, FactorySnapshotRead, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
+import type { CanonicalRecord, ControlPlaneProjectionSource, FactorySnapshotRead, FactoryStore, ObserveIssueResult } from "../../src/store/factory-store.js";
 import { issue } from "../support/factory-fixtures.js";
 import { FakeLinearReadAdapter } from "../support/fake-linear-read-adapter.js";
 
@@ -431,6 +431,16 @@ class MemoryFactoryStore implements FactoryStore {
       decisions: evaluation === null ? [] : [...this.decisionRecords.values()].filter((decision) => decision.value.evaluationID === evaluation.value.id),
       openEpisodeCount: await this.openEpisodeCount(),
       lastSequence: 0,
+    };
+  }
+
+  async readControlPlaneSource(): Promise<ControlPlaneProjectionSource> {
+    return {
+      sourcePoll: null,
+      evaluation: null,
+      rows: [],
+      openEpisodeCount: await this.openEpisodeCount(),
+      asOfSequence: 0,
     };
   }
 

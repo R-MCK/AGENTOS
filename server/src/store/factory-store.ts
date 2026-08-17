@@ -30,6 +30,29 @@ export type FactorySnapshotRead = Readonly<{
   lastSequence: number;
 }>;
 
+/** A redacted diagnostic for an incomplete canonical join. */
+export type ControlPlaneJoinFailure = Readonly<{
+  kind: "missing_admission_snapshot" | "missing_observation";
+  digest: string;
+}>;
+
+/** One ordered decision and the exact canonical facts needed to project it. */
+export type ControlPlaneProjectionSourceRow = Readonly<{
+  decision: CanonicalRecord<ShadowDecision>;
+  admissionSnapshot: CanonicalRecord<AdmissionSnapshot> | null;
+  observation: CanonicalRecord<LinearIssueObservation> | null;
+  joinFailure: ControlPlaneJoinFailure | null;
+}>;
+
+/** A single repeatable-read source for the read-only control-plane projector. */
+export type ControlPlaneProjectionSource = Readonly<{
+  sourcePoll: CanonicalRecord<FactorySourcePoll> | null;
+  evaluation: CanonicalRecord<ShadowEvaluation> | null;
+  rows: readonly ControlPlaneProjectionSourceRow[];
+  openEpisodeCount: number;
+  asOfSequence: number;
+}>;
+
 /** Exclusive ownership of one full source-poll execution, released in a finally block. */
 export type PollExecutionLease = Readonly<{
   release(): Promise<void>;
@@ -52,6 +75,8 @@ export interface FactoryStore {
   openEpisodeCount(): Promise<number>;
   /** Reads evaluation, decisions, open count, and cursor from one database snapshot. */
   readSnapshot(): Promise<FactorySnapshotRead>;
+  /** Reads one source-poll-linked canonical projection input from one database snapshot. */
+  readControlPlaneSource(): Promise<ControlPlaneProjectionSource>;
   recordAdmissionSnapshot(snapshot: AdmissionSnapshot): Promise<CanonicalRecord<AdmissionSnapshot>>;
   admissionSnapshot(id: AdmissionSnapshotID): Promise<CanonicalRecord<AdmissionSnapshot> | null>;
   recordIncompleteSourcePoll(poll: FactorySourcePoll): Promise<CanonicalRecord<FactorySourcePoll>>;

@@ -461,6 +461,53 @@ describe("PostgresFactoryStore", () => {
     expect((await store.shadowDecisionsForEvaluation(evaluation.id)).map((record) => record.value.id)).toEqual([decision.id, secondDecision.id]);
   });
 
+  it("reads one coherent projection source linked to its latest complete poll", async () => {
+    const observation = issue();
+    await store.observeIssue(observation);
+    const snapshot = admissionSnapshot({ sourceRevision: observation.sourceRevision });
+    await store.recordAdmissionSnapshot(snapshot);
+    const evaluation = evaluationFor(snapshot, "projection-source");
+    const decision = decisionFor(evaluation, snapshot, "projection-source");
+    await store.recordShadowEvaluation(evaluation, [decision], sourcePollFor(evaluation, "projection-source"));
+    const confirmedSequence = (await store.recentEvents(1)).at(-1)?.sequence ?? 0;
+
+    const source = await store.readControlPlaneSource();
+
+    expect(source.sourcePoll?.value.evaluationID).toBe(source.evaluation?.value.id ?? null);
+    expect(source.evaluation).toEqual(canonicalRecord(evaluation));
+    expect(source.rows).toEqual([{
+      decision: canonicalRecord(decision),
+      admissionSnapshot: canonicalRecord(snapshot),
+      observation: canonicalRecord(observation),
+      joinFailure: null,
+    }]);
+    expect(source.openEpisodeCount).toBe(1);
+    expect(source.asOfSequence).toBe(confirmedSequence);
+  });
+
+  it("preserves a typed digest when an evaluation decision has no matching observation", async () => {
+    await store.observeIssue(issue());
+    const snapshot = admissionSnapshot({ sourceRevision: "missing-observation-revision" });
+    await store.recordAdmissionSnapshot(snapshot);
+    const evaluation = evaluationFor(snapshot, "projection-source-missing-observation");
+    const decision = decisionFor(evaluation, snapshot, "projection-source-missing-observation");
+    await store.recordShadowEvaluation(evaluation, [decision], sourcePollFor(evaluation, "projection-source-missing-observation"));
+
+    const source = await store.readControlPlaneSource();
+    const row = source.rows[0];
+
+    expect(row).toMatchObject({
+      decision: canonicalRecord(decision),
+      admissionSnapshot: canonicalRecord(snapshot),
+      observation: null,
+      joinFailure: {
+        kind: "missing_observation",
+        digest: expect.stringMatching(/^[a-f0-9]{64}$/),
+      },
+    });
+    expect(JSON.stringify(row?.joinFailure)).not.toContain(snapshot.issueID);
+  });
+
   it("reads the latest canonical issue observation and applies event bounds", async () => {
     await store.observeIssue(issue({ title: "older title" }));
     await store.observeIssue(issue({
@@ -571,6 +618,46 @@ describe("PostgresFactoryStore", () => {
     expect(coherent.evaluation?.value.id).toBe(first.id);
     expect(coherent.lastSequence).toBe(2);
     expect(coherent.openEpisodeCount).toBe(0);
+  });
+
+  it("keeps the poll-linked projection source and cursor coherent across a concurrent commit", async () => {
+    const first = emptyEvaluation("projection-source-coherent-first", "2026-08-16T09:00:00.000Z");
+    const second = emptyEvaluation("projection-source-coherent-second", "2026-08-16T09:01:00.000Z");
+    await store.recordShadowEvaluation(first, [], sourcePollFor(first, "projection-source-coherent-first"));
+
+    const sourcePollRead = deferred<void>();
+    const releaseSourcePollRead = deferred<void>();
+    let blockedSourcePollQuery = false;
+    const coordinatedPool = {
+      connect: async () => {
+        const client = await pool.connect();
+        return {
+          ...client,
+          query: async (query: string | { text: string }, values?: unknown[]) => {
+            const result = await client.query(query as never, values as never);
+            const sql = typeof query === "string" ? query : query.text;
+            if (!blockedSourcePollQuery && sql.includes("FROM factory_source_polls ORDER BY created_at DESC, id DESC")) {
+              blockedSourcePollQuery = true;
+              sourcePollRead.resolve();
+              await releaseSourcePollRead.promise;
+            }
+            return result;
+          },
+          release: client.release.bind(client),
+        };
+      },
+    } as unknown as Pool;
+    const coherentStore = new PostgresFactoryStore(coordinatedPool);
+    const read = coherentStore.readControlPlaneSource();
+    await sourcePollRead.promise;
+    await store.recordShadowEvaluation(second, [], sourcePollFor(second, "projection-source-coherent-second"));
+    releaseSourcePollRead.resolve();
+    const coherent = await read;
+
+    expect(coherent.sourcePoll?.value.evaluationID).toBe(first.id);
+    expect(coherent.evaluation?.value.id).toBe(first.id);
+    expect(coherent.rows).toEqual([]);
+    expect(coherent.asOfSequence).toBe(2);
   });
 
   it("returns the most recently materialized complete evaluation when frozen facts share a source timestamp", async () => {
