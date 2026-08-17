@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 
 import type { ControlPlaneSessionState } from "@/repositories/control-plane-session"
 import { ControlPlaneSession } from "@/repositories/control-plane-session"
@@ -186,10 +186,24 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   const { session, storage = defaultStorage, now = () => new Date(), budget = DEFAULT_RENDER_BUDGET } = options
   const nowRef = useRef(now)
   nowRef.current = now
-  const [sessionRevision, syncSession] = useReducer((value: number) => value + 1, 0)
-  const currentSession = options.sessionState ?? session.state
-  // Make completion of a controller-initiated load/retry observable without owning session data.
-  void sessionRevision
+  const subscribeToSession = useCallback((listener: () => void) => session.subscribe(listener), [session])
+  const readSession = useCallback(() => session.state, [session])
+  const observedSession = useSyncExternalStore(subscribeToSession, readSession, readSession)
+  const sessionOverrideRef = useRef<ControlPlaneSessionState | undefined>(options.sessionState)
+  const [sessionOverride, setSessionOverride] = useState<ControlPlaneSessionState | undefined>(options.sessionState)
+  const mounted = useRef(false)
+  const currentSessionRef = useRef(session)
+  const requestGeneration = useRef(0)
+  currentSessionRef.current = session
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  useEffect(() => {
+    sessionOverrideRef.current = options.sessionState
+    setSessionOverride(options.sessionState)
+  }, [options.sessionState])
+  const currentSession = sessionOverride ?? observedSession
   const preferencesRef = useRef<WorkMapPresentationPreferences | null>(null)
   if (preferencesRef.current === null) preferencesRef.current = loadWorkMapPreferences(storage)
   const initialPreferences = preferencesRef.current
@@ -212,13 +226,18 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
 
   const preferences = useBrowserPreferences(options.matchMedia)
   const snapshot = currentSession.snapshot
+  const baseProjection = useMemo(() => snapshot ? projectWorkMap(snapshot.workMap, filter, { requestedGroupID: null }, nowRef.current(), budget) : emptyProjection, [snapshot, filter, budget])
   const projection = useMemo(() => snapshot ? projectWorkMap(snapshot.workMap, filter, expansion, nowRef.current(), budget) : emptyProjection, [snapshot, filter, expansion, budget])
   const [layout, setLayout] = useState<WorkMapLayout>(() => ({ positions: {}, pinnedNodeIDs: new Set() }))
 
   useEffect(() => {
     if (session.state.status !== "loading") return
     let active = true
-    void session.load().finally(() => { if (active) syncSession() })
+    const generation = ++requestGeneration.current
+    void session.load().finally(() => {
+      if (!active || !mounted.current || currentSessionRef.current !== session || generation !== requestGeneration.current) return
+      if (sessionOverrideRef.current !== undefined) setSessionOverride(session.state)
+    })
     return () => { active = false }
   }, [session])
 
@@ -242,6 +261,21 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   }, [pins, projection, scene])
 
   useEffect(() => { rebuildLayout() }, [rebuildLayout])
+
+  useEffect(() => {
+    const requestedGroupID = expansion.requestedGroupID
+    if (!requestedGroupID) return
+    if (!baseProjection.expansionMembers.has(requestedGroupID)) {
+      expansionStack.current = []
+      setExpansion({ requestedGroupID: null })
+      return
+    }
+    if (expansionStack.current.some(entry => entry.requestedGroupID !== null && !baseProjection.expansionMembers.has(entry.requestedGroupID))) {
+      // Nested aggregate identities are projection-local. If any ancestor vanished,
+      // discard the history rather than offering an Escape route to a phantom group.
+      expansionStack.current = []
+    }
+  }, [baseProjection, expansion.requestedGroupID])
 
   useEffect(() => {
     const ids = projection.nodeIDs
@@ -379,6 +413,7 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
   }, [layout.positions, selectedNodeID])
   const stopFollowing = useCallback(() => setFollowedNodeID(null), [])
   const checkpointLayout = useCallback((positions: Readonly<Record<string, WorkMapPoint>>) => {
+    setFollowedNodeID(null)
     if (!Object.values(positions).every(isFinitePoint)) {
       setLayout(lastFinite.current)
       setLayoutStatus("paused")
@@ -400,7 +435,15 @@ export function useWorkMapController(options: WorkMapControllerOptions): WorkMap
     setLayout(next)
   }, [projection, scene])
 
-  const retry = useCallback(async () => { await session.retry(); syncSession() }, [session])
+  const syncSession = useCallback(() => {
+    if (mounted.current && currentSessionRef.current === session && sessionOverrideRef.current !== undefined) setSessionOverride(session.state)
+  }, [session])
+  const retry = useCallback(async () => {
+    const generation = ++requestGeneration.current
+    await session.retry()
+    if (!mounted.current || currentSessionRef.current !== session || generation !== requestGeneration.current) return
+    if (sessionOverrideRef.current !== undefined) setSessionOverride(session.state)
+  }, [session])
   const selectedNode = currentNode(selectedNodeID) ?? null
   const followedNode = currentNode(followedNodeID) ?? null
   const hasActiveFilters = filter.timeRange !== DEFAULT_WORK_MAP_FILTER.timeRange || filter.query !== "" || filter.statuses.size > 0 || filter.kinds.size > 0 || filter.projectID !== null || filter.taskID !== null || filter.agentID !== null || filter.runnerID !== null || filter.gateID !== null

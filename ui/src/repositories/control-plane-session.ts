@@ -147,6 +147,7 @@ export class ControlPlaneSession {
   private confirmed: ConfirmedControlPlaneState | null = null
   private minimumSnapshotSequence = 0
   private disposed = false
+  private readonly listeners = new Set<() => void>()
   private readonly repository: ControlPlaneRepository
   private currentState: ControlPlaneSessionState = freezeState({
     status: "loading",
@@ -164,6 +165,13 @@ export class ControlPlaneSession {
     return this.currentState
   }
 
+  /** Observes immutable presentation-safe state only; callers never receive transport details. */
+  subscribe(listener: () => void): () => void {
+    if (this.disposed) return () => undefined
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
   async load(): Promise<void> {
     await this.refresh()
   }
@@ -176,10 +184,15 @@ export class ControlPlaneSession {
     this.disposed = true
     this.activeRequest?.abort()
     this.activeRequest = null
+    this.listeners.clear()
   }
 
   private setState(state: ControlPlaneSessionState): void {
-    if (!this.disposed) this.currentState = freezeState(state)
+    if (this.disposed) return
+    this.currentState = freezeState(state)
+    for (const listener of this.listeners) {
+      try { listener() } catch { /* Consumer failures must not alter session recovery. */ }
+    }
   }
 
   private async refresh(): Promise<void> {

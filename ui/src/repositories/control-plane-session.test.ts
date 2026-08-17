@@ -8,7 +8,7 @@ import {
 } from "@/domain/control-plane-v1"
 import { createShadowControlPlaneFixture } from "@/data/control-plane-fixtures"
 import type { ControlPlaneRepository } from "./control-centre-repository"
-import { applyEventPage, ControlPlaneSession } from "./control-plane-session"
+import { applyEventPage, ControlPlaneSession, type ControlPlaneSessionState } from "./control-plane-session"
 
 function snapshot(sequence: number): ControlPlaneSnapshotV1 {
   const value = structuredClone(createShadowControlPlaneFixture())
@@ -163,6 +163,20 @@ describe("ControlPlaneSession", () => {
     expect(Object.isFrozen(session.state)).toBe(true)
     expect(Object.isFrozen(session.state.snapshot)).toBe(true)
     expect(Object.isFrozen(session.state.snapshot?.workMap.nodes)).toBe(true)
+  })
+
+  it("notifies subscribers after each immutable state transition and never after disposal", async () => {
+    const session = new ControlPlaneSession(repository())
+    const states: ControlPlaneSessionState[] = []
+    const unsubscribe = session.subscribe(() => states.push(session.state))
+
+    await session.load()
+    session.dispose()
+    await session.retry()
+    unsubscribe()
+
+    expect(states.map(state => state.status)).toEqual(["loading", "loaded"])
+    expect(states.every(Object.isFrozen)).toBe(true)
   })
 
   it("reloads once for a contiguous invalidation page and advances only to its refreshed cursor", async () => {
