@@ -1,28 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import type React from "react"
 
-import { classifyDrag, normaliseViewport, scenePointFromClient, type WorkMapPoint } from "../domain/geometry"
+import { classifyDrag, fitViewportToPositions, normaliseViewport, scenePointFromClient, type WorkMapPoint } from "../domain/geometry"
 import { releaseVelocity, resolveDrag, springPosition } from "../domain/physics"
 import { keyboardDestination } from "../domain/navigation"
 import type { WorkMapController } from "../use-work-map-controller"
 import { WorkMapCanvas } from "./WorkMapCanvas"
 import { WorkMapNodeButton } from "./WorkMapNodeButton"
-
-const NODE_SIZE = { width: 184, height: 146 }
-const FRAME_PADDING = 8
-
-function fittedProjectViewport(positions: Readonly<Record<string, WorkMapPoint>>, viewport: { width: number; height: number }): typeof DEFAULT_FRAME {
-  const points = Object.values(positions).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y))
-  if (!points.length || viewport.width <= 1 || viewport.height <= 1) return DEFAULT_FRAME
-  const minX = Math.min(...points.map(point => point.x)) - NODE_SIZE.width / 2
-  const maxX = Math.max(...points.map(point => point.x)) + NODE_SIZE.width / 2
-  const minY = Math.min(...points.map(point => point.y)) - NODE_SIZE.height / 2
-  const maxY = Math.max(...points.map(point => point.y)) + NODE_SIZE.height / 2
-  const scale = Math.min(2.5, Math.max(0.35, Math.min((viewport.width - FRAME_PADDING * 2) / (maxX - minX), (viewport.height - FRAME_PADDING * 2) / (maxY - minY))))
-  return { offset: { x: -(minX + maxX) * scale / 2, y: -(minY + maxY) * scale / 2 }, scale }
-}
-
-const DEFAULT_FRAME = { offset: { x: 0, y: 0 }, scale: 0.35 }
 
 /** The sole rendered coordinate space: canvas paths and semantic node buttons share this stage. */
 export function WorkMapGraphStage({ controller }: { controller: WorkMapController }) {
@@ -64,7 +48,7 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
 
   useLayoutEffect(() => {
     if (controller.scene.kind !== "project" || !controller.isViewportAutoFramed || !controller.frameViewport) return
-    controller.frameViewport(fittedProjectViewport(controller.layout.positions, viewportSize))
+    controller.frameViewport(fitViewportToPositions(controller.layout.positions, viewportSize))
   }, [controller, viewportSize])
 
   // The layout origin is the visual centre of the viewport. Browser events are
@@ -214,6 +198,7 @@ export function WorkMapGraphStage({ controller }: { controller: WorkMapControlle
   }, [controller])
   return (
     <div ref={viewportRef} className="work-map-viewport" onKeyDown={onKeyDown} onLostPointerCapture={lostPointerCapture} onPointerCancel={cancelGesture} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onWheel={onWheel}>
+      <div aria-hidden="true" className="work-map-viewport-grid" data-testid="work-map-viewport-grid" />
       <div className="work-map-stage" data-testid="work-map-stage" style={{ transform: `translate(${viewport.offset.x}px, ${viewport.offset.y}px) scale(${viewport.scale})` }}>
         <div className="work-map-origin">
           <WorkMapCanvas edges={projection.edges} positions={controller.layout.positions} scale={viewport.scale} viewport={viewportSize} />

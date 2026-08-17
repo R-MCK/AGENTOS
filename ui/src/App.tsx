@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
 import { AuthorityBoundary, ControlPlaneBanner, StatusPill } from "@/components/preview-components"
 import type { ControlPlaneSnapshot } from "@/domain/control-plane"
@@ -22,8 +22,21 @@ const defaultRepository = createControlPlaneRepository(import.meta.env.VITE_AGEN
 export function App({ repository = defaultRepository }: AppProps) {
   const [section, setSection] = useState<SectionID>(() => sectionFromHash(window.location.hash) ?? sectionFromValue(window.localStorage.getItem(SECTION_STORAGE_KEY)))
   const session = useMemo(() => new ControlPlaneSession(repository), [repository])
+  const activeSession = useRef(session)
+  const sessionLease = useRef(0)
+  const readActiveSession = useCallback(() => activeSession.current, [])
+  const readSessionLease = useCallback(() => sessionLease.current, [])
   const sessionState = useSyncExternalStore(listener => session.subscribe(listener), () => session.state, () => session.state)
-  useEffect(() => { void session.load(); return () => session.dispose() }, [session])
+  useEffect(() => {
+    activeSession.current = session
+    const lease = ++sessionLease.current
+    void session.load()
+    return () => {
+      queueMicrotask(() => {
+        if (readActiveSession() !== session || readSessionLease() === lease) session.dispose()
+      })
+    }
+  }, [readActiveSession, readSessionLease, session])
   useEffect(() => { const onHashChange = () => { const next = sectionFromHash(window.location.hash); if (next) setSection(next) }; window.addEventListener("hashchange", onHashChange); return () => window.removeEventListener("hashchange", onHashChange) }, [])
   const selectSection = (next: SectionID) => { setSection(next); window.localStorage.setItem(SECTION_STORAGE_KEY, next); window.history.replaceState(null, "", `#/${next}`) }
   const handleSectionKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => { if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return; event.preventDefault(); const offset = event.key === "ArrowDown" ? 1 : -1; const nextIndex = (currentIndex + offset + SECTIONS.length) % SECTIONS.length; document.querySelector<HTMLButtonElement>(`[data-section-id="${SECTIONS[nextIndex].id}"]`)?.focus() }

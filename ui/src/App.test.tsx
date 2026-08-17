@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/react"
+import { StrictMode } from "react"
 import { userEvent } from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { App } from "./App"
 import { createShadowControlPlaneFixture } from "./data/control-plane-fixtures"
 import { FixtureControlPlaneRepository } from "./repositories/fixture-control-plane-repository"
+import { ControlPlaneSession } from "./repositories/control-plane-session"
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -41,6 +43,35 @@ describe("AgentOS shadow control-plane shell", () => {
     expect(await screen.findByRole("heading", { name: "Control centre" })).toBeInTheDocument()
     expect(screen.getAllByText("Repository fixture — FileCopia shadow").length).toBeGreaterThanOrEqual(3)
     expect(screen.getAllByText(/read-only fixture; mutations are disabled/i).length).toBeGreaterThan(0)
+  })
+
+  it("reaches a loaded shell under StrictMode instead of reusing a disposed session", async () => {
+    render(<StrictMode><App repository={new FixtureControlPlaneRepository("factory_shadow")} /></StrictMode>)
+
+    expect(await screen.findByRole("heading", { name: "Control centre" })).toBeInTheDocument()
+  })
+
+  it("defers disposal only across StrictMode setup replay, then disposes the replaced and final sessions", async () => {
+    const disposed: ControlPlaneSession[] = []
+    const dispose = ControlPlaneSession.prototype.dispose
+    vi.spyOn(ControlPlaneSession.prototype, "dispose").mockImplementation(function (this: ControlPlaneSession) {
+      disposed.push(this)
+      dispose.call(this)
+    })
+    const first = new FixtureControlPlaneRepository("factory_shadow")
+    const second = new FixtureControlPlaneRepository("work_map_budget")
+    const view = render(<StrictMode><App repository={first} /></StrictMode>)
+    await screen.findByRole("heading", { name: "Control centre" })
+    await Promise.resolve()
+    expect(disposed).toHaveLength(0)
+
+    view.rerender(<StrictMode><App repository={second} /></StrictMode>)
+    await Promise.resolve()
+    expect(disposed).toHaveLength(1)
+    view.unmount()
+    await Promise.resolve()
+    expect(disposed).toHaveLength(2)
+    expect(disposed[0]).not.toBe(disposed[1])
   })
 
   it("recovers through the session retry path without a network or Tauri command", async () => {

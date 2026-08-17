@@ -5,6 +5,7 @@ import { createShadowControlPlaneFixture, createWorkMapBudgetFixture } from "@/d
 import { parseControlPlaneEventPage } from "@/domain/control-plane-v1"
 import { FixtureControlPlaneRepository } from "@/repositories/fixture-control-plane-repository"
 import { ControlPlaneSession } from "@/repositories/control-plane-session"
+import { canvasSizeForViewport, intersectsViewport, nodeScreenBounds } from "./domain/geometry"
 import { WorkMapView } from "./WorkMapView"
 import { useWorkMapController } from "./use-work-map-controller"
 
@@ -12,7 +13,6 @@ const DESKTOP = { width: 1280, height: 800 }
 const MOBILE = { width: 390, height: 844 }
 const MOBILE_STAGE = { width: 361, height: 464 }
 const FIXED_NOW = new Date("2026-08-17T12:00:00.000Z")
-const NODE_SIZE = { width: 184, height: 146 }
 
 function storage() {
   const values = new Map<string, string>()
@@ -50,22 +50,6 @@ function visibleNodeCount(container: HTMLElement, viewport: { width: number; hei
     const centerY = viewport.height / 2 + top * scale
     return Number.isFinite(left) && Number.isFinite(top) && centerX >= 0 && centerY >= 0 && centerX <= viewport.width && centerY <= viewport.height
   }).length
-}
-
-function nodeBounds(container: HTMLElement, nodeID: string, viewport: { width: number; height: number }, view: { offset: { x: number; y: number }; scale: number }) {
-  const node = container.querySelector<HTMLButtonElement>(`button[data-work-map-node-id='${nodeID}']`)
-  if (!node) throw new Error(`Missing work-map node: ${nodeID}`)
-  const left = Number.parseFloat(node.style.left)
-  const top = Number.parseFloat(node.style.top)
-  const width = NODE_SIZE.width * view.scale
-  const height = NODE_SIZE.height * view.scale
-  const centerX = viewport.width / 2 + view.offset.x + left * view.scale
-  const centerY = viewport.height / 2 + view.offset.y + top * view.scale
-  return { left: centerX - width / 2, right: centerX + width / 2, top: centerY - height / 2, bottom: centerY + height / 2 }
-}
-
-function intersectsViewport(bounds: { left: number; right: number; top: number; bottom: number }, viewport: { width: number; height: number }) {
-  return bounds.right > 0 && bounds.left < viewport.width && bounds.bottom > 0 && bounds.top < viewport.height
 }
 
 describe("Work Map visual layout regression", () => {
@@ -122,6 +106,23 @@ describe("Work Map visual layout regression", () => {
     expect(visibleNodeCount(container, MOBILE)).toBeGreaterThanOrEqual(1)
   })
 
+  it("keeps the grid on the untransformed viewport layer while the graph stage pans", async () => {
+    const session = fixtureSession()
+    await act(async () => session.load())
+    const { result } = renderHook(() => useWorkMapController({ session, storage: storage(), now: () => FIXED_NOW }))
+    const { container, rerender } = render(<WorkMapView controller={result.current} />)
+    const rendered = stage(container, DESKTOP)
+    const grid = container.querySelector<HTMLElement>("[data-testid='work-map-viewport-grid']")!
+
+    expect(grid.parentElement).toBe(rendered.viewportElement)
+    expect(grid.style.transform).toBe("")
+    act(() => result.current.panViewport({ x: 330, y: 330 }))
+    rerender(<WorkMapView controller={result.current} />)
+    expect(rendered.stage).toHaveStyle({ transform: "translate(330px, 330px) scale(1)" })
+    expect(grid.parentElement).toBe(rendered.viewportElement)
+    expect(grid.style.transform).toBe("")
+  })
+
   it("fits the default focused factory graph inside a phone-sized stage with both semantic nodes hittable", async () => {
     const session = fixtureSession()
     await act(async () => session.load())
@@ -130,11 +131,18 @@ describe("Work Map visual layout regression", () => {
     const ticket = result.current.projection.nodes.find(node => node.kind === "shadow_ticket")!
     act(() => result.current.focusProject(project.id))
     await waitFor(() => expect(result.current.layout.positions[ticket.id]).toBeDefined())
-    const { container } = render(<WorkMapView controller={result.current} />)
+    const { container, rerender } = render(<WorkMapView controller={result.current} />)
     stage(container, MOBILE_STAGE)
+    await waitFor(() => expect(result.current.viewport.scale).toBeGreaterThan(0.35))
+    rerender(<WorkMapView controller={result.current} />)
 
-    const projectBounds = nodeBounds(container, project.id, MOBILE_STAGE, result.current.viewport)
-    const ticketBounds = nodeBounds(container, ticket.id, MOBILE_STAGE, result.current.viewport)
+    const projectBounds = nodeScreenBounds(result.current.layout.positions[project.id]!, MOBILE_STAGE, result.current.viewport)
+    const ticketBounds = nodeScreenBounds(result.current.layout.positions[ticket.id]!, MOBILE_STAGE, result.current.viewport)
+    const canvas = container.querySelector<SVGSVGElement>("svg.work-map-canvas")!
+    const canvasSize = canvasSizeForViewport(MOBILE_STAGE, result.current.viewport.scale)
+    expect(canvas).toHaveAttribute("width", String(canvasSize.width))
+    expect(canvas).toHaveAttribute("height", String(canvasSize.height))
+    expect(canvas).toHaveAttribute("viewBox", `${-canvasSize.width / 2} ${-canvasSize.height / 2} ${canvasSize.width} ${canvasSize.height}`)
     expect(intersectsViewport(projectBounds, MOBILE_STAGE)).toBe(true)
     expect(intersectsViewport(ticketBounds, MOBILE_STAGE)).toBe(true)
   })
