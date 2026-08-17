@@ -1,99 +1,43 @@
-import { useCallback, useEffect, useState } from "react"
-
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
-import { AuthorityBoundary, PreviewBanner, StatusPill, WorkMapDeferredNotice } from "@/components/preview-components"
-import { createPreviewControlCentreFixture } from "@/data/preview-control-centre-fixture"
-import type { ControlCentreSnapshot } from "@/domain/control-plane"
+import { AuthorityBoundary, ControlPlaneBanner, StatusPill } from "@/components/preview-components"
+import type { ControlPlaneSnapshot } from "@/domain/control-plane"
+import { controlPlanePolicy } from "@/domain/preview-policy"
 import { SECTIONS, SECTION_STORAGE_KEY, sectionFromHash, sectionFromValue, type SectionID } from "@/domain/sections"
-import { previewPolicy } from "@/domain/preview-policy"
 import { InboxView } from "@/features/inbox/InboxView"
 import { OverviewView } from "@/features/overview/OverviewView"
 import { ProjectsView } from "@/features/projects/ProjectsView"
 import { RunnersView } from "@/features/runners/RunnersView"
 import { TasksView } from "@/features/tasks/TasksView"
-import { FeatureRoute } from "@/features/shared/FeatureRoute"
-import type { ControlCentreRepository } from "@/repositories/control-centre-repository"
-import { PreviewControlCentreRepository } from "@/repositories/preview-control-centre-repository"
-
+import { WorkMapView } from "@/features/work-map/WorkMapView"
+import { useWorkMapController } from "@/features/work-map/use-work-map-controller"
+import type { ControlPlaneRepository } from "@/repositories/control-centre-repository"
+import { createControlPlaneRepository } from "@/repositories/create-control-plane-repository"
+import { ControlPlaneSession } from "@/repositories/control-plane-session"
 import "./App.css"
 
-export interface AppProps { readonly repository?: ControlCentreRepository }
-
-const defaultRepository = new PreviewControlCentreRepository(createPreviewControlCentreFixture())
+export interface AppProps { readonly repository?: ControlPlaneRepository }
+const defaultRepository = createControlPlaneRepository(import.meta.env.VITE_AGENTOS_FIXTURE_MODE ?? "factory_shadow")
 
 export function App({ repository = defaultRepository }: AppProps) {
   const [section, setSection] = useState<SectionID>(() => sectionFromHash(window.location.hash) ?? sectionFromValue(window.localStorage.getItem(SECTION_STORAGE_KEY)))
-  const [snapshot, setSnapshot] = useState<ControlCentreSnapshot | null>(null)
-  const [error, setError] = useState<Error | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  const load = useCallback(() => {
-    let active = true
-    setLoading(true)
-    setError(null)
-    void repository.loadSnapshot().then((nextSnapshot) => {
-      if (active) { setSnapshot(nextSnapshot); setLoading(false) }
-    }).catch((cause: unknown) => {
-      if (active) { setError(cause instanceof Error ? cause : new Error("Unable to load preview")); setLoading(false) }
-    })
-    return () => { active = false }
-  }, [repository])
-
-  useEffect(() => load(), [load])
-  useEffect(() => {
-    const onHashChange = () => { const next = sectionFromHash(window.location.hash); if (next) setSection(next) }
-    window.addEventListener("hashchange", onHashChange)
-    return () => window.removeEventListener("hashchange", onHashChange)
-  }, [])
-
-  const selectSection = (next: SectionID) => {
-    setSection(next)
-    window.localStorage.setItem(SECTION_STORAGE_KEY, next)
-    window.history.replaceState(null, "", `#/${next}`)
-  }
-  const handleSectionKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
-    event.preventDefault()
-    const offset = event.key === "ArrowDown" ? 1 : -1
-    const nextIndex = (currentIndex + offset + SECTIONS.length) % SECTIONS.length
-    document.querySelector<HTMLButtonElement>(`[data-section-id="${SECTIONS[nextIndex].id}"]`)?.focus()
-  }
-
-  if (loading) return <LoadingState />
-  if (error || !snapshot) return <ErrorState error={error} onRetry={load} />
-  const policy = previewPolicy(snapshot.source, snapshot.authority)
-  return (
-    <div className="app-frame">
-      <aside className="app-sidebar" aria-label="Primary navigation">
-        <div className="brand-lockup"><span className="brand-mark" aria-hidden="true">A</span><div><strong>AgentOS</strong><small>Control centre</small></div></div>
-        <nav className="section-nav">
-          {(["Work", "System"] as const).map((group) => <div className="nav-group" key={group}><p className="nav-group-label">{group}</p>{SECTIONS.filter((candidate) => candidate.group === group).map((candidate) => { const Icon = candidate.icon; const count = candidate.id === "inbox" ? snapshot.counters.openInboxCount : undefined; return <button key={candidate.id} className="section-nav-button" data-section-id={candidate.id} type="button" aria-current={section === candidate.id ? "page" : undefined} onClick={() => selectSection(candidate.id)} onKeyDown={(event) => handleSectionKeyDown(event, SECTIONS.indexOf(candidate))}><Icon size={17} aria-hidden="true" /><span>{candidate.title}</span>{count ? <span className="nav-count" data-inbox-count={candidate.id === "inbox" ? "true" : undefined}>{count}</span> : null}</button> })}</div>)}
-        </nav>
-        <div className="sidebar-footnote"><span className="online-dot" aria-hidden="true" />Preview data</div>
-      </aside>
-      <div className="app-content">
-        <header className="topbar"><div><p className="preview-kicker">AgentOS Tauri Preview</p><p className="topbar-context">{policy.shellLabel}</p></div><StatusPill tone={policy.tone}>{policy.sourceLabel}</StatusPill></header>
-        <PreviewBanner source={snapshot.source} authority={snapshot.authority} />
-        <main className="route-content" aria-live="polite">{renderRoute(section, snapshot, selectSection, repository, setSnapshot)}</main>
-        <AuthorityBoundary source={snapshot.source} authority={snapshot.authority} />
-      </div>
-    </div>
-  )
+  const session = useMemo(() => new ControlPlaneSession(repository), [repository])
+  const sessionState = useSyncExternalStore(listener => session.subscribe(listener), () => session.state, () => session.state)
+  useEffect(() => { void session.load(); return () => session.dispose() }, [session])
+  useEffect(() => { const onHashChange = () => { const next = sectionFromHash(window.location.hash); if (next) setSection(next) }; window.addEventListener("hashchange", onHashChange); return () => window.removeEventListener("hashchange", onHashChange) }, [])
+  const selectSection = (next: SectionID) => { setSection(next); window.localStorage.setItem(SECTION_STORAGE_KEY, next); window.history.replaceState(null, "", `#/${next}`) }
+  const handleSectionKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => { if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return; event.preventDefault(); const offset = event.key === "ArrowDown" ? 1 : -1; const nextIndex = (currentIndex + offset + SECTIONS.length) % SECTIONS.length; document.querySelector<HTMLButtonElement>(`[data-section-id="${SECTIONS[nextIndex].id}"]`)?.focus() }
+  if (sessionState.status === "loading") return <LoadingState />
+  if (sessionState.status === "failed") return <ErrorState onRetry={() => void session.retry()} />
+  return <Shell section={section} snapshot={sessionState.snapshot} session={session} sessionState={sessionState} selectSection={selectSection} onSectionKeyDown={handleSectionKeyDown} />
 }
 
-function LoadingState() { return <main className="state-page"><div className="state-card"><StatusPill tone="info">Loading preview</StatusPill><h1>Loading Control centre</h1><p>Reading the deterministic local repository.</p></div></main> }
-function ErrorState({ error, onRetry }: { error: Error | null; onRetry: () => void }) { return <main className="state-page"><div className="state-card" role="alert"><StatusPill tone="danger">Preview unavailable</StatusPill><h1>Could not load preview</h1><p>{error?.message ?? "Unable to load preview"}</p><Button type="button" onClick={onRetry}>Retry preview</Button></div></main> }
-
-function renderRoute(section: SectionID, snapshot: ControlCentreSnapshot, navigate: (section: SectionID) => void, repository: ControlCentreRepository, onSnapshotChange: (snapshot: ControlCentreSnapshot) => void) {
-  switch (section) {
-    case "overview": return <OverviewView snapshot={snapshot} navigate={navigate} />
-    case "work-map": return <FeatureRoute title="Work Map" description="Understand delivery relationships without changing workflow state."><WorkMapDeferredNotice /></FeatureRoute>
-    case "inbox": return <InboxView snapshot={snapshot} />
-    case "tasks": return <TasksView snapshot={snapshot} repository={repository} onSnapshotChange={onSnapshotChange} />
-    case "runners": return <RunnersView runners={snapshot.runners} />
-    case "projects": return <ProjectsView projects={snapshot.projects} />
-  }
+function Shell({ section, snapshot, session, sessionState, selectSection, onSectionKeyDown }: { section: SectionID; snapshot: ControlPlaneSnapshot; session: ControlPlaneSession; sessionState: ControlPlaneSession["state"]; selectSection: (section: SectionID) => void; onSectionKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => void }) {
+  const policy = controlPlanePolicy(snapshot)
+  return <div className="app-frame"><aside className="app-sidebar" aria-label="Primary navigation"><div className="brand-lockup"><span className="brand-mark" aria-hidden="true">A</span><div><strong>AgentOS</strong><small>Control centre</small></div></div><nav className="section-nav">{(["Work", "System"] as const).map(group => <div className="nav-group" key={group}><p className="nav-group-label">{group}</p>{SECTIONS.filter(candidate => candidate.group === group).map(candidate => { const Icon = candidate.icon; const count = candidate.id === "inbox" ? snapshot.inboxItems.length : undefined; return <button key={candidate.id} className="section-nav-button" data-section-id={candidate.id} type="button" aria-current={section === candidate.id ? "page" : undefined} onClick={() => selectSection(candidate.id)} onKeyDown={event => onSectionKeyDown(event, SECTIONS.indexOf(candidate))}><Icon size={17} aria-hidden="true" /><span>{candidate.title}</span>{count ? <span className="nav-count">{count}</span> : null}</button> })}</div>)}</nav><div className="sidebar-footnote">Read-only repository fixture</div></aside><div className="app-content"><header className="topbar"><div><p className="preview-kicker">AgentOS control plane</p><p className="topbar-context">{policy.authorityLabel}</p></div><StatusPill tone="info">{policy.sourceLabel}</StatusPill></header><ControlPlaneBanner snapshot={snapshot} /><main className="route-content" aria-live="polite">{renderRoute(section, snapshot, session, sessionState, selectSection)}</main><AuthorityBoundary snapshot={snapshot} /></div></div>
 }
-
-
+function LoadingState() { return <main className="state-page"><div className="state-card"><StatusPill tone="info">Loading control plane</StatusPill><h1>Loading control plane</h1><p>Reading the validated repository fixture.</p></div></main> }
+function ErrorState({ onRetry }: { onRetry: () => void }) { return <main className="state-page"><div className="state-card" role="alert"><StatusPill tone="danger">Control plane unavailable</StatusPill><h1>Control-plane snapshot is unavailable</h1><p>The repository fixture could not provide a validated snapshot.</p><Button type="button" onClick={onRetry}>Retry</Button></div></main> }
+function WorkMapRoute({ session, sessionState }: { session: ControlPlaneSession; sessionState: ControlPlaneSession["state"] }) { const controller = useWorkMapController({ session, sessionState }); return <WorkMapView controller={controller} /> }
+function renderRoute(section: SectionID, snapshot: ControlPlaneSnapshot, session: ControlPlaneSession, sessionState: ControlPlaneSession["state"], navigate: (section: SectionID) => void) { switch (section) { case "overview": return <OverviewView snapshot={snapshot} navigate={navigate} />; case "work-map": return <WorkMapRoute session={session} sessionState={sessionState} />; case "inbox": return <InboxView snapshot={snapshot} />; case "tasks": return <TasksView snapshot={snapshot} />; case "runners": return <RunnersView snapshot={snapshot} />; case "projects": return <ProjectsView snapshot={snapshot} /> } }
 export default App
