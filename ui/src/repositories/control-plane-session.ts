@@ -234,15 +234,25 @@ export class ControlPlaneSession {
         return
       }
 
-      const baseline = this.confirmed ?? Object.freeze({
+      const page = parseControlPlaneEventPage(await this.repository.events(candidate.cursor.sequence, request.signal))
+      if (!this.requestIsCurrent(request)) return
+      const confirmed = this.confirmed
+      const candidateBaseline = Object.freeze({
         snapshot: candidate,
         confirmedSequence: candidate.cursor.sequence,
       })
-      const page = parseControlPlaneEventPage(await this.repository.events(candidate.cursor.sequence, request.signal))
-      if (!this.requestIsCurrent(request)) return
+      // A newer candidate is only eligible to become confirmed when the page
+      // was requested after that candidate. Older pages remain anchored to the
+      // last confirmed snapshot and can trigger the normal invalidation reload.
+      const baseline = confirmed === null || (
+        candidate.cursor.sequence > confirmed.confirmedSequence
+        && page.after >= candidate.cursor.sequence
+      )
+        ? candidateBaseline
+        : confirmed!
       const application = applyEventPage(baseline, page)
       if (application.status === "loaded") {
-        if (this.confirmed === null || candidate.cursor.sequence > this.confirmed.confirmedSequence) {
+        if (baseline === candidateBaseline) {
           this.confirm(candidate)
         }
         this.loaded()

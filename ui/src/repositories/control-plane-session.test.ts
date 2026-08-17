@@ -137,7 +137,7 @@ describe("ControlPlaneSession", () => {
     expect(session.state.snapshot).toBe(firstConfirmed)
   })
 
-  it("preserves the prior snapshot when a retry receives a future empty event page", async () => {
+  it("confirms a newer candidate when its retry page is empty after the candidate cursor", async () => {
     const session = new ControlPlaneSession(repository({
       snapshots: [snapshot(42), snapshot(43)],
       pages: [eventPage(42, []), eventPage(43, [])],
@@ -147,12 +147,57 @@ describe("ControlPlaneSession", () => {
     const firstConfirmed = session.state.snapshot
     await session.retry()
 
+    expect(session.state).toMatchObject({ status: "loaded", confirmedSequence: 43, reconnectRequired: false })
+    expect(session.state.snapshot).not.toBe(firstConfirmed)
+  })
+
+  it("does not advance when a newer candidate has an invalid page after its cursor", async () => {
+    const confirmed = snapshot(42)
+    const session = new ControlPlaneSession(repository({
+      snapshots: [confirmed, snapshot(43)],
+      pages: [eventPage(42, []), eventPage(43, [45])],
+    }))
+
+    await session.load()
+    await session.retry()
+
     expect(session.state).toMatchObject({
       status: "reconciling",
-      snapshot: firstConfirmed,
+      snapshot: confirmed,
       confirmedSequence: 42,
       reconnectRequired: true,
+      reason: "event_progress_invalid",
     })
+  })
+
+  it("reloads coherently at or beyond an invalidation observed from the confirmed cursor", async () => {
+    const confirmed = snapshot(42)
+    const refreshed = snapshot(43)
+    const source = repository({
+      snapshots: [confirmed, snapshot(43), refreshed],
+      pages: [eventPage(42, []), eventPage(42, [43])],
+    })
+    const session = new ControlPlaneSession(source)
+
+    await session.load()
+    await session.retry()
+
+    expect(source.loadSnapshot).toHaveBeenCalledTimes(3)
+    expect(session.state).toMatchObject({ status: "loaded", snapshot: refreshed, confirmedSequence: 43 })
+  })
+
+  it("does not publish a newer candidate when its page is older than the candidate cursor", async () => {
+    const confirmed = snapshot(42)
+    const candidate = snapshot(43)
+    const session = new ControlPlaneSession(repository({
+      snapshots: [confirmed, candidate],
+      pages: [eventPage(42, []), eventPage(42, [])],
+    }))
+
+    await session.load()
+    await session.retry()
+
+    expect(session.state).toMatchObject({ status: "loaded", snapshot: confirmed, confirmedSequence: 42 })
   })
 
   it("exposes an immutable confirmed state to consumers", async () => {
