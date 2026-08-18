@@ -8,5 +8,110 @@
     "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/AgentOSStoreTests~partial.swiftmodule",
     "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/AgentOSStoreTests.swiftdeps",
     "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/AgentOSStoreTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/ProjectConstellationHelperTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/ProjectConstellationHelperTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/ProjectConstellationHelperTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/ProjectConstellationHelperTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/ProjectConstellationHelperTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/ProjectConstellationHelperTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/StructuredLayoutEngineTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/StructuredLayoutEngineTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/StructuredLayoutEngineTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/StructuredLayoutEngineTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/StructuredLayoutEngineTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/StructuredLayoutEngineTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapAcceptanceTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapAcceptanceTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapAcceptanceTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapAcceptanceTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapAcceptanceTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapAcceptanceTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGestureClassifierTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGestureClassifierTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGestureClassifierTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGestureClassifierTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGestureClassifierTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGestureClassifierTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGraphModelTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGraphModelTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGraphModelTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGraphModelTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGraphModelTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGraphModelTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapInspectorTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapInspectorTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapInspectorTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapInspectorTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapInspectorTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapInspectorTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapKeyboardNavigatorTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapKeyboardNavigatorTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapKeyboardNavigatorTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapKeyboardNavigatorTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapKeyboardNavigatorTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapKeyboardNavigatorTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPerformanceTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPerformanceTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPerformanceTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPerformanceTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPerformanceTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPerformanceTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPhysicsEngineTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPhysicsEngineTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPhysicsEngineTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPhysicsEngineTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPhysicsEngineTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPhysicsEngineTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPreferencesStoreTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPreferencesStoreTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPreferencesStoreTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPreferencesStoreTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPreferencesStoreTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPreferencesStoreTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapProjectionBuilderTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapProjectionBuilderTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapProjectionBuilderTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapProjectionBuilderTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapProjectionBuilderTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapProjectionBuilderTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapRecoveryTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapRecoveryTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapRecoveryTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapRecoveryTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapRecoveryTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapRecoveryTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapSnapshotReducerTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapSnapshotReducerTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapSnapshotReducerTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapSnapshotReducerTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapSnapshotReducerTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapSnapshotReducerTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapStoreTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapStoreTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapStoreTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapStoreTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapStoreTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapStoreTests.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapVisualStyleTests.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapVisualStyleTests.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapVisualStyleTests.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapVisualStyleTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapVisualStyleTests.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapVisualStyleTests.dia"
   }
 }

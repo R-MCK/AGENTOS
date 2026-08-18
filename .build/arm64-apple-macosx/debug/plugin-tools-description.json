@@ -44,7 +44,79 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapCapabilities.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapEdge.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapFilter.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapLayout.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapNode.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapNodeDimensions.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapSnapshot.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapVisualStyle.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/PreviewWorkMapFixture.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/PreviewWorkMapRepository.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/StructuredLayoutEngine.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapKeyboardNavigator.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapPhysicsEngine.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapPreferencesStore.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapProjectionBuilder.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapRepository.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapSnapshotReducer.swift"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/WorkMapStore.swift"
         },
         {
           "kind" : "file",
@@ -96,6 +168,46 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/ProjectConstellationView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/ProjectWorkGraphView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkGraphCanvas.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapControls.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapInspector.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapNodeGestureModifier.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapNodeView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapScrollWheelModifier.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapStatusBanner.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapView.swift"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
         },
         {
@@ -111,7 +223,25 @@
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AppSection.swift.o",
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ControlPlaneRecords.swift.o",
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapCapabilities.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapEdge.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapFilter.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapLayout.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNode.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeDimensions.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshot.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapVisualStyle.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapFixture.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapRepository.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StructuredLayoutEngine.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapKeyboardNavigator.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPhysicsEngine.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPreferencesStore.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapProjectionBuilder.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapRepository.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshotReducer.swift.o",
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStore.swift.o",
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard.swift.o",
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill.swift.o",
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard.swift.o",
@@ -123,7 +253,17 @@
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/RunnersView.swift.o",
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SidebarView.swift.o",
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskDetailView.swift.o",
-        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.swift.o"
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectConstellationView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectWorkGraphView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkGraphCanvas.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapControls.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapInspector.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeGestureModifier.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeView.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapScrollWheelModifier.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStatusBanner.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapView.swift.o"
       ],
       "otherArguments" : [
         "-target",
@@ -146,6 +286,7 @@
         "-entry-point-function-name",
         "-Xfrontend",
         "AgentOS_main",
+        "-color-diagnostics",
         "-swift-version",
         "6",
         "-plugin-path",
@@ -194,7 +335,79 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapCapabilities.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapEdge.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapFilter.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapLayout.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNode.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeDimensions.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshot.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapVisualStyle.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapFixture.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapRepository.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StructuredLayoutEngine.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapKeyboardNavigator.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPhysicsEngine.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPreferencesStore.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapProjectionBuilder.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapRepository.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshotReducer.swift.o"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStore.swift.o"
         },
         {
           "kind" : "file",
@@ -246,6 +459,46 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectConstellationView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectWorkGraphView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkGraphCanvas.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapControls.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapInspector.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeGestureModifier.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapScrollWheelModifier.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStatusBanner.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapView.swift.o"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules/AgentOS.swiftmodule"
         }
       ],
@@ -255,7 +508,25 @@
         "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/AppSection.swift",
         "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/ControlPlaneRecords.swift",
         "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/TaskRecord.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapCapabilities.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapEdge.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapFilter.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapLayout.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapNode.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapNodeDimensions.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapSnapshot.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapVisualStyle.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/PreviewWorkMapFixture.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/PreviewWorkMapRepository.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/StructuredLayoutEngine.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapKeyboardNavigator.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapPhysicsEngine.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapPreferencesStore.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapProjectionBuilder.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapRepository.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapSnapshotReducer.swift",
         "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/WorkMapStore.swift",
         "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/MetricCard.swift",
         "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/StatusPill.swift",
         "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/SurfaceCard.swift",
@@ -267,7 +538,17 @@
         "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/RunnersView.swift",
         "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/SidebarView.swift",
         "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskDetailView.swift",
-        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskWorkspaceView.swift"
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskWorkspaceView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/ProjectConstellationView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/ProjectWorkGraphView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkGraphCanvas.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapControls.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapInspector.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapNodeGestureModifier.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapNodeView.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapScrollWheelModifier.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapStatusBanner.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapView.swift"
       ],
       "tempsPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build",
       "wholeModuleOptimization" : false
@@ -323,6 +604,7 @@
         "-emit-objc-header",
         "-emit-objc-header-path",
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/include/AgentOSPackageTests-Swift.h",
+        "-color-diagnostics",
         "-plugin-path",
         "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
         "-sdk",
@@ -378,6 +660,66 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/ProjectConstellationHelperTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/StructuredLayoutEngineTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapAcceptanceTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGestureClassifierTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGraphModelTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapInspectorTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapKeyboardNavigatorTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPerformanceTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPhysicsEngineTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPreferencesStoreTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapProjectionBuilderTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapRecoveryTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapSnapshotReducerTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapStoreTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapVisualStyleTests.swift"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
         },
         {
@@ -393,7 +735,22 @@
       "moduleName" : "AgentOSTests",
       "moduleOutputPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules/AgentOSTests.swiftmodule",
       "objects" : [
-        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/AgentOSStoreTests.swift.o"
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/AgentOSStoreTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/ProjectConstellationHelperTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/StructuredLayoutEngineTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapAcceptanceTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGestureClassifierTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGraphModelTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapInspectorTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapKeyboardNavigatorTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPerformanceTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPhysicsEngineTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPreferencesStoreTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapProjectionBuilderTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapRecoveryTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapSnapshotReducerTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapStoreTests.swift.o",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapVisualStyleTests.swift.o"
       ],
       "otherArguments" : [
         "-target",
@@ -415,6 +772,7 @@
         "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/ModuleCache",
         "-parseable-output",
         "-parse-as-library",
+        "-color-diagnostics",
         "-swift-version",
         "6",
         "-plugin-path",
@@ -451,12 +809,87 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/ProjectConstellationHelperTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/StructuredLayoutEngineTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapAcceptanceTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGestureClassifierTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGraphModelTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapInspectorTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapKeyboardNavigatorTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPerformanceTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPhysicsEngineTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPreferencesStoreTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapProjectionBuilderTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapRecoveryTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapSnapshotReducerTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapStoreTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapVisualStyleTests.swift.o"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules/AgentOSTests.swiftmodule"
         }
       ],
       "prepareForIndexing" : false,
       "sources" : [
-        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/AgentOSStoreTests.swift"
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/AgentOSStoreTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/ProjectConstellationHelperTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/StructuredLayoutEngineTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapAcceptanceTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGestureClassifierTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGraphModelTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapInspectorTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapKeyboardNavigatorTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPerformanceTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPhysicsEngineTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPreferencesStoreTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapProjectionBuilderTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapRecoveryTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapSnapshotReducerTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapStoreTests.swift",
+        "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapVisualStyleTests.swift"
       ],
       "tempsPath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build",
       "wholeModuleOptimization" : false
@@ -477,7 +910,25 @@
       "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/AppSection.swift",
       "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/ControlPlaneRecords.swift",
       "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/TaskRecord.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapCapabilities.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapEdge.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapFilter.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapLayout.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapNode.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapNodeDimensions.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapSnapshot.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapVisualStyle.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/PreviewWorkMapFixture.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/PreviewWorkMapRepository.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/StructuredLayoutEngine.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapKeyboardNavigator.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapPhysicsEngine.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapPreferencesStore.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapProjectionBuilder.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapRepository.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapSnapshotReducer.swift",
       "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/WorkMapStore.swift",
       "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/MetricCard.swift",
       "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/StatusPill.swift",
       "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/SurfaceCard.swift",
@@ -490,6 +941,16 @@
       "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/SidebarView.swift",
       "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskDetailView.swift",
       "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskWorkspaceView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/ProjectConstellationView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/ProjectWorkGraphView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkGraphCanvas.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapControls.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapInspector.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapNodeGestureModifier.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapNodeView.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapScrollWheelModifier.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapStatusBanner.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapView.swift",
       "-I",
       "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules",
       "-target",
@@ -512,6 +973,7 @@
       "-entry-point-function-name",
       "-Xfrontend",
       "AgentOS_main",
+      "-color-diagnostics",
       "-swift-version",
       "6",
       "-plugin-path",
@@ -574,6 +1036,7 @@
       "-emit-objc-header",
       "-emit-objc-header-path",
       "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/include/AgentOSPackageTests-Swift.h",
+      "-color-diagnostics",
       "-plugin-path",
       "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
       "-sdk",
@@ -610,6 +1073,21 @@
       "agentos",
       "-c",
       "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/AgentOSStoreTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/ProjectConstellationHelperTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/StructuredLayoutEngineTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapAcceptanceTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGestureClassifierTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGraphModelTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapInspectorTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapKeyboardNavigatorTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPerformanceTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPhysicsEngineTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPreferencesStoreTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapProjectionBuilderTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapRecoveryTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapSnapshotReducerTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapStoreTests.swift",
+      "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapVisualStyleTests.swift",
       "-I",
       "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/Modules",
       "-target",
@@ -631,6 +1109,7 @@
       "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/ModuleCache",
       "-parseable-output",
       "-parse-as-library",
+      "-color-diagnostics",
       "-swift-version",
       "6",
       "-plugin-path",
@@ -735,7 +1214,79 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapCapabilities.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapEdge.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapFilter.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapLayout.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapNode.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapNodeDimensions.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapSnapshot.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapVisualStyle.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/PreviewWorkMapFixture.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/PreviewWorkMapRepository.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/StructuredLayoutEngine.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapKeyboardNavigator.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapPhysicsEngine.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapPreferencesStore.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapProjectionBuilder.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapRepository.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapSnapshotReducer.swift"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/WorkMapStore.swift"
         },
         {
           "kind" : "file",
@@ -784,6 +1335,46 @@
         {
           "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/TaskWorkspaceView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/ProjectConstellationView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/ProjectWorkGraphView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkGraphCanvas.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapControls.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapInspector.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapNodeGestureModifier.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapNodeView.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapScrollWheelModifier.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapStatusBanner.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapView.swift"
         }
       ],
       "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/sources"
@@ -833,6 +1424,22 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapFixture.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapRepository.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectConstellationView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectWorkGraphView.swift.o"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView.swift.o"
         },
         {
@@ -849,6 +1456,10 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StructuredLayoutEngine.swift.o"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/SurfaceCard.swift.o"
         },
         {
@@ -862,6 +1473,98 @@
         {
           "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkGraphCanvas.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapCapabilities.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapControls.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapEdge.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapFilter.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapInspector.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapKeyboardNavigator.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapLayout.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNode.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeDimensions.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeGestureModifier.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPhysicsEngine.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPreferencesStore.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapProjectionBuilder.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapRepository.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapScrollWheelModifier.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshot.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshotReducer.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStatusBanner.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStore.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapVisualStyle.swift.o"
         }
       ],
       "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.product/Objects.LinkFileList"
@@ -925,6 +1628,22 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapFixture.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapRepository.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectConstellationView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectWorkGraphView.swift.o"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectsView.swift.o"
         },
         {
@@ -938,6 +1657,10 @@
         {
           "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StatusPill.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StructuredLayoutEngine.swift.o"
         },
         {
           "kind" : "file",
@@ -957,11 +1680,163 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkGraphCanvas.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapCapabilities.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapControls.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapEdge.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapFilter.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapInspector.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapKeyboardNavigator.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapLayout.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNode.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeDimensions.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeGestureModifier.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPhysicsEngine.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPreferencesStore.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapProjectionBuilder.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapRepository.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapScrollWheelModifier.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshot.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshotReducer.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStatusBanner.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStore.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapView.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapVisualStyle.swift.o"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.build/runner.swift.o"
         },
         {
           "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/AgentOSStoreTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/ProjectConstellationHelperTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/StructuredLayoutEngineTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapAcceptanceTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGestureClassifierTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapGraphModelTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapInspectorTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapKeyboardNavigatorTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPerformanceTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPhysicsEngineTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapPreferencesStoreTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapProjectionBuilderTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapRecoveryTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapSnapshotReducerTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapStoreTests.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/WorkMapVisualStyleTests.swift.o"
         }
       ],
       "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSPackageTests.product/Objects.LinkFileList"
@@ -976,6 +1851,66 @@
         {
           "kind" : "file",
           "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/AgentOSStoreTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/ProjectConstellationHelperTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/StructuredLayoutEngineTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapAcceptanceTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGestureClassifierTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGraphModelTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapInspectorTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapKeyboardNavigatorTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPerformanceTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPhysicsEngineTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPreferencesStoreTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapProjectionBuilderTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapRecoveryTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapSnapshotReducerTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapStoreTests.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapVisualStyleTests.swift"
         }
       ],
       "outputFilePath" : "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOSTests.build/sources"

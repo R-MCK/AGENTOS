@@ -1,1 +1,16 @@
 /Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/AgentOSStoreTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/ProjectConstellationHelperTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/StructuredLayoutEngineTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapAcceptanceTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGestureClassifierTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapGraphModelTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapInspectorTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapKeyboardNavigatorTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPerformanceTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPhysicsEngineTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapPreferencesStoreTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapProjectionBuilderTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapRecoveryTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapSnapshotReducerTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapStoreTests.swift
+/Users/ryanmckay/Documents/Projects/AgentOS/Tests/AgentOSTests/WorkMap/WorkMapVisualStyleTests.swift

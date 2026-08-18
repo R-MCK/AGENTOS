@@ -30,12 +30,138 @@
     "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.swiftdeps",
     "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskRecord.dia"
   },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapCapabilities.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapCapabilities.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapCapabilities.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapCapabilities~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapCapabilities.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapCapabilities.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapEdge.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapEdge.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapEdge.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapEdge~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapEdge.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapEdge.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapFilter.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapFilter.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapFilter.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapFilter~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapFilter.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapFilter.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapLayout.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapLayout.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapLayout.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapLayout~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapLayout.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapLayout.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapNode.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNode.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNode.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNode~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNode.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNode.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapNodeDimensions.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeDimensions.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeDimensions.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeDimensions~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeDimensions.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeDimensions.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapSnapshot.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshot.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshot.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshot~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshot.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshot.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Models/WorkMap/WorkMapVisualStyle.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapVisualStyle.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapVisualStyle.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapVisualStyle~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapVisualStyle.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapVisualStyle.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/PreviewWorkMapFixture.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapFixture.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapFixture.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapFixture~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapFixture.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapFixture.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/PreviewWorkMapRepository.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapRepository.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapRepository.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapRepository~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapRepository.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/PreviewWorkMapRepository.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/StructuredLayoutEngine.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StructuredLayoutEngine.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StructuredLayoutEngine.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StructuredLayoutEngine~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StructuredLayoutEngine.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/StructuredLayoutEngine.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapKeyboardNavigator.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapKeyboardNavigator.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapKeyboardNavigator.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapKeyboardNavigator~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapKeyboardNavigator.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapKeyboardNavigator.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapPhysicsEngine.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPhysicsEngine.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPhysicsEngine.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPhysicsEngine~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPhysicsEngine.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPhysicsEngine.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapPreferencesStore.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPreferencesStore.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPreferencesStore.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPreferencesStore~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPreferencesStore.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapPreferencesStore.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapProjectionBuilder.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapProjectionBuilder.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapProjectionBuilder.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapProjectionBuilder~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapProjectionBuilder.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapProjectionBuilder.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapRepository.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapRepository.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapRepository.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapRepository~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapRepository.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapRepository.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Services/WorkMap/WorkMapSnapshotReducer.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshotReducer.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshotReducer.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshotReducer~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshotReducer.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapSnapshotReducer.dia"
+  },
   "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/AgentOSStore.swift": {
     "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.d",
     "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.swift.o",
     "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore~partial.swiftmodule",
     "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.swiftdeps",
     "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/AgentOSStore.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Stores/WorkMapStore.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStore.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStore.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStore~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStore.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStore.dia"
   },
   "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/Components/MetricCard.swift": {
     "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/MetricCard.d",
@@ -120,5 +246,75 @@
     "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView~partial.swiftmodule",
     "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.swiftdeps",
     "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/TaskWorkspaceView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/ProjectConstellationView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectConstellationView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectConstellationView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectConstellationView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectConstellationView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectConstellationView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/ProjectWorkGraphView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectWorkGraphView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectWorkGraphView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectWorkGraphView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectWorkGraphView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/ProjectWorkGraphView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkGraphCanvas.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkGraphCanvas.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkGraphCanvas.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkGraphCanvas~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkGraphCanvas.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkGraphCanvas.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapControls.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapControls.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapControls.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapControls~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapControls.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapControls.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapInspector.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapInspector.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapInspector.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapInspector~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapInspector.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapInspector.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapNodeGestureModifier.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeGestureModifier.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeGestureModifier.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeGestureModifier~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeGestureModifier.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeGestureModifier.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapNodeView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapNodeView.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapScrollWheelModifier.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapScrollWheelModifier.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapScrollWheelModifier.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapScrollWheelModifier~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapScrollWheelModifier.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapScrollWheelModifier.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapStatusBanner.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStatusBanner.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStatusBanner.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStatusBanner~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStatusBanner.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapStatusBanner.dia"
+  },
+  "/Users/ryanmckay/Documents/Projects/AgentOS/Sources/AgentOS/Views/WorkMap/WorkMapView.swift": {
+    "dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapView.d",
+    "object": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapView.swift.o",
+    "swiftmodule": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapView~partial.swiftmodule",
+    "swift-dependencies": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapView.swiftdeps",
+    "diagnostics": "/Users/ryanmckay/Documents/Projects/AgentOS/.build/arm64-apple-macosx/debug/AgentOS.build/WorkMapView.dia"
   }
 }
